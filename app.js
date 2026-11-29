@@ -332,6 +332,13 @@ function routineOv(k, soloGiorno) {
 /* i minuti dalla mezzanotte, scritti come negli orari della routine: 7:30 */
 const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 
+/* Anche nel tempo libero si mettono le task. Un giorno ne ha fino a tre: il
+   primo Libero e' la sessione 8, il secondo la 9, il terzo la 10. */
+for (const g of SETTIMANA) {
+  let n = 8;
+  for (const t of g) if (/^libero/.test(t.id) && t.gws == null) t.gws = n++;
+}
+
 /* La routine di fabbrica di quel giorno della settimana. */
 function fabbricaFor(k) {
   return SETTIMANA[new Date(k + 'T00:00:00').getDay()] || [];
@@ -453,6 +460,9 @@ function validWeek(w) {
     };
     if (typeof x.tid === 'string' && x.tid) o.tid = x.tid.slice(0, 60);
     o.g = linea || x.g === null ? null : Number.isInteger(x.g) && x.g >= 0 && x.g <= 23 ? x.g : undefined;
+    /* un Libero rimasto senza numero (una settimana scritta dalla v36, che
+       l'aveva perso) lo riprende: sul tempo libero le task si mettono */
+    if (!linea && o.g === null && /^libero( |$)/i.test(o.t)) o.g = undefined;
     sess.push(o);
   }
   /* il numero per le task: uno per sessione nel suo giorno, senza doppioni.
@@ -5192,7 +5202,7 @@ window.addEventListener('offline', paintFresh);
 
 /* Il numero della versione, in fondo alla pagina: dice quale copia dell'app sta
    girando su questo telefono. Si alza insieme alla cache di sw.js. */
-const VERSIONE = 'v36';
+const VERSIONE = 'v37';
 (() => {
   const riga = document.querySelector('.foot-row');
   if (!riga || $('versione')) return;
