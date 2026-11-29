@@ -1063,7 +1063,7 @@ function render() {
     row.appendChild(tick);
     row.appendChild(el('span', 'ttl', nomeVisto(x)));
     /* il + sulle sessioni di lavoro: un tocco e si sceglie la task dal
-       serbatoio, o se ne scrive o se ne detta una nuova */
+       serbatoio, o se ne scrive una nuova */
     if (x.gws != null && canSchedule(viewKey)) {
       const piu = el('button', 'bpiu', '+');
       piu.type = 'button';
@@ -3531,6 +3531,8 @@ $('drawerList').addEventListener('change', ev => {
 $('drawerList').addEventListener('click', ev => {
   /* la casella si occupa da sola: non deve aprire anche l'editor */
   if (ev.target.closest('input[data-tcheck]')) return;
+  /* appena lasciata una task trascinata: quel tocco non apre niente */
+  if (Date.now() - dragFinitoAlle < 500) return;
   const root = ev.target.closest('button.grproot');
   if (root) {
     const k = root.dataset.root;
@@ -3990,21 +3992,6 @@ $('pescaList').addEventListener('click', ev => {
   dlgPesca.close();
   touch(); render(); paintDrawer();
 });
-/* il terzo modo: dettarle, e finiscono in questa sessione */
-(() => {
-  if ($('pescaDetta')) return;
-  const b = el('button', 'btn btn-largo', '\uD83C\uDF99 Dictate tasks');
-  b.type = 'button';
-  b.id = 'pescaDetta';
-  const n = $('pescaNuova');
-  if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling);
-  b.addEventListener('click', () => {
-    const g = pescaGws;
-    dlgPesca.close();
-    openDetta({ giorno: canSchedule(viewKey) ? viewKey : dayKey(today()), gws: g });
-  });
-})();
-
 $('pescaNuova').addEventListener('click', () => {
   dlgPesca.close();
   openEditor(null, { giorno: viewKey, gws: pescaGws });
@@ -4462,7 +4449,7 @@ function riprovaSalva() {
 $('salva').addEventListener('click', () => pushTasks());
 $('salvaMenu').addEventListener('click', () => pushTasks());
 
-/* ---------------------------------- settimana, sessione aperta, dettatura --- */
+/* ------------------------------ settimana, sessione aperta, trascinamento --- */
 
 /* Questi pezzi si costruiscono da soli, senza contare sulla pagina: se il
    telefono carica il codice nuovo insieme a un index.html vecchio rimasto in
@@ -4511,7 +4498,7 @@ function paintWeek() {
 
 /* --- la sessione aperta: tutto quello che nel blocco non ci sta. La nota si
    scrive qui, le task e gli eventi si leggono per intero, e da qui si
-   aggiungono o si dettano le task della sessione. */
+   aggiungono le task della sessione. */
 const dlgSes = (() => {
   let d = $('sessione');
   if (d) return d;
@@ -4546,12 +4533,9 @@ const dlgSes = (() => {
   const az = el('div', 'sesaz');
   const piu = nodo('button', 'btn', 'sesPiu', '+ Task');
   piu.type = 'button';
-  const mic = nodo('button', 'btn', 'sesDetta', '🎙 Dictate here');
-  mic.type = 'button';
   const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
   sch.type = 'button';
   az.appendChild(piu);
-  az.appendChild(mic);
   az.appendChild(sch);
   box.appendChild(az);
 
@@ -4605,7 +4589,6 @@ function paintSessione() {
   $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
-  $('sesDetta').hidden = !puo;
 }
 const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -4672,325 +4655,161 @@ $('sesPiu').addEventListener('click', () => {
   const t = routineFor(viewKey).find(x => x.id === sesId);
   if (t && t.gws != null) openPesca(t.gws);
 });
-$('sesDetta').addEventListener('click', () => {
-  const t = routineFor(viewKey).find(x => x.id === sesId);
-  if (t && t.gws != null) openDetta({ giorno: viewKey, gws: t.gws });
-});
 
-/* --- la dettatura: si parla, e le parole diventano task. Piu' task di fila:
-   fra una e l'altra si dice «poi» o «nuova task». Di ognuna si puo' dire
-   l'importanza («priorita' A», «importante») e il cliente: il nome basta.
-   Senza microfono resta il campo: si scrive, o si usa il microfono della
-   tastiera. Le task vanno nel serbatoio, o nella sessione da cui si e' aperto. */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+/* --- trascinare una task dal Task Menu dentro una sessione. Sul telefono si
+   tiene premuta la riga: il menu' si sposta, restano la giornata e le sessioni
+   di lavoro accese, e la task si lascia su quella giusta. Col mouse basta
+   trascinare. Lasciata altrove, non succede niente e il menu' torna. */
+let drag = null;                  /* { id, x, y, attivo, timer, ghost, raf } */
+let dragFinitoAlle = 0;           /* per non aprire l'editor col tocco che chiude il gesto */
 
-const dlgDetta = (() => {
-  let d = $('detta');
-  if (d) return d;
-  d = nodo('dialog', 'chiusura', 'detta');
-  d.setAttribute('aria-labelledby', 'dettaTit');
-  const box = el('div', 'chiusura-box');
-  box.appendChild(nodo('h2', 'chiusura-tit', 'dettaTit', 'Dictate tasks'));
-  box.appendChild(nodo('p', 'chiusura-day', 'dettaDove'));
-  const st = nodo('p', 'dstato', 'dettaStato');
-  box.appendChild(st);
-  const ta = nodo('textarea', 'commento', 'dettaTesto');
-  ta.rows = 5;
-  ta.placeholder = 'e.g. chiamare il commercialista per la fattura, importante, poi rifare le foto di Bergamaschi, priorità B';
-  box.appendChild(ta);
-  box.appendChild(nodo('p', 'nota dvivo', 'dettaVivo'));
-  box.appendChild(nodo('p', 'nota', 'dettaAiuto', 'Say «poi» or «nuova task» between tasks. «Priorità A», «importante» or «con calma» set the rank; a client name sets the client.'));
-  box.appendChild(nodo('ul', 'dlista', 'dettaLista'));
-  const btn = el('div', 'chiusura-btn');
-  const an = nodo('button', 'btn', 'dettaAnnulla', 'Cancel');
-  an.type = 'button';
-  const mic = nodo('button', 'btn', 'dettaMic', 'Listen');
-  mic.type = 'button';
-  const ok = nodo('button', 'btn btn-ok', 'dettaOk', 'Make tasks');
-  ok.type = 'button';
-  btn.appendChild(an);
-  btn.appendChild(mic);
-  btn.appendChild(ok);
-  box.appendChild(btn);
-  d.appendChild(box);
-  document.body.appendChild(d);
-  return d;
-})();
-
-let dettaDove = null;             /* null: serbatoio; { giorno, gws }: una sessione */
-let dettaRec = null;              /* il riconoscimento vocale in corso */
-let dettaVuole = false;           /* si vuole ancora ascoltare: se cade, riparte */
-let dettaBozze = null;            /* le task ricavate, da controllare prima di aggiungerle */
-let dettaGuasto = '';             /* perche' il microfono non va: resta scritto finche' non riparte */
-
-function dettaStato(testo, acceso) {
-  const s = $('dettaStato');
-  s.textContent = testo;
-  s.classList.toggle('on', !!acceso);
-  $('dettaMic').textContent = dettaVuole ? 'Pause' : 'Listen';
-  $('dettaMic').hidden = !SR || !!dettaBozze;
+function dragRiga(target) {
+  if (!target || !target.closest) return null;
+  if (target.closest('input, button')) return null;
+  const li = target.closest('#drawerList .trow[data-task]');
+  if (!li) return null;
+  const x = findTask(li.dataset.task);
+  return x && !x.evento ? li : null;      /* un evento del calendario non si sposta */
 }
 
-function dettaAscolta() {
-  if (!SR) { dettaStato('No microphone here: type, or use the keyboard microphone.', false); return; }
-  try {
-    const rec = new SR();
-    rec.lang = 'it-IT';
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.onresult = ev => {
-      let vivo = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const r = ev.results[i];
-        if (r.isFinal) {
-          const ta = $('dettaTesto');
-          const t = String(r[0].transcript || '').trim();
-          if (t) ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + ' ' : '') + t;
-          ta.scrollTop = ta.scrollHeight;
-        } else vivo += r[0].transcript;
-      }
-      $('dettaVivo').textContent = vivo;
-    };
-    rec.onerror = ev => {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        dettaVuole = false;
-        dettaGuasto = 'Microphone not allowed here: type, or use the keyboard microphone.';
-        dettaStato(dettaGuasto, false);
-      } else if (ev.error === 'network') {
-        dettaVuole = false;
-        dettaGuasto = 'No network for the microphone: type the tasks.';
-        dettaStato(dettaGuasto, false);
-      }
-    };
-    /* su Android il riconoscimento si ferma da solo dopo una pausa: finche' si
-       vuole ascoltare, riparte */
-    rec.onend = () => {
-      $('dettaVivo').textContent = '';
-      if (dettaVuole && dlgDetta.open && dettaRec === rec) {
-        try { rec.start(); return; } catch (e) { /* si ferma qui */ }
-      }
-      if (dettaRec === rec) { dettaRec = null; dettaVuole = false; }
-      if (dlgDetta.open && !dettaBozze) dettaStato(dettaGuasto || 'Microphone off. Tap Listen to go on.', false);
-    };
-    dettaRec = rec;
-    dettaVuole = true;
-    dettaGuasto = '';
-    rec.start();
-    dettaStato('Listening… speak, even several tasks in a row.', true);
-  } catch (e) {
-    dettaRec = null; dettaVuole = false;
-    dettaStato('The microphone did not start: type the tasks.', false);
-  }
+function dragSotto(x, y) {
+  const e = document.elementFromPoint(x, y);
+  return e && e.closest ? e.closest('.blk.posa') : null;
 }
 
-function dettaFerma() {
-  dettaVuole = false;
-  const r = dettaRec;
-  dettaRec = null;
-  if (r) { try { r.stop(); } catch (e) { /* gia' fermo */ } }
-  $('dettaVivo').textContent = '';
+function dragInizia() {
+  if (!drag || drag.attivo) return;
+  const t = findTask(drag.id);
+  /* si posa solo da oggi in avanti: su un giorno passato non c'e' dove */
+  if (!t || !canSchedule(viewKey)) { drag = null; return; }
+  drag.attivo = true;
+  gValido = false;                /* non e' il gesto che apre e chiude i pannelli */
+  document.body.classList.add('trascina');
+  for (const r of rows) if (r.t.gws != null) r.el.classList.add('posa');
+  const g = el('div', 'dragghost', t.nome);
+  document.body.appendChild(g);
+  drag.ghost = g;
+  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* niente vibrazione */ } }
+  dragMuovi(drag.x, drag.y);
+  /* vicino ai bordi la giornata scorre da sola */
+  const giro = () => {
+    if (!drag || !drag.attivo) return;
+    const h = window.innerHeight;
+    if (drag.y < 170) window.scrollBy(0, -9);
+    else if (drag.y > h - 70) window.scrollBy(0, 9);
+    dragMuovi(drag.x, drag.y);
+    drag.raf = requestAnimationFrame(giro);
+  };
+  drag.raf = requestAnimationFrame(giro);
 }
 
-function openDetta(dove) {
-  dettaDove = dove && dove.giorno && dove.gws != null && canSchedule(dove.giorno) ? dove : null;
-  dettaBozze = null;
-  $('dettaDove').textContent = dettaDove
-    ? 'They go to ' + nomeSessione(dettaDove.giorno, dettaDove.gws) + ' · ' + fmtDate.format(new Date(dettaDove.giorno + 'T00:00:00'))
-    : 'They go to the pool, in the Task Menu';
-  $('dettaTesto').value = '';
-  $('dettaTesto').hidden = false;
-  $('dettaAiuto').hidden = false;
-  $('dettaLista').hidden = true;
-  $('dettaLista').textContent = '';
-  $('dettaOk').textContent = 'Make tasks';
-  dettaStato(SR ? '' : 'Type the tasks, or use the keyboard microphone.', false);
-  dlgDetta.showModal();
-  if (SR) dettaAscolta();          /* subito, dentro il tocco che ha aperto */
-  else $('dettaTesto').focus();
+function dragMuovi(x, y) {
+  if (!drag) return;
+  drag.x = x; drag.y = y;
+  if (!drag.attivo) return;
+  drag.ghost.style.transform = 'translate(' + Math.round(x + 10) + 'px,' + Math.round(y - 44) + 'px)';
+  const b = dragSotto(x, y);
+  for (const r of rows) r.el.classList.toggle('posa-qui', r.el === b);
 }
 
-/* Le parole dei nomi dei clienti che non bastano a riconoscerli. */
-const PAROLE_VUOTE = ['service', 'agency', 'fotografa', 'gioielleria', 'ristrutturazioni',
-                      'giardini', 'osteria', 'studio', 'sifu', 'free', 'srl'];
-
-/* Dal testo dettato alle task: una per pezzo. Di ognuna il nome, la
-   descrizione se c'e', il rank (B se non si dice) e il cliente. */
-function spezzaDettato(testo) {
-  const pezzi = String(testo || '').replace(/\s+/g, ' ')
-    .split(/\s*(?:[;\n]+|\.\s+(?=[A-ZÀ-Ý])|(?:[.,]\s*|\s+)(?:e\s+)?(?:poi|dopodich[eé])\s+|[.,]?\s*\b(?:nuova|altra|prossima|seconda|terza|quarta|quinta)\s+task\b[,:]?)\s*/i)
-    .map(s => s.replace(/^[\s,.:\-]+|[\s,.:\-]+$/g, ''))
-    .filter(s => s.length > 2);
-  return pezzi.map(p => {
-    let t = p, rank = 'B';
-    const m = /\b(?:priorit[aà]|rank|importanza|livello)\s+([abc])\b/i.exec(t) || /\b([abc])\s+(?:priorit[aà]|rank)\b/i.exec(t);
-    if (m) { rank = m[1].toUpperCase(); t = t.replace(m[0], ' '); }
-    else {
-      const bassa = /,?\s*\b(?:poco importante|priorit[aà] bassa|quando capita|con calma|senza fretta)\b/i;
-      const alta  = /,?\s*\b(?:molto importante|importante|urgente|priorit[aà] alta|da fare subito)\b/i;
-      const media = /,?\s*\b(?:priorit[aà] media|pu[oò] aspettare)\b/i;
-      if (bassa.test(t))      { rank = 'C'; t = t.replace(bassa, ' '); }
-      else if (media.test(t)) { rank = 'B'; t = t.replace(media, ' '); }
-      else if (alta.test(t))  { rank = 'A'; t = t.replace(alta, ' '); }
-    }
-    let cliente = null;
-    const basso = ' ' + t.toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, ' ') + ' ';
-    for (const c of CLIENTI) {
-      const parole = c.nome.toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, ' ').split(' ')
-        .filter(w => w.length >= 4 && PAROLE_VUOTE.indexOf(w) < 0);
-      if (parole.some(w => basso.indexOf(' ' + w + ' ') >= 0)) { cliente = c.id; break; }
-    }
-    t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1').replace(/^[\s,.:\-]+|[\s,.:\-]+$/g, '');
-    let nome = t, desc = '';
-    const d = /,?\s*\bdescrizione\b[:,]?\s+|:\s+|,\s+(?=(?:perch[eé]|per|cio[eè]|ovvero|devo|bisogna|serve|cos[iì])\b)|\s+perch[eé]\s+/i.exec(t);
-    if (d && d.index >= 6) {
-      nome = t.slice(0, d.index);
-      desc = t.slice(d.index + d[0].length);
-      if (/perch[eé]/i.test(d[0])) desc = 'perché ' + desc;
-    }
-    if (nome.length > 70) {
-      desc = desc ? nome + '. ' + desc : nome;
-      nome = nome.slice(0, 70).replace(/\s+\S*$/, '') + '…';
-    }
-    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
-    if (desc) desc = desc.charAt(0).toUpperCase() + desc.slice(1);
-    return { nome: nome, desc: desc, rank: rank, cliente: cliente };
-  }).filter(x => x.nome.replace(/[^a-zà-ÿ0-9]/gi, '').length > 1);
-}
-
-/* Le task ricavate, da guardare prima di aggiungerle: il rank si cambia con un
-   tocco, il nome si corregge, il cliente si sceglie, la x la toglie. */
-function paintBozze() {
-  const ul = $('dettaLista');
-  ul.textContent = '';
-  dettaBozze.forEach((x, i) => {
-    const li = el('li', 'dbozza');
-    const r = el('button', 'rank r' + x.rank, x.rank);
-    r.type = 'button';
-    r.dataset.drank = i;
-    r.setAttribute('aria-label', 'Rank ' + x.rank + ': tap to change');
-    li.appendChild(r);
-    const mid = el('div', 'dmid');
-    const inp = el('input', 'campo dnome');
-    inp.type = 'text';
-    inp.maxLength = 120;
-    inp.value = x.nome;
-    inp.dataset.dnome = i;
-    inp.setAttribute('aria-label', 'Task name');
-    mid.appendChild(inp);
-    if (x.desc) mid.appendChild(el('p', 'ddesc', x.desc));
-    const cb = el('button', 'dcli', x.cliente ? clienteCorto(x.cliente) : 'no client');
-    cb.type = 'button';
-    cb.dataset.dcli = i;
-    mid.appendChild(cb);
-    li.appendChild(mid);
-    const via = el('button', 'schx', '×');
-    via.type = 'button';
-    via.dataset.dvia = i;
-    via.setAttribute('aria-label', 'Remove');
-    li.appendChild(via);
-    ul.appendChild(li);
-  });
-  const n = dettaBozze.length;
-  $('dettaOk').textContent = n ? 'Add ' + n + (n === 1 ? ' task' : ' tasks') : 'Back';
-  dettaStato(n ? (n === 1 ? '1 task found' : n + ' tasks found') + '. Check them, then add.' : 'No task left.', false);
-}
-
-$('dettaLista').addEventListener('click', ev => {
-  if (!dettaBozze) return;
-  const r = ev.target.closest('[data-drank]');
-  if (r) {
-    const x = dettaBozze[+r.dataset.drank];
-    x.rank = RANKS[(RANKS.indexOf(x.rank) + 1) % RANKS.length];
-    paintBozze();
-    return;
-  }
-  const v = ev.target.closest('[data-dvia]');
-  if (v) { dettaBozze.splice(+v.dataset.dvia, 1); paintBozze(); return; }
-  const c = ev.target.closest('[data-dcli]');
-  if (c) {
-    const x = dettaBozze[+c.dataset.dcli];
-    apriPicker('Client', vociCliente(), x.cliente || '', k => { x.cliente = k || null; paintBozze(); });
-  }
-});
-$('dettaLista').addEventListener('input', ev => {
-  const i = ev.target.dataset && ev.target.dataset.dnome;
-  if (i != null && dettaBozze && dettaBozze[+i]) dettaBozze[+i].nome = ev.target.value;
-});
-
-$('dettaMic').addEventListener('click', () => {
-  if (dettaVuole) { dettaFerma(); dettaStato('Paused.', false); }
-  else dettaAscolta();
-});
-
-$('dettaOk').addEventListener('click', () => {
-  /* primo tocco: dal testo alle task, da controllare */
-  if (!dettaBozze) {
-    const vivo = $('dettaVivo').textContent || '';
-    dettaFerma();
-    const testo = ($('dettaTesto').value + ' ' + vivo).trim();
-    const l = spezzaDettato(testo);
-    if (!l.length) { dettaStato('Nothing heard yet: speak or type a task.', false); return; }
-    dettaBozze = l;
-    $('dettaTesto').hidden = true;
-    $('dettaAiuto').hidden = true;
-    $('dettaLista').hidden = false;
-    paintBozze();
-    return;
-  }
-  /* niente da aggiungere: si torna al testo */
-  if (!dettaBozze.length) {
-    dettaBozze = null;
-    $('dettaTesto').hidden = false;
-    $('dettaAiuto').hidden = false;
-    $('dettaLista').hidden = true;
-    $('dettaOk').textContent = 'Make tasks';
-    dettaStato('', false);
-    return;
-  }
-  /* secondo tocco: le task entrano nel serbatoio, o nella sessione */
-  const dove = dettaDove && canSchedule(dettaDove.giorno) ? dettaDove : null;
-  const ora = new Date().toISOString();
-  let n = 0;
-  for (const b of dettaBozze) {
-    const nome = String(b.nome || '').trim().slice(0, 120);
-    if (!nome) continue;
-    const x = { id: newId(), nome: nome, desc: b.desc || '', rank: RANKS.indexOf(b.rank) >= 0 ? b.rank : 'B',
-                cliente: b.cliente || null, giorno: dove ? dove.giorno : null,
-                gws: dove ? [dove.gws] : null, creata: ora };
-    tstore.tasks.push(x);
-    n++;
-  }
-  dettaBozze = null;
-  dlgDetta.close();
-  if (!n) return;
+function dragFine(annulla) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  clearTimeout(d.timer);
+  if (!d.attivo) return;
+  dragFinitoAlle = Date.now();
+  if (d.raf) cancelAnimationFrame(d.raf);
+  const b = annulla ? null : dragSotto(d.x, d.y);
+  if (d.ghost) d.ghost.remove();
+  for (const r of rows) r.el.classList.remove('posa', 'posa-qui');
+  document.body.classList.remove('trascina');
+  if (!b) return;
+  const t = routineFor(viewKey).find(v => v.id === b.dataset.tappa);
+  const x = findTask(d.id);
+  if (!t || t.gws == null || !x || x.evento || !canSchedule(viewKey)) return;
+  /* come pescarla dal +: la task va su questo giorno, in questa sessione */
+  if (x.giorno && x.giorno !== viewKey) togliSpunte(x);
+  x.giorno = viewKey;
+  delete x.fatta;
+  x.gws = [t.gws];
+  riapriSessione(x);
   touch(); render(); paintDrawer();
-  /* nel serbatoio: si apre il menu', cosi' si vedono arrivate */
-  if (!dove && !dlgSes.open) openMenu(true);
+}
+
+/* col dito: tenere premuto. Chi muove subito sta scorrendo l'elenco. */
+$('drawerList').addEventListener('touchstart', ev => {
+  if (ev.touches.length !== 1) { dragFine(true); return; }
+  const li = dragRiga(ev.target);
+  if (!li) return;
+  const p = ev.touches[0];
+  const mio = { id: li.dataset.task, x: p.clientX, y: p.clientY, x0: p.clientX, y0: p.clientY, attivo: false };
+  drag = mio;
+  mio.timer = setTimeout(() => { if (drag === mio) dragInizia(); }, 380);
+  /* gli ascolti stanno sulla riga toccata: continuano ad arrivare anche se
+     nel frattempo il menu' si e' spostato */
+  const muovi = e => {
+    if (drag !== mio) return;
+    const q = e.touches[0];
+    if (!mio.attivo) {
+      if (Math.abs(q.clientX - mio.x0) > 10 || Math.abs(q.clientY - mio.y0) > 10) { clearTimeout(mio.timer); drag = null; }
+      return;
+    }
+    e.preventDefault();            /* si trascina: la pagina non scorre col dito */
+    dragMuovi(q.clientX, q.clientY);
+  };
+  const fine = e => {
+    li.removeEventListener('touchmove', muovi);
+    li.removeEventListener('touchend', fine);
+    li.removeEventListener('touchcancel', fine);
+    if (drag !== mio) return;
+    if (mio.attivo && e.cancelable) e.preventDefault();
+    dragFine(e.type === 'touchcancel');
+  };
+  li.addEventListener('touchmove', muovi, { passive: false });
+  li.addEventListener('touchend', fine);
+  li.addEventListener('touchcancel', fine);
+}, { passive: true });
+
+/* tenendo premuto il telefono aprirebbe il suo menu': qui serve a trascinare */
+$('drawerList').addEventListener('contextmenu', ev => {
+  if (dragRiga(ev.target)) ev.preventDefault();
 });
 
-$('dettaAnnulla').addEventListener('click', () => dlgDetta.close());
-dlgDetta.addEventListener('close', () => { dettaFerma(); dettaBozze = null; });
-dlgDetta.addEventListener('cancel', () => { dettaFerma(); });
+/* col mouse: premere e trascinare */
+$('drawerList').addEventListener('mousedown', ev => {
+  if (ev.button !== 0) return;
+  const li = dragRiga(ev.target);
+  if (!li) return;
+  const mio = { id: li.dataset.task, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, attivo: false };
+  drag = mio;
+  const muovi = e => {
+    if (drag !== mio) return;
+    if (!mio.attivo) {
+      if (Math.abs(e.clientX - mio.x0) < 6 && Math.abs(e.clientY - mio.y0) < 6) return;
+      mio.x = e.clientX; mio.y = e.clientY;
+      dragInizia();
+      if (drag !== mio) return;
+    }
+    e.preventDefault();
+    dragMuovi(e.clientX, e.clientY);
+  };
+  const fine = () => {
+    document.removeEventListener('mousemove', muovi);
+    document.removeEventListener('mouseup', fine);
+    if (drag === mio) dragFine(false);
+  };
+  document.addEventListener('mousemove', muovi);
+  document.addEventListener('mouseup', fine);
+});
 
-/* Il tasto per dettare: sempre in vista sulla giornata, e in cima al menu'. */
+/* una riga in cima al menu' dice che si puo' fare */
 (() => {
-  if (!$('dettaBtn')) {
-    const b = nodo('button', 'fab', 'dettaBtn');
-    b.type = 'button';
-    b.setAttribute('aria-label', 'Dictate tasks');
-    b.appendChild(el('span', 'fabmic', '🎙'));
-    b.appendChild(el('span', null, 'Dictate'));
-    document.body.appendChild(b);
-  }
-  $('dettaBtn').addEventListener('click', () => openDetta(null));
-  if (!$('dettaMenu')) {
-    const m = nodo('button', 'plus dettamenu', 'dettaMenu', '🎙');
-    m.type = 'button';
-    m.setAttribute('aria-label', 'Dictate tasks');
-    const nuova = $('nuova');
-    if (nuova && nuova.parentNode) nuova.parentNode.insertBefore(m, nuova);
-  }
-  if ($('dettaMenu')) $('dettaMenu').addEventListener('click', () => openDetta(null));
+  if ($('dragAiuto')) return;
+  const p = el('p', 'nota draghint', 'Hold a task and drag it onto a work session.');
+  p.id = 'dragAiuto';
+  const l = $('drawerList');
+  if (l && l.parentNode) l.parentNode.insertBefore(p, l);
 })();
 
 /* la riga dell'ora cammina da sola */
