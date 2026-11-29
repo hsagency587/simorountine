@@ -1397,3 +1397,95 @@ body.trascina .blk:not(.posa){opacity:.35}
 .blk.done .bpiu{display:none}
 .sesaz{flex-wrap:wrap}
 .sesaz .btn{flex:1 1 40%}
+
+/* ---------- l'editor della task: un foglio dal basso, righe strette ---------- */
+
+#editor{
+  margin:auto auto 0;
+  width:min(480px,100vw);max-width:100vw;max-height:92vh;
+  border-radius:16px 16px 0 0;border-bottom:0;
+  overflow-y:auto;scrollbar-width:none;
+}
+#editor::-webkit-scrollbar{display:none}
+#editor[open]{animation:foglio-su 180ms cubic-bezier(.2,.7,.3,1)}
+@keyframes foglio-su{from{transform:translateY(48px);opacity:.3}}
+#editor .chiusura-box{
+  display:grid;grid-template-columns:78px minmax(0,1fr);align-items:stretch;
+  padding:6px var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+}
+/* la maniglia in cima: dice che il foglio si tira giu' */
+#editor .chiusura-box::before{
+  content:"";grid-column:1/-1;justify-self:center;
+  width:38px;height:4px;margin:2px 0 8px;border-radius:2px;background:var(--line);
+}
+#editor .chiusura-box > *{grid-column:1/-1}
+#editorTit{
+  margin:0 0 2px;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+}
+#tCampiTask,#tCampiGiorno{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:stretch}
+/* nome e descrizione: senza etichetta, senza riquadro, una riga sotto */
+#tCampiTask > label{display:none}
+#tNome,#tDesc{
+  grid-column:1/-1;
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;
+}
+#tNome{min-height:46px;font-size:17px;font-weight:600}
+#tDesc{height:56px;min-height:0;padding:8px 0;font-size:14px;resize:none}
+#tNome:focus,#tDesc:focus{outline:none;border-bottom-color:var(--accent)}
+/* una riga per campo: l'etichetta a sinistra, il valore a destra */
+#editor p.commento-lab{
+  grid-column:1;display:flex;align-items:center;
+  margin:0;min-height:46px;border-bottom:1px solid var(--line);
+  font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);
+}
+#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{grid-column:2;min-height:46px;border-bottom:1px solid var(--line)}
+#tRank,#tGws{
+  display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:6px;
+  overflow-x:auto;scrollbar-width:none;
+}
+#tGws{justify-content:flex-start}
+#tRank::-webkit-scrollbar,#tGws::-webkit-scrollbar{display:none}
+#tRank .chip,#tGws .chip{flex:0 0 auto;min-height:30px;padding:0 12px;border-radius:15px;font-size:13px}
+#tRank .chip{min-width:38px}
+#tCliente,#tGiorno{
+  display:block;width:100%;padding:0 16px 0 0;
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  text-align:right;font-size:15px;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  position:relative;
+}
+#tCliente::after,#tGiorno::after{
+  content:"\203A";position:absolute;right:2px;top:50%;transform:translateY(-52%);
+  color:var(--muted);font-size:18px;
+}
+#editor #tEvento{margin:0 0 6px}
+#editor .chiusura-btn{margin-top:var(--s3)}
+#editor #tElimina{flex:0 0 auto;min-height:44px;padding:0 var(--s2);background:none;border:0}
+
+/* la voce rossa della tendina dei tre puntini */
+.tendrow.rosso{color:var(--danger)}
+
+/* la riga che fa tornare una task eliminata */
+.undo{
+  position:fixed;left:50%;transform:translateX(-50%);z-index:70;
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;gap:var(--s2);
+  max-width:calc(100vw - 24px);padding:8px 8px 8px 14px;border-radius:10px;
+  background:var(--text);color:var(--bg);
+  font-size:13px;box-shadow:0 8px 22px rgba(0,0,0,.45);
+}
+.undot{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undob{flex:0 0 auto;padding:6px 10px;border-radius:6px;font-weight:700;color:var(--bg);text-decoration:underline}
+
+/* il cestino, in fondo allo schermo mentre si trascina */
+.cestino{
+  position:fixed;left:0;right:0;bottom:0;z-index:59;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+  height:calc(84px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:linear-gradient(to top,rgba(255,69,58,.28),rgba(255,69,58,0));
+  border-top:2px dashed var(--danger);
+  color:var(--danger);font-size:14px;font-weight:700;
+}
+.cestino.qui{background:var(--danger);color:#fff;border-top-style:solid}
+.dragghost.via{background:var(--danger);color:#fff}

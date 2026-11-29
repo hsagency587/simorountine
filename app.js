@@ -1426,12 +1426,14 @@ function menuTask(id, g, bottone) {
   const voci = [];
   if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Remove from this session' });
   voci.push({ k: 'modifica', lab: 'Edit' });
+  voci.push({ k: 'elimina', lab: 'Delete', rosso: true });
   /* la task non ha piu' la casella nella giornata: si chiude da qui */
   const fatta = !!(x.giorno && taskFatta(x, dayChecks(x.giorno)));
   if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Not done' : 'Done' });
   apriTendina(bottone, voci, v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'togli') togliDaSessione(id, g);
+    else if (v === 'elimina') eliminaTask(id);
     else if (v === 'fatta') {
       for (const sx of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, sx), !fatta);
       render(); paintDrawer();
@@ -3564,10 +3566,12 @@ function menuDalMenu(id, bottone) {
   if (x.evento) { openEditor(id); return; }   /* un evento ha solo il cliente */
   apriTendina(bottone, [
     { k: 'modifica', lab: 'Edit' },
-    { k: 'sposta',   lab: 'Move to a session' }
+    { k: 'sposta',   lab: 'Move to a session' },
+    { k: 'elimina',  lab: 'Delete', rosso: true }
   ], v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'sposta') apriSessioni(id, bottone);
+    else if (v === 'elimina') eliminaTask(id);
   });
 }
 
@@ -3657,7 +3661,7 @@ function apriTendina(bottone, items, cb, opt) {
   const ul = $('tendList');
   ul.textContent = '';
   for (const it of items) {
-    const li = el('li', 'tendrow', it.lab);
+    const li = el('li', 'tendrow' + (it.rosso ? ' rosso' : ''), it.lab);
     li.dataset.v = it.k;
     ul.appendChild(li);
   }
@@ -3926,6 +3930,79 @@ $('editorForm').addEventListener('submit', ev => {
 
 $('tAnnulla').addEventListener('click', () => { ed = null; dlgEd.close(); });
 dlgEd.addEventListener('cancel', () => { ed = null; });
+
+/* L'editor e' un foglio che sale dal basso, con le righe strette: il nome e la
+   descrizione senza etichetta, poi rank, cliente, giorno e sessione uno per
+   riga. Si chiude anche toccando fuori, o tirandolo giu' col dito. */
+$('tNome').placeholder = 'Task name';
+$('tDesc').placeholder = 'Description (optional)';
+$('tDesc').rows = 2;
+dlgEd.addEventListener('click', ev => {
+  if (ev.target === dlgEd) { ed = null; dlgEd.close(); }
+});
+(() => {
+  let y0 = null;
+  dlgEd.addEventListener('touchstart', e => {
+    const libero = e.touches.length === 1 && dlgEd.scrollTop <= 0
+                   && !(e.target.closest && e.target.closest('textarea, input, .chips'));
+    y0 = libero ? e.touches[0].clientY : null;
+  }, { passive: true });
+  dlgEd.addEventListener('touchend', e => {
+    if (y0 != null && e.changedTouches[0].clientY - y0 > 90) { ed = null; dlgEd.close(); }
+    y0 = null;
+  }, { passive: true });
+})();
+
+/* Eliminare una task senza aprirla: dai tre puntini, o trascinandola in fondo
+   allo schermo. Sparisce subito, e per qualche secondo una riga in basso la fa
+   tornare: un dito storto non deve costare una task. */
+let undoTorna = null, undoTimer = null;
+
+function nascondiUndo() {
+  const b = $('undo');
+  if (b) b.hidden = true;
+  undoTorna = null;
+  clearTimeout(undoTimer);
+}
+
+function mostraUndo(testo, torna) {
+  let b = $('undo');
+  if (!b) {
+    b = el('div', 'undo');
+    b.id = 'undo';
+    b.appendChild(el('span', 'undot'));
+    const u = el('button', 'undob', 'Undo');
+    u.type = 'button';
+    u.addEventListener('click', () => { const f = undoTorna; nascondiUndo(); if (f) f(); });
+    b.appendChild(u);
+  }
+  /* con una finestra aperta la riga sta dentro la finestra: fuori non si
+     potrebbe toccare */
+  const casa = document.querySelector('dialog[open]:not(#tendMenu)') || document.body;
+  if (b.parentNode !== casa) casa.appendChild(b);
+  b.querySelector('.undot').textContent = testo;
+  b.hidden = false;
+  undoTorna = torna;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(nascondiUndo, 7000);
+}
+
+function eliminaTask(id) {
+  const i = tstore.tasks.findIndex(x => x.id === id);
+  if (i < 0) return;
+  const x = tstore.tasks[i];
+  if (x.evento) return;            /* un evento del calendario non si elimina di qui */
+  const spunte = x.giorno ? gwsDi(x.gws).filter(g => dayChecks(x.giorno)[chiaveTask(x, g)]) : [];
+  togliSpunte(x);                  /* niente spunte orfane */
+  tstore.tasks.splice(i, 1);
+  touch(); render(); paintDrawer();
+  mostraUndo('Deleted: ' + x.nome, () => {
+    if (findTask(x.id)) return;
+    tstore.tasks.splice(Math.min(i, tstore.tasks.length), 0, x);
+    if (x.giorno) for (const g of spunte) setCheck(x.giorno, chiaveTask(x, g), true);
+    touch(); render(); paintDrawer();
+  });
+}
 
 /* due tocchi per eliminare: il primo chiede, il secondo fa */
 $('tElimina').addEventListener('click', () => {
@@ -4659,8 +4736,10 @@ $('sesPiu').addEventListener('click', () => {
 /* --- trascinare una task dal Task Menu dentro una sessione. Sul telefono si
    tiene premuta la riga: il menu' si sposta, restano la giornata e le sessioni
    di lavoro accese, e la task si lascia su quella giusta. Col mouse basta
-   trascinare. Lasciata altrove, non succede niente e il menu' torna. */
+   trascinare. Lasciata in fondo allo schermo, sul cestino, si elimina (e si puo'
+   annullare). Lasciata altrove, non succede niente e il menu' torna. */
 let drag = null;                  /* { id, x, y, attivo, timer, ghost, raf } */
+const CESTINO_PX = 84;           /* quanto e' alta la fascia del cestino, in fondo */
 let dragFinitoAlle = 0;           /* per non aprire l'editor col tocco che chiude il gesto */
 
 function dragRiga(target) {
@@ -4689,6 +4768,10 @@ function dragInizia() {
   const g = el('div', 'dragghost', t.nome);
   document.body.appendChild(g);
   drag.ghost = g;
+  /* in fondo allo schermo: lasciata li', la task si elimina */
+  const c = el('div', 'cestino', 'Drop here to delete');
+  document.body.appendChild(c);
+  drag.cestino = c;
   if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* niente vibrazione */ } }
   dragMuovi(drag.x, drag.y);
   /* vicino ai bordi la giornata scorre da sola */
@@ -4696,7 +4779,7 @@ function dragInizia() {
     if (!drag || !drag.attivo) return;
     const h = window.innerHeight;
     if (drag.y < 170) window.scrollBy(0, -9);
-    else if (drag.y > h - 70) window.scrollBy(0, 9);
+    else if (drag.y > h - 160 && drag.y <= h - CESTINO_PX) window.scrollBy(0, 9);
     dragMuovi(drag.x, drag.y);
     drag.raf = requestAnimationFrame(giro);
   };
@@ -4708,7 +4791,10 @@ function dragMuovi(x, y) {
   drag.x = x; drag.y = y;
   if (!drag.attivo) return;
   drag.ghost.style.transform = 'translate(' + Math.round(x + 10) + 'px,' + Math.round(y - 44) + 'px)';
-  const b = dragSotto(x, y);
+  const giu = y > window.innerHeight - CESTINO_PX;
+  if (drag.cestino) drag.cestino.classList.toggle('qui', giu);
+  drag.ghost.classList.toggle('via', giu);
+  const b = giu ? null : dragSotto(x, y);
   for (const r of rows) r.el.classList.toggle('posa-qui', r.el === b);
 }
 
@@ -4720,10 +4806,13 @@ function dragFine(annulla) {
   if (!d.attivo) return;
   dragFinitoAlle = Date.now();
   if (d.raf) cancelAnimationFrame(d.raf);
-  const b = annulla ? null : dragSotto(d.x, d.y);
+  const giu = !annulla && d.y > window.innerHeight - CESTINO_PX;
+  const b = annulla || giu ? null : dragSotto(d.x, d.y);
   if (d.ghost) d.ghost.remove();
+  if (d.cestino) d.cestino.remove();
   for (const r of rows) r.el.classList.remove('posa', 'posa-qui');
   document.body.classList.remove('trascina');
+  if (giu) { eliminaTask(d.id); return; }
   if (!b) return;
   const t = routineFor(viewKey).find(v => v.id === b.dataset.tappa);
   const x = findTask(d.id);
@@ -4806,7 +4895,7 @@ $('drawerList').addEventListener('mousedown', ev => {
 /* una riga in cima al menu' dice che si puo' fare */
 (() => {
   if ($('dragAiuto')) return;
-  const p = el('p', 'nota draghint', 'Hold a task and drag it onto a work session.');
+  const p = el('p', 'nota draghint', 'Hold a task and drag it onto a work session, or to the bottom to delete it.');
   p.id = 'dragAiuto';
   const l = $('drawerList');
   if (l && l.parentNode) l.parentNode.insertBefore(p, l);
