@@ -106,24 +106,12 @@ const BEAT_MS  = 2 * 60 * 1000;
 const LATE_MS     =  4 * 60 * 1000;
 const DOWN_MS     = 10 * 60 * 1000;
 
-/* La giornata ha due forme. Da martedi' a venerdi' la sera e' occupata dal
-   wing chun; lunedi', sabato e domenica hanno la sera piu' corta. Cambiano gli
-   orari, non le tappe: gli id restano gli stessi, cosi' le spunte non si
-   perdono passando da un giorno all'altro. */
-const isWingChun = k => {
-  const d = new Date(k + 'T00:00:00').getDay();   /* 0 domenica ... 6 sabato */
-  return d >= 2 && d <= 5;                        /* martedi' - venerdi' */
-};
 
 /* Un evento del calendario finisce nella tappa che copre la sua ora di inizio,
    qualunque tappa sia: una sessione, il pranzo, il wing chun. Le finestre si
    ricavano dal campo `da` delle tappe — l'ora d'inizio in minuti dalla
    mezzanotte — e ognuna arriva fino all'inizio di quella dopo. La prima parte
    da mezzanotte e l'ultima ci arriva, cosi' nessun evento resta fuori. */
-/* La durata dei due workout e' fissa: mezz'ora il primo, un'ora il secondo.
-   Non si legge dagli orari della routine, che nei giorni di wing chun darebbero
-   due ore. */
-const DUR_WORKOUT = ['30\u2032', '1h'];
 
 /* Quanto dura una tappa: la distanza dall'orario di quella dopo. Serve ai pasti,
    che durano quanto lo spazio che hanno. */
@@ -137,28 +125,44 @@ function durataTappa(k, i) {
        : Math.floor(m / 60) + 'h' + pad(m % 60);
 }
 
-function finestre(k) {
-  const r = routineFor(k);
-  return r.map((t, i) => [
-    i === 0 ? 0 : t.da,
-    i === r.length - 1 ? 1440 : r[i + 1].da
-  ]);
+/* Il nome di una sessione senza l'orario davanti. */
+const nomeTappa = t => { const i = t.t.indexOf('|'); return (i >= 0 ? t.t.slice(i + 1) : t.t).trim(); };
+
+/* Dove finisce una sessione: l'ora scritta, se c'e'; senno' l'inizio della
+   prossima. Una linea (la merenda, il PM) non dura. */
+function fineTappa(l, i) {
+  const t = l[i];
+  if (t.linea) return t.da;
+  if (Number.isInteger(t.a) && t.a > t.da) return t.a;
+  for (let j = i + 1; j < l.length; j++) if (!l[j].linea && l[j].da > t.da) return l[j].da;
+  return Math.min(1440, t.da + 30);
 }
 
-/* Le finestre protette: sonno, workout e pranzo, sera dopo cena, notte.
-   Nessun rapporto con le fasce, nessun nome visibile. */
-const PROTETTE_WC  = [[0, 450], [750, 840], [1095, 1230], [1320, 1440]];
-const PROTETTE_STD = [[0, 450], [750, 840], [1125, 1230], [1320, 1440]];
-/* il sabato il pranzo comincia dopo e la cena si sposta: le finestre lo seguono */
-const PROTETTE_SAB = [[0, 450], [765, 840], [1140, 1245], [1320, 1440]];
-/* il martedi' il workout della sera tira fino alle 21:30 e tutto slitta: la
-   finestra della sera arriva fino alla cena, e quella della notte comincia con
-   la routine serale, alle 22:30. Cena e ultima sessione restano scoperte, come
-   negli altri giorni. */
-const PROTETTE_MAR = [[0, 450], [750, 840], [1095, 1290], [1350, 1440]];
-const protetteFabbrica = k => isSabato(k)  ? PROTETTE_SAB
-                             : isMartedi(k) ? PROTETTE_MAR
-                             : isWingChun(k) ? PROTETTE_WC : PROTETTE_STD;
+/* Le finestre delle sessioni: ognuna va dal suo inizio all'inizio di quella
+   dopo. Le linee non hanno finestra: un evento non ci finisce mai dentro. */
+function finestre(k) {
+  const r = routineFor(k);
+  const veri = [];
+  r.forEach((t, i) => { if (!t.linea) veri.push(i); });
+  return r.map((t, i) => {
+    if (t.linea) return [t.da, t.da];
+    const n = veri.indexOf(i);
+    return [n === 0 ? 0 : t.da, n === veri.length - 1 ? 1440 : r[veri[n + 1]].da];
+  });
+}
+
+/* Le finestre protette: la notte prima della prima sessione e dopo l'ultima,
+   e le sessioni segnate `prot` (sveglia e routine, workout, pasti). Un evento
+   del calendario che ci cade dentro diventa rosso. */
+function protetteFabbrica(k) {
+  const l = fabbricaFor(k);
+  const veri = l.filter(t => !t.linea);
+  if (!veri.length) return [];
+  const out = [[0, veri[0].da]];
+  l.forEach((t, i) => { if (t.prot && !t.linea) out.push([t.da, fineTappa(l, i)]); });
+  out.push([fineTappa(l, l.indexOf(veri[veri.length - 1])), 1440]);
+  return out.filter(w => w[1] > w[0]);
+}
 
 /* Ogni bordo di una finestra protetta e' l'orario di una tappa di fabbrica.
    Spostata la tappa nell'editor della routine, il bordo la segue: se il
@@ -173,89 +177,148 @@ function protetteOf(k) {
   return protetteFabbrica(k).map(w => [bordo(w[0]), bordo(w[1])]).filter(w => w[1] > w[0]);
 }
 
-/* La routine fissa, giorno per giorno. Il totale del giorno si calcola da qui,
-   non e' una costante. La parte fino alle 17:15 e' uguale per tutti i giorni;
-   cambia solo la sera. */
-const ROUTINE_GIORNO = [
-  { id: 'sveglia', da: 405, t: '6:45 | WAKE UP + MORNING ROUTINE', sub: [
-    { id: 'sveglia-finestra', t: 'OPEN WINDOW + MAKE BED + GET DRESSED' },
-    { id: 'sveglia-acqua',    t: 'WATER + FIREBLOOD + TEETH' },
-    /* l'id resta quello della camminata: cosi' le spunte gia' scritte valgono */
-    { id: 'sveglia-walk',     t: 'MORNING ACTIVITY' }
-  ]},
-  { id: 'gws1', da: 450, t: '7:30 | 1ST G WORK SESSION', gws: 0 },
-  { id: 'snack-mattina', da: 600, t: '10:00 | SNACK + REC', pasto: 'Morning snack', sub: [
-    { id: 'snack-sole', t: '10’ OF SUN' }
-  ]},
-  { id: 'gws2', da: 615, t: '10:15 | 2ND G WORK SESSION', gws: 1 },
-  { id: 'workout-1', da: 750, t: '12:30 | 1ST WORKOUT', slot: 0 },
-  { id: 'pranzo', da: 780, t: '13:00 | LUNCH + ROUTINE', pasto: 'Lunch', sub: [
-    { id: 'pranzo-doccia',    t: 'SHOWER' },
-    { id: 'pranzo-movimento', t: '10’ OF MOVEMENT' }
-  ]},
-  { id: 'gws3', da: 840, t: '14:00 | 3RD G WORK SESSION', gws: 2 },
-  { id: 'snack-pomeriggio', da: 1020, t: '17:00 | SNACK + REC', pasto: 'Afternoon snack', sub: [
-    { id: 'snack-pomeriggio-sole', t: '10’ OF SUN' }
-  ]}
+/* La routine della settimana, giorno per giorno: 0 domenica ... 6 sabato.
+   Sono le sessioni del calendario «Routine simone»: ognuna ha l'ora d'inizio
+   (`da`) e di fine (`a`) in minuti dalla mezzanotte, il nome, il colore della
+   categoria (`col`) e, se c'e', la nota. Niente sottotappe: si spunta la
+   sessione e basta.
+   - `gws`: il numero della sessione di lavoro, lo stesso in tutti i giorni
+     (Client Work e' sempre la 3): su queste si mettono le task.
+   - `slot`: il workout del piano che si fa li' (0 il primo, 1 il secondo).
+   - `pasto`: il pasto della dieta che si mostra li'.
+   - `linea`: un momento senza durata (merenda, PM): una riga, non si spunta.
+   - `prot`: finestra protetta, un evento del calendario li' dentro e' rosso. */
+const SETTIMANA = [
+  /* domenica */ [
+    {"id": "sveglia", "da": 420, "a": 450, "t": "7:00 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 450, "a": 480, "t": "7:30 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 480, "a": 510, "t": "8:00 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "libero", "da": 510, "a": 750, "t": "8:30 | Libero"},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "libero-2", "da": 840, "a": 960, "t": "14:00 | Libero"},
+    {"id": "power-up", "da": 960, "a": 1020, "t": "16:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "prospect", "da": 1020, "a": 1050, "t": "17:00 | Check Prospect", "col": 2, "gws": 5},
+    {"id": "organizzazione", "da": 1050, "a": 1140, "t": "17:30 | Organizzazione task settimana", "col": 6, "gws": 7},
+    {"id": "workout-2", "da": 1140, "a": 1200, "t": "19:00 | Workout 2", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1200, "a": 1230, "t": "20:00 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "libero-3", "da": 1230, "a": 1290, "t": "20:30 | Libero"},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* lunedi' */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine + colazione", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "outreach", "da": 480, "a": 690, "t": "8:00 | Outreach / Loom", "col": 2, "gws": 1},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "asset", "da": 690, "a": 750, "t": "11:30 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "client-work", "da": 840, "a": 960, "t": "14:00 | Client Work", "col": 5, "gws": 3},
+    {"id": "power-up", "da": 960, "a": 1020, "t": "16:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "prospect", "da": 1020, "a": 1095, "t": "17:00 | F.u. e Check Prospect", "col": 2, "gws": 5},
+    {"id": "libero", "da": 1095, "a": 1140, "t": "18:15 | Libero"},
+    {"id": "workout-2", "da": 1140, "a": 1200, "t": "19:00 | Workout 2", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1200, "a": 1230, "t": "20:00 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "pulizia", "da": 1230, "a": 1260, "t": "20:30 | Pulizia", "col": 7},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "libero-2", "da": 1260, "a": 1290, "t": "21:00 | Libero"},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* martedi' */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "outreach", "da": 480, "a": 690, "t": "8:00 | Outreach / Loom", "col": 2, "gws": 1},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "asset", "da": 690, "a": 750, "t": "11:30 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "client-work", "da": 840, "a": 960, "t": "14:00 | Client Work", "col": 5, "gws": 3},
+    {"id": "power-up", "da": 960, "a": 1020, "t": "16:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "prospect", "da": 1020, "a": 1080, "t": "17:00 | F.u. e Check Prospect", "col": 2, "gws": 5},
+    {"id": "cena", "da": 1080, "a": 1110, "t": "18:00 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "workout-2", "da": 1110, "a": 1290, "t": "18:30 | Wing Chun", "col": 4, "slot": 1, "prot": true},
+    {"id": "pm", "da": 1290, "a": 1290, "t": "21:30 | PM", "linea": true},
+    {"id": "immondizia", "da": 1290, "a": 1320, "t": "21:30 | immondizia", "col": 7},
+    {"id": "serale", "da": 1320, "a": 1350, "t": "22:00 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* mercoledi' */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "outreach", "da": 480, "a": 690, "t": "8:00 | Outreach / Loom", "col": 2, "gws": 1},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "asset", "da": 690, "a": 750, "t": "11:30 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "client-work", "da": 840, "a": 960, "t": "14:00 | Client Work", "col": 5, "gws": 3},
+    {"id": "power-up", "da": 960, "a": 1020, "t": "16:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "prospect", "da": 1020, "a": 1095, "t": "17:00 | F.u e Check Prospect", "col": 2, "gws": 5},
+    {"id": "workout-2", "da": 1095, "a": 1230, "t": "18:15 | Wing Chun", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1230, "a": 1260, "t": "20:30 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "libero", "da": 1260, "a": 1290, "t": "21:00 | Libero"},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* giovedi' */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "outreach", "da": 480, "a": 690, "t": "8:00 | Outreach / Loom", "col": 2, "gws": 1},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "asset", "da": 690, "a": 750, "t": "11:30 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "client-work", "da": 840, "a": 960, "t": "14:00 | Client Work", "col": 5, "gws": 3},
+    {"id": "prospect", "da": 960, "a": 1020, "t": "16:00 | F.u e Check Prospect", "col": 2, "gws": 5},
+    {"id": "workout-2", "da": 1020, "a": 1140, "t": "17:00 | Wing chun", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1140, "a": 1170, "t": "19:00 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "power-up", "da": 1170, "a": 1260, "t": "19:30 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "libero", "da": 1260, "a": 1290, "t": "21:00 | Libero"},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* venerdi' */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "outreach", "da": 480, "a": 690, "t": "8:00 | Outreach / Loom", "col": 2, "gws": 1},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "asset", "da": 690, "a": 750, "t": "11:30 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "client-work", "da": 840, "a": 960, "t": "14:00 | Client Work", "col": 5, "gws": 3},
+    {"id": "power-up", "da": 960, "a": 1020, "t": "16:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "prospect", "da": 1020, "a": 1095, "t": "17:00 | F.u e Check Prospect", "col": 2, "gws": 5},
+    {"id": "workout-2", "da": 1095, "a": 1230, "t": "18:15 | Wing Chun", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1230, "a": 1260, "t": "20:30 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "libero", "da": 1260, "a": 1290, "t": "21:00 | Libero"},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ],
+  /* sabato */ [
+    {"id": "sveglia", "da": 375, "a": 405, "t": "6:15 | Sveglia", "col": 1, "prot": true},
+    {"id": "morning", "da": 405, "a": 450, "t": "6:45 | Morning routine", "col": 1, "prot": true},
+    {"id": "daily", "da": 450, "a": 480, "t": "7:30 | Lezioni Daily + GM + check e-mail/mess", "gws": 0},
+    {"id": "content", "da": 480, "a": 750, "t": "8:00 | Content", "col": 8, "gws": 6},
+    {"id": "snack-mattina", "da": 600, "a": 600, "t": "10:00 | Merenda + Fireblood", "col": 3, "linea": true, "pasto": "Morning snack"},
+    {"id": "workout-1", "da": 750, "a": 780, "t": "12:30 | Workout 1", "col": 4, "slot": 0, "prot": true},
+    {"id": "pranzo", "da": 780, "a": 840, "t": "13:00 | Pranzo + Pausa", "col": 3, "pasto": "Lunch", "prot": true},
+    {"id": "asset", "da": 840, "a": 900, "t": "14:00 | Asset & Offerta", "col": 6, "nota": "materiale per vendere ad high ticket\n\npreparazione asset \nx outreach:\n- micro-audit\n- pdf breve\n- breve screen o asset rapidi da preparare\nx sales:\n- demo landing page\n- mini presentazione", "gws": 2},
+    {"id": "power-up", "da": 900, "a": 975, "t": "15:00 | Power up agenzia", "col": 6, "nota": "- Procedure e SOP\n- Costruzione sistema IA\n- Content\n...", "gws": 4},
+    {"id": "client-work", "da": 975, "a": 1095, "t": "16:15 | Client Work", "col": 5, "gws": 3},
+    {"id": "libero", "da": 1095, "a": 1140, "t": "18:15 | Libero"},
+    {"id": "workout-2", "da": 1140, "a": 1200, "t": "19:00 | Workout 2", "col": 4, "slot": 1, "prot": true},
+    {"id": "cena", "da": 1200, "a": 1230, "t": "20:00 | Cena", "col": 3, "pasto": "Dinner", "prot": true},
+    {"id": "pulizia", "da": 1230, "a": 1260, "t": "20:30 | Pulizia", "col": 7},
+    {"id": "pm", "da": 1260, "a": 1260, "t": "21:00 | PM", "linea": true},
+    {"id": "libero-2", "da": 1260, "a": 1290, "t": "21:00 | Libero"},
+    {"id": "serale", "da": 1290, "a": 1320, "t": "21:30 | Evening routine", "col": 1, "nota": "shoutdown\nLa storia di oggi", "prot": true}
+  ]
 ];
-
-const SERA_WC = [
-  { id: 'gws4', da: 1035, t: '17:15 | 4TH G WORK SESSION', gws: 3 },
-  { id: 'prep-cena', da: 1095, t: '18:15 | DINNER PREP' },
-  { id: 'workout-2', da: 1110, t: '18:30 | 2ND WORKOUT', slot: 1 },
-  { id: 'cena', da: 1230, t: '20:30 | DINNER', pasto: 'Dinner', sub: [
-    { id: 'cena-doccia', t: 'SHOWER' }
-  ]},
-  { id: 'gws5', da: 1260, t: '21:00 | 5TH G WORK SESSION', gws: 4 },
-  { id: 'serale', da: 1320, t: '22:00 | EVENING ROUTINE', sub: [
-    { id: 'serale-target',   t: "TOMORROW'S G WORK SESSION TARGET" },
-    { id: 'serale-voto',     t: '(MINIMUM) SCORE + ONE LINE ON THE DAY' },
-    { id: 'serale-gambe',    t: 'LEGS UP THE WALL' },
-    { id: 'serale-telefono', t: 'PHONE AWAY FROM BED' }
-  ]}
-];
-
-const SERA_STD = [
-  { id: 'gws4', da: 1035, t: '17:15 | 4TH G WORK SESSION', gws: 3 },
-  { id: 'prep-cena', da: 1125, t: '18:45 | DINNER PREP' },
-  { id: 'workout-2', da: 1140, t: '19:00 | 2ND WORKOUT', slot: 1 },
-  { id: 'cena', da: 1200, t: '20:00 | DINNER', pasto: 'Dinner', sub: [
-    { id: 'cena-doccia', t: 'SHOWER' }
-  ]},
-  { id: 'gws5', da: 1230, t: '20:30 | 5TH G WORK SESSION', gws: 4 },
-  { id: 'serale', da: 1320, t: '22:00 | EVENING ROUTINE', sub: [
-    { id: 'serale-target',   t: "TOMORROW'S G WORK SESSION TARGET" },
-    { id: 'serale-voto',     t: '(MINIMUM) SCORE + ONE LINE ON THE DAY' },
-    { id: 'serale-gambe',    t: 'LEGS UP THE WALL' },
-    { id: 'serale-telefono', t: 'PHONE AWAY FROM BED' }
-  ]}
-];
-
-/* Il sabato la giornata si stringe in due punti: la sessione prima del primo
-   workout finisce alle 12:45, e il workout dura un quarto d'ora invece di
-   mezz'ora; la sera il secondo workout finisce un quarto d'ora piu' tardi, e
-   quel quarto d'ora lo perde la sessione che viene dopo. */
-const SABATO = {
-  'workout-1': { da: 765,  t: '12:45 | 1ST WORKOUT', dur: '15\u2032' },
-  'workout-2': { dur: '1h15' },
-  'cena':      { da: 1215, t: '20:15 | DINNER' },
-  'gws5':      { da: 1245, t: '20:45 | 5TH G WORK SESSION' }
-};
-/* Il martedi' il wing chun e' lungo: il secondo workout tira fino alle 21:30, e
-   dietro si spostano cena, ultima sessione e routine serale. Gli altri giorni
-   di wing chun restano come sono. */
-/* Il tempo scritto e' 2h e non 3: mezz'ora prima e mezz'ora dopo se ne vanno,
-   e allenarsi si allena due ore. La tappa resta lunga tre ore, e' solo il
-   tempo scritto che dice quello che si fa davvero. */
-const MARTEDI = {
-  'workout-2': { dur: '2h' },
-  'cena':      { da: 1290, t: '21:30 | DINNER' },
-  'gws5':      { da: 1320, t: '22:00 | 5TH G WORK SESSION' },
-  'serale':    { da: 1350, t: '22:30 | EVENING ROUTINE' }
-};
-
-const isSabato  = k => new Date(k + 'T00:00:00').getDay() === 6;
-const isMartedi = k => new Date(k + 'T00:00:00').getDay() === 2;
 
 /* Quello che si e' riscritto a mano nell'editor della routine. Sta in
    tstore.routine, che nasce dopo questa riga: finche' non c'e', la routine e'
@@ -280,24 +343,20 @@ function routineOv(k, soloGiorno) {
 /* i minuti dalla mezzanotte, scritti come negli orari della routine: 7:30 */
 const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 
-/* La routine di fabbrica di quel giorno: la sera giusta, e la toppa del
-   sabato o del martedi'. */
+/* La routine di fabbrica di quel giorno della settimana. */
 function fabbricaFor(k) {
-  const base = ROUTINE_GIORNO.concat(isWingChun(k) ? SERA_WC : SERA_STD);
-  /* sabato e martedi' non capitano mai insieme: una toppa sola per giorno */
-  const toppa = isSabato(k) ? SABATO : isMartedi(k) ? MARTEDI : null;
-  return toppa ? base.map(t => toppa[t.id] ? Object.assign({}, t, toppa[t.id]) : t) : base;
+  return SETTIMANA[new Date(k + 'T00:00:00').getDay()] || [];
 }
 
 /* Sopra la fabbrica, quello che si e' scritto a mano: l'orario, il nome della
-   tappa e le sottotappe. Cambiato un orario, le tappe si rimettono in ordine. */
+   sessione e la nota. Cambiato un orario, le tappe si rimettono in ordine. */
 function applicaRoutine(l, ov) {
   if (!Object.keys(ov).length) return l;
   /* le tappe aggiunte a mano: non stanno nella fabbrica, nascono da qui e
      prendono il loro posto in ordine d'orario */
   const nuove = Object.keys(ov)
     .filter(id => ov[id].nuova && Number.isInteger(ov[id].da) && !l.some(t => t.id === id))
-    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'NEW STEP', nuova: true }));
+    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'New session', nuova: true }));
   let spostata = nuove.length > 0;
   const out = l.concat(nuove).map(t => {
     const o = ov[t.id];
@@ -306,12 +365,12 @@ function applicaRoutine(l, ov) {
     const i = t.t.indexOf('|');
     let ora = i >= 0 ? t.t.slice(0, i).trim() : '';
     let nome = i >= 0 ? t.t.slice(i + 1).trim() : t.t.trim();
-    if (Number.isInteger(o.da)) { c.da = o.da; ora = oraDa(o.da); spostata = true; }
+    /* spostata: la fine scritta non vale piu', si arriva fino alla prossima */
+    if (Number.isInteger(o.da)) { c.da = o.da; ora = oraDa(o.da); spostata = true; delete c.a; }
     if (o.nome) nome = o.nome;
     c.t = ora ? ora + ' | ' + nome : nome;
-    if (Array.isArray(o.sub)) {
-      c.sub = o.sub.length ? o.sub.map(v => ({ id: v.id, t: v.t })) : null;
-    }
+    /* la nota scritta a mano vince su quella di fabbrica; vuota, la toglie */
+    if (typeof o.nota === 'string') { if (o.nota.trim()) c.nota = o.nota; else delete c.nota; }
     /* tolta: resta segnata qui, e la giornata la salta. Un false scritto da
        una data la rimette, anche se il giorno della settimana l'ha tolta. */
     if (o.via === true) c.via = true; else delete c.via;
@@ -325,14 +384,23 @@ function applicaRoutine(l, ov) {
 const routineTutta = k => applicaRoutine(fabbricaFor(k), routineOv(k));
 const routineFor   = k => routineTutta(k).filter(t => !t.via);
 
-/* L'elenco di tutti gli id esistenti, per le ricerche che non dipendono dal
-   giorno. Le due sere condividono gli id: cambia solo il testo. */
-const ALL_TAPPE = ROUTINE_GIORNO.concat(SERA_WC);
 
-/* La riga che chiude la giornata: spuntarla chiede il voto e il commento.
-   Prima stava sulla tappa intera: i giorni chiusi allora vanno letti lo stesso. */
-const CLOSE_ID  = 'serale-voto';
-const CLOSE_OLD = 'serale';
+/* La sessione che chiude la giornata: spuntare la Evening routine chiede il
+   voto e il commento. Prima la chiusura stava su una sottotappa: i giorni
+   chiusi allora vanno letti lo stesso. */
+const CLOSE_ID  = 'serale';
+const CLOSE_OLD = 'serale-voto';
+
+/* Le sessioni di quel giorno su cui si possono mettere le task, col nome. */
+function sessioniDi(k) {
+  return routineFor(k || dayKey(today())).filter(t => t.gws != null)
+    .sort((a, b) => a.da - b.da)
+    .map(t => ({ g: t.gws, nome: nomeTappa(t) }));
+}
+function nomeSessione(k, g) {
+  const t = routineFor(k || dayKey(today())).find(r => r.gws === g);
+  return t ? nomeTappa(t) : 'Session ' + (g + 1);
+}
 
 /* ---------------------------------------------------------------- date --- */
 
@@ -586,22 +654,11 @@ function childrenOf(k) {
 
 /* ---------------------------------------------------------- conteggio --- */
 
-/* Le figlie di una tappa: sottotappe, alternative ed eventi del calendario. */
-function childState(t, c, evs) {
-  let total = 0, done = 0;
-  if (t.sub)    for (const s of t.sub) { total++; if (c[s.id]) done++; }
-  if (t.choice) { total++; if (t.choice.some(o => c[o.id])) done++; }
-  if (evs)      for (const e of evs) { total++; if (c[e.id]) done++; }
-  return { total, done };
-}
-
-/* La tappa e' un pezzo come le sue figlie: vale uno, e ogni figlia vale uno.
-   Spuntare la tappa non chiude piu' il blocco — la percentuale restante e'
-   divisa fra le sottotask, e finche' ne resta una da spuntare la giornata non
-   arriva al cento per cento. */
-function tappaState(t, c, evs) {
-  const ch = childState(t, c, evs);
-  return { total: ch.total + 1, done: ch.done + (c[t.id] ? 1 : 0) };
+/* Conta la sessione, e basta: una spunta per sessione. Le task e gli eventi
+   dentro si guardano, non si spuntano li'; le linee non contano. */
+function tappaState(t, c) {
+  if (t.linea) return { total: 0, done: 0 };
+  return { total: 1, done: c[t.id] ? 1 : 0 };
 }
 
 function tally(k) {
@@ -780,18 +837,8 @@ function eventNode(e, on) {
   const li = el('li', 'ev' + (e.alarm ? ' alarm' : ''));
   const bar = el('div', 'evrow');
 
-  const l = el('label', 'row' + (on ? ' on' : ''));
-  const i = el('input');
-  i.type = 'checkbox';
-  i.checked = on;
-  i.dataset.key = e.id;           /* la chiave e' l'id dell'evento, mai il titolo */
-  if (e.pezzi > 1) {
-    /* pezzo di un evento lungo: si spunta da solo, e l'ultimo puo' chiudere
-       tutta la serie in un colpo */
-    i.dataset.serie = e.evId;
-    if (e.ultimo) i.dataset.ultimo = '1';
-  }
-  l.appendChild(i);
+  /* niente casella: si spunta la sessione, non quello che c'e' dentro */
+  const l = el('div', 'row' + (on ? ' on' : ''));
   l.appendChild(el('span', 'time', e.txt));
   /* se all'evento e' stato dato un cliente, il nome sta davanti al titolo,
      come nelle task dentro la sessione */
@@ -838,12 +885,8 @@ function taskNode(x, on, key) {
   const li = el('li', 'ev task');
   const bar = el('div', 'evrow');
 
-  const l = el('label', 'row' + (on ? ' on' : ''));
-  const i = el('input');
-  i.type = 'checkbox';
-  i.checked = on;
-  i.dataset.key = key;
-  l.appendChild(i);
+  /* niente casella: una task si chiude dai tre puntini, o dal menu' */
+  const l = el('div', 'row' + (on ? ' on' : ''));
   /* niente rank qui: A, B e C dicono quanto una cosa puo' aspettare, e una
      task messa su un giorno non aspetta piu'. Servono nel menu', dove si
      decide cosa fare prima. */
@@ -898,13 +941,7 @@ function taskNode(x, on, key) {
 function ghostNode(x, id) {
   const li = el('li', 'ev task mancata');
   const bar = el('div', 'evrow');
-  const l = el('label', 'row');
-  const i = el('input');
-  i.type = 'checkbox';
-  i.disabled = true;
-  i.dataset.key = id;
-  i.dataset.mancata = '1';
-  l.appendChild(i);
+  const l = el('div', 'row');
   l.appendChild(el('span', 'ttl', x.nome));
   l.appendChild(el('span', 'twhen', 'in the pool'));
   bar.appendChild(l);
@@ -913,6 +950,35 @@ function ghostNode(x, id) {
 }
 
 let renderedDay = null;           /* il giorno "oggi" dell'ultimo disegno */
+
+/* La giornata e' un calendario: ogni sessione e' un blocco alto quanto dura.
+   Con 64 pixel per ora, mezz'ora tiene il nome e la casella; quello che non
+   ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
+const ORA_PX = 64;
+let grigliaDa = 360;              /* da che ora parte la griglia disegnata (minuti) */
+const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
+
+/* Quello che si legge sotto il nome: il workout o il pasto del piano, e la
+   nota scritta sulla sessione. */
+function infoDi(t) {
+  return (t.slot != null && mostra.w ? workoutDi(viewKey, t.slot) : '')
+      || (t.pasto && mostra.d ? (tstore.dieta[t.id] || '') : '');
+}
+const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
+
+/* Una riga dentro il blocco: un evento del calendario (blu, rosso se cade in
+   finestra protetta) o una task (verde). Si guarda e basta: qui non si spunta. */
+function chipNode(e, c) {
+  const x = e.task || e.mancata;
+  const li = el('li', 'cx' + (x ? ' ctask' : ' cev') + (e.alarm ? ' alarm' : '')
+                 + (e.mancata ? ' mancata' : '') + (e.task && c[e.id] ? ' fatta' : ''));
+  if (!x) li.appendChild(el('span', 'ctime', e.txt.slice(0, 5)));
+  const rec = x ? null : findTask('ev:' + (e.evId || e.id));
+  const cli = clienteCorto(e.task ? e.task.cliente : rec ? rec.cliente : null);
+  if (cli) li.appendChild(el('span', 'ccli', cli));
+  li.appendChild(el('span', 'cttl', x ? x.nome : e.title));
+  return li;
+}
 
 function render() {
   /* La mezzanotte si scopre qui, da chiunque ridisegni: se si stava guardando
@@ -928,84 +994,82 @@ function render() {
   tidyTasks();                    /* mezzanotte: chi torna nel serbatoio, chi va in archivio */
   const c = dayChecks(viewKey);
   const g = childrenOf(viewKey);
-  const covered = isCovered(viewKey);
   const list = $('list');
 
+  list.classList.add('cal');
   list.textContent = '';
   rows = [];
 
-  routineFor(viewKey).forEach((t, i) => {
+  const r = routineFor(viewKey);
+  let primo = 1440, ultimo = 0;
+  r.forEach((x, i) => { primo = Math.min(primo, x.da); ultimo = Math.max(ultimo, fineTappa(r, i)); });
+  if (!r.length) { primo = 420; ultimo = 480; }
+  grigliaDa = Math.floor(primo / 60) * 60;
+  const fine = Math.ceil(ultimo / 60) * 60;
+  list.style.height = (yDi(fine) + 10) + 'px';
+
+  /* le ore a sinistra, con la riga che attraversa la giornata */
+  for (let m = grigliaDa; m <= fine; m += 60) {
+    const h = el('li', 'hora');
+    h.setAttribute('aria-hidden', 'true');
+    h.style.top = yDi(m) + 'px';
+    h.appendChild(el('span', null, oraDa(m)));
+    list.appendChild(h);
+  }
+
+  r.forEach((x, i) => {
     const evs = g[i];
-    const li = el('li', 'tappa');
 
-    if (t.gws != null) {
-      /* il + sta fuori dalla label: toccarlo non deve spuntare la sessione */
-      const head = el('div', 'head');
-      head.appendChild(checkRow(t.id, t.t, 'row-t', !!c[t.id]));
-      if (canSchedule(viewKey)) {
-        const b = el('button', 'plus', '+');
-        b.type = 'button';
-        b.dataset.gws = t.gws;
-        b.setAttribute('aria-label', 'Add a task to the session');
-        head.appendChild(b);
-      }
-      li.appendChild(head);
-    } else {
-      const riga = checkRow(t.id, t.t, 'row-t', !!c[t.id]);
-      /* solo sui workout: dice quanto dura lo slot, piccolo e grigio in fondo */
-      if (t.slot != null) riga.appendChild(el('span', 'dur', t.dur || DUR_WORKOUT[t.slot]));
-      li.appendChild(riga);
+    /* una linea: un momento senza durata, non si spunta e non conta */
+    if (x.linea) {
+      const li = el('li', 'linea k' + (x.col || 0));
+      li.style.top = yDi(x.da) + 'px';
+      const lab = el('span', 'lineal');
+      lab.appendChild(el('b', null, oraDa(x.da)));
+      lab.appendChild(el('span', null, nomeTappa(x)));
+      const cosa = infoDi(x);
+      if (cosa) lab.appendChild(el('i', null, cosa));
+      li.appendChild(lab);
+      list.appendChild(li);
+      rows.push({ t: x, el: li, evs: evs });
+      return;
     }
 
-    if (t.choice) {
-      const box = el('div', 'choice');
-      for (const o of t.choice) box.appendChild(checkRow(o.id, o.t, null, !!c[o.id], t.id));
-      li.appendChild(box);
-    }
+    const end = fineTappa(r, i);
+    const on = !!c[x.id];
+    const li = el('li', 'blk k' + (x.col || 0) + (end - x.da <= 30 ? ' corta' : ''));
+    li.dataset.tappa = x.id;
+    li.style.top = yDi(x.da) + 'px';
+    li.style.height = Math.max(22, yDi(end) - yDi(x.da) - 2) + 'px';
+    if (evs.some(e => e.alarm)) li.classList.add('ha-alarm');
 
-    /* la nota: dice cosa si fa in quella tappa, non e' una cosa da spuntare.
-       Sta nel suo riquadro come le sottotappe, ma non conta nel totale. */
-    const nota = t.nota
-              || (t.slot != null && mostra.w ? workoutDi(viewKey, t.slot) : '')
-              || (t.pasto && mostra.d ? (tstore.dieta[t.id] || '') : '');
-    if (nota) {
-      const ul = el('ul', 'sub info');
-      const nli = el('li');
-      const r = el('div', 'row');
-      r.appendChild(el('span', 'pallino'));
-      r.appendChild(el('span', 'ttl', nota));
-      nli.appendChild(r);
-      ul.appendChild(nli);
-      li.appendChild(ul);
-    }
+    /* la casella spunta la sessione; il resto del blocco la apre */
+    const row = el('div', 'row row-t' + (on ? ' on' : ''));
+    const tick = el('label', 'tick');
+    const inp = el('input');
+    inp.type = 'checkbox';
+    inp.checked = on;
+    inp.dataset.key = x.id;
+    inp.setAttribute('aria-label', 'Done: ' + nomeTappa(x));
+    tick.appendChild(inp);
+    row.appendChild(tick);
+    row.appendChild(el('span', 'ttl', nomeTappa(x)));
+    if (evs.length) row.appendChild(el('span', 'bn', String(evs.length)));
+    row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
+    li.appendChild(row);
 
-    if (t.sub) {
-      const ul = el('ul', 'sub');
-      for (const s of t.sub) {
-        const sli = el('li');
-        sli.appendChild(checkRow(s.id, s.t, null, !!c[s.id]));
-        ul.appendChild(sli);
-      }
-      li.appendChild(ul);
+    const corpo = el('div', 'bcorpo');
+    if (evs.length) {
+      const ul = el('ul', 'bx');
+      for (const e of evs) ul.appendChild(chipNode(e, c));
+      corpo.appendChild(ul);
     }
-
-    {
-      /* prima del primo caricamento non si annuncia ancora niente; l'avviso sta
-         solo sulle sessioni, dove il calendario e' la cosa che ci si aspetta */
-      if (t.gws != null && !covered && loaded) li.appendChild(el('p', 'nocov', 'Events not covered for this date'));
-      if (evs.length) {
-        const ul = el('ul', 'evs');
-        for (const e of evs) {
-          ul.appendChild(e.mancata ? ghostNode(e.mancata, e.id)
-                       : e.task    ? taskNode(e.task, !!c[e.id], e.id)
-                       :             eventNode(e, !!c[e.id]));
-        }
-        li.appendChild(ul);
-      }
-    }
+    const nota = notaDi(x);
+    if (nota) corpo.appendChild(el('p', 'bnota', nota));
+    if (corpo.childNodes.length) li.appendChild(corpo);
 
     list.appendChild(li);
-    rows.push({ t: t, el: li, evs: evs });
+    rows.push({ t: x, el: li, evs: evs });
   });
 
   /* fuori dalla finestra si consulta soltanto */
@@ -1017,10 +1081,45 @@ function render() {
 
   paintDate();
   syncDerived();          /* accende o spegne anche la sirena */
+  paintAdesso();
+  const aperta = $('sessione');
+  if (aperta && aperta.open) paintSessione();
+}
+
+/* La riga dell'ora: solo su oggi, e la sessione in cui si e' adesso prende il
+   bordo verde. Si ridisegna da sola ogni minuto. */
+function paintAdesso() {
+  const list = $('list');
+  const old = list.querySelector('.adesso');
+  if (old) old.remove();
+  for (const r of rows) r.el.classList.remove('ora-qui');
+  if (viewKey !== dayKey(today())) return;
+  const d = new Date();
+  const m = d.getHours() * 60 + d.getMinutes();
+  const l = routineFor(viewKey);
+  for (const r of rows) {
+    if (r.t.linea) continue;
+    const i = l.indexOf(r.t);
+    if (i >= 0 && m >= r.t.da && m < fineTappa(l, i)) r.el.classList.add('ora-qui');
+  }
+  const fine = parseFloat(list.style.height) || 0;
+  const y = yDi(m);
+  if (y < 0 || y > fine) return;
+  const n = el('li', 'adesso');
+  n.setAttribute('aria-hidden', 'true');
+  n.style.top = y + 'px';
+  list.appendChild(n);
+}
+
+/* Porta in vista l'ora di adesso: all'apertura e tornando su oggi. */
+function vaiAdesso() {
+  const n = $('list').querySelector('.adesso');
+  if (n && n.scrollIntoView) n.scrollIntoView({ block: 'center' });
 }
 
 function paintDate() {
   $('dateMain').textContent = fmtDate.format(view);
+  paintWeek();
   const t0 = today();
   const rel = $('dateRel');
   const readOnly = !isEditable(viewKey);
@@ -1065,7 +1164,7 @@ function syncDerived() {
     lockRow(r, full, ro);
     r.el.classList.toggle('done', full);
     r.el.classList.remove('active');
-    if (!active && !full) active = r;
+    if (!active && !full && !r.t.linea) active = r;
   }
   if (active) active.el.classList.add('active');
 
@@ -1308,11 +1407,18 @@ function menuTask(id, g, bottone) {
   const x = findTask(id);
   if (!x) return;
   const voci = [];
-  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Remove from G Work session' });
+  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Remove from this session' });
   voci.push({ k: 'modifica', lab: 'Edit' });
+  /* la task non ha piu' la casella nella giornata: si chiude da qui */
+  const fatta = !!(x.giorno && taskFatta(x, dayChecks(x.giorno)));
+  if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Not done' : 'Done' });
   apriTendina(bottone, voci, v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'togli') togliDaSessione(id, g);
+    else if (v === 'fatta') {
+      for (const sx of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, sx), !fatta);
+      render(); paintDrawer();
+    }
   });
 }
 
@@ -1327,7 +1433,7 @@ function togliDaSessione(id, g) {
   touch(); render(); paintDrawer();
 }
 
-$('list').addEventListener('click', ev => {
+function clickFigli(ev) {
   const more = ev.target.closest('button.more[data-task]');
   if (more) { menuTask(more.dataset.task, +more.dataset.gws, more); return; }
 
@@ -1343,6 +1449,14 @@ $('list').addEventListener('click', ev => {
   b.setAttribute('aria-expanded', open ? 'false' : 'true');
   b.setAttribute('aria-label', open ? 'Show the description' : 'Hide the description');
   b.closest('.ev').querySelector('.desc').hidden = open;
+}
+
+/* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
+   eventi per intero. La casella a sinistra invece la spunta. */
+$('list').addEventListener('click', ev => {
+  if (ev.target.closest('.tick')) return;
+  const b = ev.target.closest('.blk[data-tappa]');
+  if (b) openSessione(b.dataset.tappa);
 });
 
 function goTo(d) {
@@ -1360,7 +1474,7 @@ function checkDay() {
 
 $('prev').addEventListener('click', () => goTo(shift(view, -1)));
 $('next').addEventListener('click', () => goTo(shift(view, 1)));
-$('dateBtn').addEventListener('click', () => goTo(today()));
+$('dateBtn').addEventListener('click', () => { goTo(today()); vaiAdesso(); });
 
 $('scarica').addEventListener('click', () => {
   const m = $('mese').value;
@@ -1527,7 +1641,7 @@ function validTask(x) {
   /* le sessioni: un numero solo nei file di prima, un elenco adesso. Ordinate
      e senza doppioni, cosi' due file con le stesse sessioni sono lo stesso
      file e non si committa per niente. */
-  const s = gwsDi(x.gws).filter(n => Number.isInteger(n) && n >= 0 && n <= 4);
+  const s = gwsDi(x.gws).filter(n => Number.isInteger(n) && n >= 0 && n <= 9);
   const gws = s.length ? s.filter((n, i) => s.indexOf(n) === i).sort((a, b) => a - b) : null;
   const giorno = typeof x.giorno === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.giorno)
                  && (gws != null || evento) ? x.giorno : null;
@@ -1675,7 +1789,12 @@ function validSchede(w) {
 
 /* I pasti della giornata, nell'ordine in cui capitano. Uguali tutti i giorni:
    si prendono dalla routine standard, che li ha tutti. */
-const PASTI = ROUTINE_GIORNO.concat(SERA_STD).filter(t => t.pasto);
+const PASTI = [
+  { id: 'snack-mattina',    pasto: 'Morning snack' },
+  { id: 'pranzo',           pasto: 'Lunch' },
+  { id: 'snack-pomeriggio', pasto: 'Afternoon snack' },
+  { id: 'cena',             pasto: 'Dinner' }
+];
 
 /* Le modifiche della routine per un giorno: per ogni tappa l'orario, il nome
    nuovo e le sottotappe nuove. Quello che arriva mal fatto si butta: una
@@ -1689,18 +1808,13 @@ function validTappeRt(t) {
     const v = {};
     if (Number.isInteger(o.da) && o.da >= 0 && o.da < 1440) v.da = o.da;
     if (typeof o.nome === 'string' && o.nome.trim()) v.nome = o.nome.trim().slice(0, 80);
-    if (Array.isArray(o.sub)) {
-      v.sub = o.sub
-        .filter(x => x && typeof x.t === 'string' && x.t.trim())
-        .map(x => ({ id: String(x.id || ('rt' + Math.random().toString(36).slice(2, 8))),
-                     t: x.t.trim().slice(0, 80) }));
-    }
+    if (typeof o.nota === 'string') v.nota = o.nota.slice(0, 2000);
     /* la tappa tolta (via) e quella aggiunta a mano (nuova) devono passare:
        prima si buttavano, e alla riapertura la tolta tornava e l'aggiunta
        spariva. Una tappa nuova senza orario non saprebbe dove stare. */
     if (typeof o.via === 'boolean') v.via = o.via;
     if (o.nuova === true && v.da != null) v.nuova = true;
-    if (v.da != null || v.nome || v.sub || v.via != null || v.nuova) res[k] = v;
+    if (v.da != null || v.nome || v.nota != null || v.via != null || v.nuova) res[k] = v;
   }
   return res;
 }
@@ -1708,21 +1822,15 @@ function validTappeRt(t) {
 /* La routine riscritta a mano per giorno della settimana, piu' il registro di
    cosa e' stato cambiato. Viaggia nel file delle task. */
 function validRoutine(r) {
-  const out = { giorni: {}, log: [] };
+  /* v 2: la routine a sessioni. Le modifiche scritte sulla routine di prima
+     (tappe e sottotappe) parlano di tappe che non ci sono piu': non si leggono.
+     Il registro resta. */
+  const out = { v: 2, giorni: {}, log: [] };
   if (!r || typeof r !== 'object') return out;
-  const g = (r.giorni && typeof r.giorni === 'object') ? r.giorni : {};
+  const g = (r.v === 2 && r.giorni && typeof r.giorni === 'object') ? r.giorni : {};
   for (let n = 0; n <= 6; n++) {
     const v = validTappeRt(g[n]);
     if (Object.keys(v).length) out.giorni[n] = v;
-  }
-  /* La prima versione aveva un livello solo, per tutti i giorni. Quello che
-     c'era scritto passa in ognuno dei sette giorni: da li' in poi ogni giorno
-     va per conto suo. */
-  if (!r.giorni && r.tappe) {
-    const v = validTappeRt(r.tappe);
-    if (Object.keys(v).length) {
-      for (let n = 0; n <= 6; n++) out.giorni[n] = JSON.parse(JSON.stringify(v));
-    }
   }
   if (Array.isArray(r.log)) {
     out.log = r.log.filter(v => v && typeof v.t === 'string')
@@ -1972,7 +2080,7 @@ function whenText(x) {
             : fraQuanti(x.giorno) > 0            ? 'in ' + fraQuanti(x.giorno) + ' days'
             : fmtDate.format(new Date(x.giorno + 'T00:00:00'));
   return lab + ' · ' + (x.evento ? x.ora
-                                 : 'GWS ' + gwsDi(x.gws).map(g => g + 1).join('+'));
+                                 : gwsDi(x.gws).map(g => nomeSessione(x.giorno, g)).join(' + '));
 }
 
 /* Una riga del menu' (o dell'elenco da cui pescare, senza i tre puntini). */
@@ -3435,7 +3543,7 @@ function menuDalMenu(id, bottone) {
   if (x.evento) { openEditor(id); return; }   /* un evento ha solo il cliente */
   apriTendina(bottone, [
     { k: 'modifica', lab: 'Edit' },
-    { k: 'sposta',   lab: 'Move to G Work session' }
+    { k: 'sposta',   lab: 'Move to a session' }
   ], v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'sposta') apriSessioni(id, bottone);
@@ -3444,7 +3552,9 @@ function menuDalMenu(id, bottone) {
 
 /* Il secondo pannellino, di fianco al primo: in quale sessione la vuoi. */
 function apriSessioni(id, bottone) {
-  apriTendina(bottone, [0, 1, 2, 3, 4].map(g => ({ k: String(g), lab: 'GWS ' + (g + 1) })),
+  const xs = findTask(id);
+  const gs = xs && xs.giorno && canSchedule(xs.giorno) ? xs.giorno : canSchedule(viewKey) ? viewKey : dayKey(today());
+  apriTendina(bottone, sessioniDi(gs).map(o => ({ k: String(o.g), lab: o.nome })),
     v => {
       const x = findTask(id);
       if (!x) return;
@@ -3462,6 +3572,8 @@ function apriSessioni(id, bottone) {
 /* ------------------------------------------------------------ editor ---- */
 
 const dlgEd = $('editor');
+/* la prima sessione di lavoro di quel giorno: dove va una task se non si sceglie */
+const primaSessione = k => { const l = sessioniDi(k); return l.length ? l[0].g : 0; };
 let ed = null;                   /* { id, rank, cliente, giorno, gws }: lo stato dell'editor aperto */
 
 /* I giorni su cui si puo' mettere una task. Se la task sta gia' su un giorno
@@ -3637,7 +3749,7 @@ function paintEditor() {
   const sched = !!ed.giorno;
   $('tGwsLab').hidden = !sched;
   $('tGws').hidden = !sched;
-  if (sched) chips($('tGws'), [0, 1, 2, 3, 4].map(i => ({ k: String(i), lab: String(i + 1) })),
+  if (sched) chips($('tGws'), sessioniDi(ed.giorno).map(o => ({ k: String(o.g), lab: o.nome })),
                    ed.gws.map(String));
 }
 
@@ -3653,7 +3765,7 @@ function openEditor(id, preset) {
          : { id: null, rank: 'B', cliente: null,
              giorno: (preset && preset.giorno) || null,
              gws: preset && preset.gws != null ? [preset.gws] : [] };
-  if (ed.giorno && !ed.gws.length) ed.gws = [0];
+  if (ed.giorno && !ed.gws.length) ed.gws = [primaSessione(ed.giorno)];
 
   $('tNome').value = x ? x.nome : '';
   $('tDesc').value = x ? x.desc : '';
@@ -3722,7 +3834,11 @@ $('tGiorno').addEventListener('click', () => {
   if (!ed) return;
   apriPicker('Day', dayChoices(ed.giorno), ed.giorno || '', v => {
     ed.giorno = v || null;
-    ed.gws = ed.giorno ? (ed.gws.length ? ed.gws : [0]) : [];
+    /* le sessioni cambiano da un giorno all'altro: restano quelle che il giorno
+       nuovo ha, senno' la prima */
+    const ok = ed.giorno ? sessioniDi(ed.giorno).map(o => o.g) : [];
+    const tengo = ed.gws.filter(g => ok.indexOf(g) >= 0);
+    ed.gws = ed.giorno ? (tengo.length ? tengo : [primaSessione(ed.giorno)]) : [];
     paintEditor();
   });
 });
@@ -3820,7 +3936,7 @@ function paintPesca() {
 
 function openPesca(g) {
   pescaGws = g;
-  $('pescaDay').textContent = 'GWS ' + (g + 1) + ' · ' + fmtLong.format(view);
+  $('pescaDay').textContent = nomeSessione(viewKey, g) + ' · ' + fmtLong.format(view);
   paintPesca();
   dlgPesca.showModal();
 }
@@ -4312,6 +4428,529 @@ function riprovaSalva() {
 $('salva').addEventListener('click', () => pushTasks());
 $('salvaMenu').addEventListener('click', () => pushTasks());
 
+/* ---------------------------------- settimana, sessione aperta, dettatura --- */
+
+/* Questi pezzi si costruiscono da soli, senza contare sulla pagina: se il
+   telefono carica il codice nuovo insieme a un index.html vecchio rimasto in
+   cache, l'app deve funzionare lo stesso. */
+function nodo(tag, cls, id, txt) {
+  const n = el(tag, cls, txt);
+  if (id) n.id = id;
+  return n;
+}
+
+/* --- la settimana: sette giorni in fila sotto la data, come in un calendario.
+   Da lunedi' a domenica della settimana che si sta guardando. */
+const GIORNI_C = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function weekbarDi() {
+  let w = $('weekbar');
+  if (w) return w;
+  w = el('div', 'weekbar');
+  w.id = 'weekbar';
+  const db = document.querySelector('.daybar');
+  if (db && db.parentNode) db.parentNode.insertBefore(w, db.nextSibling);
+  else $('top').appendChild(w);
+  w.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-k]');
+    if (b) goTo(new Date(b.dataset.k + 'T00:00:00'));
+  });
+  return w;
+}
+
+function paintWeek() {
+  const weekbar = weekbarDi();
+  const lun = shift(view, -((view.getDay() + 6) % 7));
+  const oggi = dayKey(today());
+  weekbar.textContent = '';
+  for (let n = 0; n < 7; n++) {
+    const d = shift(lun, n), k = dayKey(d);
+    const b = el('button', 'wd' + (k === viewKey ? ' sel' : '') + (k === oggi ? ' oggi' : '')
+                          + (records[k] && records[k].completo ? ' pieno' : ''));
+    b.type = 'button';
+    b.dataset.k = k;
+    b.setAttribute('aria-label', fmtDate.format(d));
+    b.appendChild(el('small', null, GIORNI_C[d.getDay()]));
+    b.appendChild(el('b', null, String(d.getDate())));
+    weekbar.appendChild(b);
+  }
+}
+
+/* --- la sessione aperta: tutto quello che nel blocco non ci sta. La nota si
+   scrive qui, le task e gli eventi si leggono per intero, e da qui si
+   aggiungono o si dettano le task della sessione. */
+const dlgSes = (() => {
+  let d = $('sessione');
+  if (d) return d;
+  d = nodo('dialog', 'chiusura', 'sessione');
+  d.setAttribute('aria-labelledby', 'sesTit');
+  const box = el('div', 'chiusura-box');
+  const head = el('header', 'chiusura-head seshead');
+  const tt = el('div', 'sestt');
+  tt.appendChild(nodo('h2', 'chiusura-tit', 'sesTit'));
+  tt.appendChild(nodo('p', 'chiusura-day', 'sesQuando'));
+  head.appendChild(tt);
+  const f = nodo('button', 'chip sesfatto', 'sesFatto', 'Mark done');
+  f.type = 'button';
+  head.appendChild(f);
+  box.appendChild(head);
+
+  box.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
+
+  const lab = nodo('label', 'campo-lab', 'sesNotaLab', 'Notes');
+  lab.htmlFor = 'sesNota';
+  box.appendChild(lab);
+  const ta = nodo('textarea', 'commento', 'sesNota');
+  ta.rows = 4;
+  ta.maxLength = 2000;
+  ta.placeholder = 'What you do here, what you need. It shows in the day when there is room.';
+  box.appendChild(ta);
+
+  box.appendChild(nodo('p', 'campo-lab seslab', 'sesFigliLab', 'In this session'));
+  box.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
+  box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Nothing here yet.'));
+
+  const az = el('div', 'sesaz');
+  const piu = nodo('button', 'btn', 'sesPiu', '+ Task');
+  piu.type = 'button';
+  const mic = nodo('button', 'btn', 'sesDetta', '🎙 Dictate here');
+  mic.type = 'button';
+  az.appendChild(piu);
+  az.appendChild(mic);
+  box.appendChild(az);
+
+  const btn = el('div', 'chiusura-btn');
+  const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Close');
+  ok.type = 'button';
+  btn.appendChild(ok);
+  box.appendChild(btn);
+  d.appendChild(box);
+  document.body.appendChild(d);
+  return d;
+})();
+let sesId = null;                 /* la sessione aperta */
+
+function paintSessione() {
+  const r = routineFor(viewKey);
+  const i = r.findIndex(t => t.id === sesId);
+  if (i < 0) { dlgSes.close(); return; }
+  const t = r[i];
+  const c = dayChecks(viewKey);
+  const evs = childrenOf(viewKey)[i] || [];
+  const ro = !isEditable(viewKey);
+
+  $('sesTit').textContent = nomeTappa(t);
+  $('sesQuando').textContent = oraDa(t.da) + '–' + oraDa(fineTappa(r, i)) + ' · ' + fmtDate.format(view);
+
+  const fatto = !!c[t.id];
+  const b = $('sesFatto');
+  b.textContent = fatto ? '✓ Done' : 'Mark done';
+  b.classList.toggle('sel', fatto);
+  b.disabled = ro;
+
+  const info = infoDi(t);
+  $('sesInfo').hidden = !info;
+  $('sesInfo').textContent = info;
+
+  /* la nota non si riscrive mentre la si sta scrivendo */
+  if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
+  $('sesNotaLab').textContent = 'Notes · every ' + NOMI_GIORNO[view.getDay()];
+
+  const ul = $('sesLista');
+  ul.textContent = '';
+  for (const e of evs) {
+    ul.appendChild(e.mancata ? ghostNode(e.mancata, e.id)
+                 : e.task    ? taskNode(e.task, !!c[e.id], e.id)
+                 :             eventNode(e, !!c[e.id]));
+  }
+  ul.hidden = !evs.length;
+  const puo = t.gws != null && canSchedule(viewKey);
+  $('sesVuoto').hidden = evs.length > 0;
+  $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
+  $('sesPiu').hidden = !puo;
+  $('sesDetta').hidden = !puo;
+}
+const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function openSessione(id) {
+  sesId = id;
+  paintSessione();
+  if (!dlgSes.open) { dlgSes.showModal(); dlgSes.focus(); }
+}
+
+/* La nota vale per quel giorno della settimana: si scrive sopra la routine di
+   fabbrica, come l'orario e il nome, e viaggia nel file con Save. Uguale a
+   quella di fabbrica, non si scrive niente. */
+function salvaNota(id, testo) {
+  if (!id) return;
+  const wd = new Date(viewKey + 'T00:00:00').getDay();
+  const fab = fabbricaFor(viewKey).find(t => t.id === id);
+  const ora = (routineFor(viewKey).find(t => t.id === id) || {}).nota || '';
+  testo = String(testo || '').replace(/\s+$/, '').slice(0, 2000);
+  if (testo === ora) return;
+  const r = tstore.routine;
+  if (!r.giorni[wd]) r.giorni[wd] = {};
+  const o = r.giorni[wd][id] || {};
+  if (fab && (fab.nota || '') === testo) delete o.nota; else o.nota = testo;
+  if (Object.keys(o).length) r.giorni[wd][id] = o; else delete r.giorni[wd][id];
+  if (!Object.keys(r.giorni[wd]).length) delete r.giorni[wd];
+  touch();
+  render();
+}
+
+$('sesNota').addEventListener('change', () => salvaNota(sesId, $('sesNota').value));
+$('sesChiudi').addEventListener('click', () => { salvaNota(sesId, $('sesNota').value); dlgSes.close(); });
+dlgSes.addEventListener('close', () => { sesId = null; });
+dlgSes.addEventListener('click', ev => { if (ev.target === dlgSes) { salvaNota(sesId, $('sesNota').value); dlgSes.close(); } });
+$('sesLista').addEventListener('click', clickFigli);
+
+/* La spunta della sessione, da dentro: la stessa della casella nel blocco.
+   Sulla Evening routine chiede voto e commento, come sempre. */
+$('sesFatto').addEventListener('click', () => {
+  const id = sesId;
+  if (!id || !isEditable(viewKey)) return;
+  const fatto = !!dayChecks(viewKey)[id];
+  if (id === CLOSE_ID && !fatto) {
+    dlgSes.close();
+    paintCloseOn();
+    openChiusura();
+    return;
+  }
+  setCheck(viewKey, id, !fatto);
+  render();
+});
+function paintCloseOn() {
+  const box = $('list').querySelector('input[data-key="' + CLOSE_ID + '"]');
+  if (box) { box.checked = true; box.closest('.row').classList.add('on'); }
+}
+
+$('sesPiu').addEventListener('click', () => {
+  const t = routineFor(viewKey).find(x => x.id === sesId);
+  if (t && t.gws != null) openPesca(t.gws);
+});
+$('sesDetta').addEventListener('click', () => {
+  const t = routineFor(viewKey).find(x => x.id === sesId);
+  if (t && t.gws != null) openDetta({ giorno: viewKey, gws: t.gws });
+});
+
+/* --- la dettatura: si parla, e le parole diventano task. Piu' task di fila:
+   fra una e l'altra si dice «poi» o «nuova task». Di ognuna si puo' dire
+   l'importanza («priorita' A», «importante») e il cliente: il nome basta.
+   Senza microfono resta il campo: si scrive, o si usa il microfono della
+   tastiera. Le task vanno nel serbatoio, o nella sessione da cui si e' aperto. */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+const dlgDetta = (() => {
+  let d = $('detta');
+  if (d) return d;
+  d = nodo('dialog', 'chiusura', 'detta');
+  d.setAttribute('aria-labelledby', 'dettaTit');
+  const box = el('div', 'chiusura-box');
+  box.appendChild(nodo('h2', 'chiusura-tit', 'dettaTit', 'Dictate tasks'));
+  box.appendChild(nodo('p', 'chiusura-day', 'dettaDove'));
+  const st = nodo('p', 'dstato', 'dettaStato');
+  box.appendChild(st);
+  const ta = nodo('textarea', 'commento', 'dettaTesto');
+  ta.rows = 5;
+  ta.placeholder = 'e.g. chiamare il commercialista per la fattura, importante, poi rifare le foto di Bergamaschi, priorità B';
+  box.appendChild(ta);
+  box.appendChild(nodo('p', 'nota dvivo', 'dettaVivo'));
+  box.appendChild(nodo('p', 'nota', 'dettaAiuto', 'Say «poi» or «nuova task» between tasks. «Priorità A», «importante» or «con calma» set the rank; a client name sets the client.'));
+  box.appendChild(nodo('ul', 'dlista', 'dettaLista'));
+  const btn = el('div', 'chiusura-btn');
+  const an = nodo('button', 'btn', 'dettaAnnulla', 'Cancel');
+  an.type = 'button';
+  const mic = nodo('button', 'btn', 'dettaMic', 'Listen');
+  mic.type = 'button';
+  const ok = nodo('button', 'btn btn-ok', 'dettaOk', 'Make tasks');
+  ok.type = 'button';
+  btn.appendChild(an);
+  btn.appendChild(mic);
+  btn.appendChild(ok);
+  box.appendChild(btn);
+  d.appendChild(box);
+  document.body.appendChild(d);
+  return d;
+})();
+
+let dettaDove = null;             /* null: serbatoio; { giorno, gws }: una sessione */
+let dettaRec = null;              /* il riconoscimento vocale in corso */
+let dettaVuole = false;           /* si vuole ancora ascoltare: se cade, riparte */
+let dettaBozze = null;            /* le task ricavate, da controllare prima di aggiungerle */
+let dettaGuasto = '';             /* perche' il microfono non va: resta scritto finche' non riparte */
+
+function dettaStato(testo, acceso) {
+  const s = $('dettaStato');
+  s.textContent = testo;
+  s.classList.toggle('on', !!acceso);
+  $('dettaMic').textContent = dettaVuole ? 'Pause' : 'Listen';
+  $('dettaMic').hidden = !SR || !!dettaBozze;
+}
+
+function dettaAscolta() {
+  if (!SR) { dettaStato('No microphone here: type, or use the keyboard microphone.', false); return; }
+  try {
+    const rec = new SR();
+    rec.lang = 'it-IT';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = ev => {
+      let vivo = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) {
+          const ta = $('dettaTesto');
+          const t = String(r[0].transcript || '').trim();
+          if (t) ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + ' ' : '') + t;
+          ta.scrollTop = ta.scrollHeight;
+        } else vivo += r[0].transcript;
+      }
+      $('dettaVivo').textContent = vivo;
+    };
+    rec.onerror = ev => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        dettaVuole = false;
+        dettaGuasto = 'Microphone not allowed here: type, or use the keyboard microphone.';
+        dettaStato(dettaGuasto, false);
+      } else if (ev.error === 'network') {
+        dettaVuole = false;
+        dettaGuasto = 'No network for the microphone: type the tasks.';
+        dettaStato(dettaGuasto, false);
+      }
+    };
+    /* su Android il riconoscimento si ferma da solo dopo una pausa: finche' si
+       vuole ascoltare, riparte */
+    rec.onend = () => {
+      $('dettaVivo').textContent = '';
+      if (dettaVuole && dlgDetta.open && dettaRec === rec) {
+        try { rec.start(); return; } catch (e) { /* si ferma qui */ }
+      }
+      if (dettaRec === rec) { dettaRec = null; dettaVuole = false; }
+      if (dlgDetta.open && !dettaBozze) dettaStato(dettaGuasto || 'Microphone off. Tap Listen to go on.', false);
+    };
+    dettaRec = rec;
+    dettaVuole = true;
+    dettaGuasto = '';
+    rec.start();
+    dettaStato('Listening… speak, even several tasks in a row.', true);
+  } catch (e) {
+    dettaRec = null; dettaVuole = false;
+    dettaStato('The microphone did not start: type the tasks.', false);
+  }
+}
+
+function dettaFerma() {
+  dettaVuole = false;
+  const r = dettaRec;
+  dettaRec = null;
+  if (r) { try { r.stop(); } catch (e) { /* gia' fermo */ } }
+  $('dettaVivo').textContent = '';
+}
+
+function openDetta(dove) {
+  dettaDove = dove && dove.giorno && dove.gws != null && canSchedule(dove.giorno) ? dove : null;
+  dettaBozze = null;
+  $('dettaDove').textContent = dettaDove
+    ? 'They go to ' + nomeSessione(dettaDove.giorno, dettaDove.gws) + ' · ' + fmtDate.format(new Date(dettaDove.giorno + 'T00:00:00'))
+    : 'They go to the pool, in the Task Menu';
+  $('dettaTesto').value = '';
+  $('dettaTesto').hidden = false;
+  $('dettaAiuto').hidden = false;
+  $('dettaLista').hidden = true;
+  $('dettaLista').textContent = '';
+  $('dettaOk').textContent = 'Make tasks';
+  dettaStato(SR ? '' : 'Type the tasks, or use the keyboard microphone.', false);
+  dlgDetta.showModal();
+  if (SR) dettaAscolta();          /* subito, dentro il tocco che ha aperto */
+  else $('dettaTesto').focus();
+}
+
+/* Le parole dei nomi dei clienti che non bastano a riconoscerli. */
+const PAROLE_VUOTE = ['service', 'agency', 'fotografa', 'gioielleria', 'ristrutturazioni',
+                      'giardini', 'osteria', 'studio', 'sifu', 'free', 'srl'];
+
+/* Dal testo dettato alle task: una per pezzo. Di ognuna il nome, la
+   descrizione se c'e', il rank (B se non si dice) e il cliente. */
+function spezzaDettato(testo) {
+  const pezzi = String(testo || '').replace(/\s+/g, ' ')
+    .split(/\s*(?:[;\n]+|\.\s+(?=[A-ZÀ-Ý])|(?:[.,]\s*|\s+)(?:e\s+)?(?:poi|dopodich[eé])\s+|[.,]?\s*\b(?:nuova|altra|prossima|seconda|terza|quarta|quinta)\s+task\b[,:]?)\s*/i)
+    .map(s => s.replace(/^[\s,.:\-]+|[\s,.:\-]+$/g, ''))
+    .filter(s => s.length > 2);
+  return pezzi.map(p => {
+    let t = p, rank = 'B';
+    const m = /\b(?:priorit[aà]|rank|importanza|livello)\s+([abc])\b/i.exec(t) || /\b([abc])\s+(?:priorit[aà]|rank)\b/i.exec(t);
+    if (m) { rank = m[1].toUpperCase(); t = t.replace(m[0], ' '); }
+    else {
+      const bassa = /,?\s*\b(?:poco importante|priorit[aà] bassa|quando capita|con calma|senza fretta)\b/i;
+      const alta  = /,?\s*\b(?:molto importante|importante|urgente|priorit[aà] alta|da fare subito)\b/i;
+      const media = /,?\s*\b(?:priorit[aà] media|pu[oò] aspettare)\b/i;
+      if (bassa.test(t))      { rank = 'C'; t = t.replace(bassa, ' '); }
+      else if (media.test(t)) { rank = 'B'; t = t.replace(media, ' '); }
+      else if (alta.test(t))  { rank = 'A'; t = t.replace(alta, ' '); }
+    }
+    let cliente = null;
+    const basso = ' ' + t.toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, ' ') + ' ';
+    for (const c of CLIENTI) {
+      const parole = c.nome.toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, ' ').split(' ')
+        .filter(w => w.length >= 4 && PAROLE_VUOTE.indexOf(w) < 0);
+      if (parole.some(w => basso.indexOf(' ' + w + ' ') >= 0)) { cliente = c.id; break; }
+    }
+    t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1').replace(/^[\s,.:\-]+|[\s,.:\-]+$/g, '');
+    let nome = t, desc = '';
+    const d = /,?\s*\bdescrizione\b[:,]?\s+|:\s+|,\s+(?=(?:perch[eé]|per|cio[eè]|ovvero|devo|bisogna|serve|cos[iì])\b)|\s+perch[eé]\s+/i.exec(t);
+    if (d && d.index >= 6) {
+      nome = t.slice(0, d.index);
+      desc = t.slice(d.index + d[0].length);
+      if (/perch[eé]/i.test(d[0])) desc = 'perché ' + desc;
+    }
+    if (nome.length > 70) {
+      desc = desc ? nome + '. ' + desc : nome;
+      nome = nome.slice(0, 70).replace(/\s+\S*$/, '') + '…';
+    }
+    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    if (desc) desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+    return { nome: nome, desc: desc, rank: rank, cliente: cliente };
+  }).filter(x => x.nome.replace(/[^a-zà-ÿ0-9]/gi, '').length > 1);
+}
+
+/* Le task ricavate, da guardare prima di aggiungerle: il rank si cambia con un
+   tocco, il nome si corregge, il cliente si sceglie, la x la toglie. */
+function paintBozze() {
+  const ul = $('dettaLista');
+  ul.textContent = '';
+  dettaBozze.forEach((x, i) => {
+    const li = el('li', 'dbozza');
+    const r = el('button', 'rank r' + x.rank, x.rank);
+    r.type = 'button';
+    r.dataset.drank = i;
+    r.setAttribute('aria-label', 'Rank ' + x.rank + ': tap to change');
+    li.appendChild(r);
+    const mid = el('div', 'dmid');
+    const inp = el('input', 'campo dnome');
+    inp.type = 'text';
+    inp.maxLength = 120;
+    inp.value = x.nome;
+    inp.dataset.dnome = i;
+    inp.setAttribute('aria-label', 'Task name');
+    mid.appendChild(inp);
+    if (x.desc) mid.appendChild(el('p', 'ddesc', x.desc));
+    const cb = el('button', 'dcli', x.cliente ? clienteCorto(x.cliente) : 'no client');
+    cb.type = 'button';
+    cb.dataset.dcli = i;
+    mid.appendChild(cb);
+    li.appendChild(mid);
+    const via = el('button', 'schx', '×');
+    via.type = 'button';
+    via.dataset.dvia = i;
+    via.setAttribute('aria-label', 'Remove');
+    li.appendChild(via);
+    ul.appendChild(li);
+  });
+  const n = dettaBozze.length;
+  $('dettaOk').textContent = n ? 'Add ' + n + (n === 1 ? ' task' : ' tasks') : 'Back';
+  dettaStato(n ? (n === 1 ? '1 task found' : n + ' tasks found') + '. Check them, then add.' : 'No task left.', false);
+}
+
+$('dettaLista').addEventListener('click', ev => {
+  if (!dettaBozze) return;
+  const r = ev.target.closest('[data-drank]');
+  if (r) {
+    const x = dettaBozze[+r.dataset.drank];
+    x.rank = RANKS[(RANKS.indexOf(x.rank) + 1) % RANKS.length];
+    paintBozze();
+    return;
+  }
+  const v = ev.target.closest('[data-dvia]');
+  if (v) { dettaBozze.splice(+v.dataset.dvia, 1); paintBozze(); return; }
+  const c = ev.target.closest('[data-dcli]');
+  if (c) {
+    const x = dettaBozze[+c.dataset.dcli];
+    apriPicker('Client', vociCliente(), x.cliente || '', k => { x.cliente = k || null; paintBozze(); });
+  }
+});
+$('dettaLista').addEventListener('input', ev => {
+  const i = ev.target.dataset && ev.target.dataset.dnome;
+  if (i != null && dettaBozze && dettaBozze[+i]) dettaBozze[+i].nome = ev.target.value;
+});
+
+$('dettaMic').addEventListener('click', () => {
+  if (dettaVuole) { dettaFerma(); dettaStato('Paused.', false); }
+  else dettaAscolta();
+});
+
+$('dettaOk').addEventListener('click', () => {
+  /* primo tocco: dal testo alle task, da controllare */
+  if (!dettaBozze) {
+    const vivo = $('dettaVivo').textContent || '';
+    dettaFerma();
+    const testo = ($('dettaTesto').value + ' ' + vivo).trim();
+    const l = spezzaDettato(testo);
+    if (!l.length) { dettaStato('Nothing heard yet: speak or type a task.', false); return; }
+    dettaBozze = l;
+    $('dettaTesto').hidden = true;
+    $('dettaAiuto').hidden = true;
+    $('dettaLista').hidden = false;
+    paintBozze();
+    return;
+  }
+  /* niente da aggiungere: si torna al testo */
+  if (!dettaBozze.length) {
+    dettaBozze = null;
+    $('dettaTesto').hidden = false;
+    $('dettaAiuto').hidden = false;
+    $('dettaLista').hidden = true;
+    $('dettaOk').textContent = 'Make tasks';
+    dettaStato('', false);
+    return;
+  }
+  /* secondo tocco: le task entrano nel serbatoio, o nella sessione */
+  const dove = dettaDove && canSchedule(dettaDove.giorno) ? dettaDove : null;
+  const ora = new Date().toISOString();
+  let n = 0;
+  for (const b of dettaBozze) {
+    const nome = String(b.nome || '').trim().slice(0, 120);
+    if (!nome) continue;
+    const x = { id: newId(), nome: nome, desc: b.desc || '', rank: RANKS.indexOf(b.rank) >= 0 ? b.rank : 'B',
+                cliente: b.cliente || null, giorno: dove ? dove.giorno : null,
+                gws: dove ? [dove.gws] : null, creata: ora };
+    tstore.tasks.push(x);
+    n++;
+  }
+  dettaBozze = null;
+  dlgDetta.close();
+  if (!n) return;
+  touch(); render(); paintDrawer();
+  /* nel serbatoio: si apre il menu', cosi' si vedono arrivate */
+  if (!dove && !dlgSes.open) openMenu(true);
+});
+
+$('dettaAnnulla').addEventListener('click', () => dlgDetta.close());
+dlgDetta.addEventListener('close', () => { dettaFerma(); dettaBozze = null; });
+dlgDetta.addEventListener('cancel', () => { dettaFerma(); });
+
+/* Il tasto per dettare: sempre in vista sulla giornata, e in cima al menu'. */
+(() => {
+  if (!$('dettaBtn')) {
+    const b = nodo('button', 'fab', 'dettaBtn');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Dictate tasks');
+    b.appendChild(el('span', 'fabmic', '🎙'));
+    b.appendChild(el('span', null, 'Dictate'));
+    document.body.appendChild(b);
+  }
+  $('dettaBtn').addEventListener('click', () => openDetta(null));
+  if (!$('dettaMenu')) {
+    const m = nodo('button', 'plus dettamenu', 'dettaMenu', '🎙');
+    m.type = 'button';
+    m.setAttribute('aria-label', 'Dictate tasks');
+    const nuova = $('nuova');
+    if (nuova && nuova.parentNode) nuova.parentNode.insertBefore(m, nuova);
+  }
+  if ($('dettaMenu')) $('dettaMenu').addEventListener('click', () => openDetta(null));
+})();
+
+/* la riga dell'ora cammina da sola */
+setInterval(paintAdesso, 60000);
+
 /* ---------------------------------------------------------- avviamento --- */
 
 try {
@@ -4349,6 +4988,7 @@ async function loadCalendar() {
 }
 
 render();
+vaiAdesso();                      /* la giornata si apre sull'ora di adesso */
 /* L'app dei workout parte con la Routine, nascosta nella tendina: cosi' i
    video scendono subito, appena c'e' la rete, senza aspettare di aprirla. */
 $('wframe').src = 'workout/index.html';

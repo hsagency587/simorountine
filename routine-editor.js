@@ -265,40 +265,9 @@ function rtDisegna() {
     nin.maxLength = 80;
     nin.dataset.rtnome = t.id;
     nin.value = rtNomeDi(t);
-    nin.placeholder = 'name of the step';
+    nin.placeholder = 'name of the session';
     nrow.appendChild(nin);
     cassa.appendChild(nrow);
-
-    /* le sottotappe: una riga ciascuna, con le frecce per l'ordine e la croce */
-    (t.sub || []).forEach((s, i) => {
-      const row = el('div', 'wrow');
-      const inp = el('input', 'wcampo');
-      inp.type = 'text';
-      inp.maxLength = 80;
-      inp.dataset.rtsub = t.id;
-      inp.dataset.riga = i;
-      inp.value = s.t;
-      inp.placeholder = 'what you do';
-      row.appendChild(inp);
-      for (const f of [['su', '↑', 'Move up'], ['giu', '↓', 'Move down']]) {
-        const m = el('button', 'schbtn schfrec rtfrec', f[1]);
-        m.type = 'button';
-        m.dataset.rtsposta = t.id + '|' + i + '|' + (f[0] === 'su' ? -1 : 1);
-        m.setAttribute('aria-label', f[2]);
-        row.appendChild(m);
-      }
-      const x = el('button', 'schx', '×');
-      x.type = 'button';
-      x.dataset.rttogli = t.id + '|' + i;
-      x.setAttribute('aria-label', 'Remove this line');
-      row.appendChild(x);
-      cassa.appendChild(row);
-    });
-
-    const piu = el('button', 'lpiu', '+  Add a line');
-    piu.type = 'button';
-    piu.dataset.rtpiu = t.id;
-    cassa.appendChild(piu);
 
     box.appendChild(cassa);
   }
@@ -309,16 +278,16 @@ function rtDisegna() {
   const ora = el('input', 'wcampo rtora');
   ora.type = 'time';
   ora.id = 'rtNuovaOra';
-  ora.setAttribute('aria-label', 'Start time of the new step');
+  ora.setAttribute('aria-label', 'Start time of the new session');
   riga.appendChild(ora);
   const nome = el('input', 'wcampo rtnome');
   nome.type = 'text';
   nome.maxLength = 80;
   nome.id = 'rtNuovaNome';
-  nome.placeholder = 'new step';
+  nome.placeholder = 'new session';
   riga.appendChild(nome);
   nuova.appendChild(riga);
-  const agg = el('button', 'lpiu', '+  Add a step');
+  const agg = el('button', 'lpiu', '+  Add a session');
   agg.type = 'button';
   agg.dataset.rtnuova = '1';
   nuova.appendChild(agg);
@@ -495,7 +464,7 @@ document.getElementById('rtLista').addEventListener('click', ev => {
     const m = /^(\d{1,2}):(\d{2})$/.exec(oi.value);
     if (!m) { oi.focus(); try { oi.showPicker(); } catch (e) {} return; }
     const da = +m[1] * 60 + +m[2];
-    const nome = ni.value.slice(0, 80).trim().toUpperCase() || 'NEW STEP';
+    const nome = ni.value.slice(0, 80).trim() || 'New session';
     rtScrivi(rtNuovoId(), () => ({ nuova: true, da, nome }),
              'added "' + nome + '" at ' + rtHHMM(da));
     return;
