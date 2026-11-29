@@ -8,7 +8,7 @@
   --text:#e8eaed;
   --text-2:#c6ccd6;
   --muted:#98a1ae;
-  --accent:#3ddc84;
+  --accent:#6fae8e;
   --gold:#e3b341;
   --blu:#0a84ff;
   --danger:#ff453a;
@@ -40,7 +40,7 @@
   --text:#111418;
   --text-2:#2b323b;
   --muted:#5c6672;
-  --accent:#138a48;
+  --accent:#3d7a5c;
   --gold:#9a6f00;
   --blu:#0060df;
   --danger:#d70015;
@@ -1365,7 +1365,6 @@ button.tendina:active{background-color:var(--line)}
 
 /* ---------- trascinare una task dal menu' in una sessione ---------- */
 
-.draghint{margin:0;padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
 #drawerList .trow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dragghost{
   position:fixed;left:0;top:0;z-index:60;pointer-events:none;
@@ -1489,3 +1488,69 @@ body.trascina .blk:not(.posa){opacity:.35}
 }
 .cestino.qui{background:var(--danger);color:#fff;border-top-style:solid}
 .dragghost.via{background:var(--danger);color:#fff}
+
+/* ---------- piu' tenue e piu' sobrio ---------- */
+
+/* I bottoni: angoli appena smussati, niente pastiglie piene. Quello che conta
+   e' il testo; il verde resta un segno, non un fondo acceso. */
+.btn{min-height:40px;border-radius:6px;font-weight:600}
+.btn-ok{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.salva{border-radius:6px;font-weight:600}
+.chip{min-height:32px;border-radius:6px;font-weight:500}
+.chip.sel{background:transparent;border-color:var(--accent);color:var(--accent);font-weight:600}
+#tRank .chip,#tGws .chip{border-radius:6px}
+.sesfatto.sel{background:transparent;border-color:var(--accent);color:var(--accent)}
+.wd{border-radius:6px}
+.wd.sel{background:var(--surface-2);border-color:var(--accent);color:var(--text)}
+.wd.sel small{color:var(--accent)}
+.wd.sel b{color:var(--text)}
+.blk{border-radius:6px}
+.rC{background:rgba(111,174,142,.16)}
+.dragghost{border-radius:6px}
+
+/* il + sulle sessioni: solo il segno, bianco e sottile, senza riquadro */
+.blk .bpiu{
+  width:24px;height:26px;margin:0;
+  background:none;border-radius:0;
+  color:var(--text);font-size:22px;font-weight:300;line-height:1;
+}
+.blk .bpiu:active{filter:none;opacity:.6}
+
+/* la nota accanto al nome, nei blocchi corti */
+.blk .bi{
+  flex:0 1 46%;min-width:0;
+  font-size:12px;opacity:.8;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;
+}
+
+/* l'etichetta di una linea sta sopra la riga, non a cavallo: cosi' non copre
+   l'orario del blocco che comincia li' */
+.lineal{top:-19px}
+
+/* ---------- la finestra del +: un foglio dal basso ---------- */
+
+#pesca{
+  margin:auto auto 0;
+  width:min(480px,100vw);max-width:100vw;max-height:88vh;
+  border-radius:16px 16px 0 0;border-bottom:0;
+  overflow:hidden;
+}
+#pesca[open]{animation:foglio-su 180ms cubic-bezier(.2,.7,.3,1)}
+#pesca .chiusura-box{padding:6px var(--s4) calc(var(--s2) + env(safe-area-inset-bottom))}
+#pesca .chiusura-box::before{
+  content:"";display:block;
+  width:38px;height:4px;margin:2px auto 8px;border-radius:2px;background:var(--line);
+}
+#pescaTit{
+  margin:0;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+}
+#pescaDay{margin:2px 0 var(--s2);font-size:15px;font-weight:600;color:var(--text)}
+#pescaNuova{
+  width:100%;min-height:40px;margin:0 0 var(--s2);
+  background:none;border:1px solid var(--line);border-radius:6px;
+  color:var(--text);font-weight:600;text-align:center;
+}
+#pesca .pesca-list{max-height:54vh}
+#pesca .chiusura-btn{margin-top:var(--s2)}
+#pescaAnnulla{min-height:36px;background:none;border:0;color:var(--muted);font-weight:500}

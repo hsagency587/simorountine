@@ -343,6 +343,15 @@ function routineOv(k, soloGiorno) {
 /* i minuti dalla mezzanotte, scritti come negli orari della routine: 7:30 */
 const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 
+/* La merenda del pomeriggio: nel calendario «Routine simone» non c'e', nella
+   dieta si'. Torna in ogni giorno come linea alle 17:00, cosi' la dieta si
+   legge tutta nella giornata, com'era prima: i quattro pasti, ognuno col suo. */
+for (const g of SETTIMANA) {
+  if (g.some(t => t.id === 'snack-pomeriggio')) continue;
+  g.push({ id: 'snack-pomeriggio', da: 1020, a: 1020, t: '17:00 | Snack', col: 3, linea: true, pasto: 'Afternoon snack' });
+  g.sort((x, y) => x.da - y.da || (x.linea ? 0 : 1) - (y.linea ? 0 : 1));
+}
+
 /* La routine di fabbrica di quel giorno della settimana. */
 function fabbricaFor(k) {
   return SETTIMANA[new Date(k + 'T00:00:00').getDay()] || [];
@@ -1070,6 +1079,12 @@ function render() {
       piu.dataset.gws = x.gws;
       piu.setAttribute('aria-label', 'Add a task to ' + nomeTappa(x));
       row.appendChild(piu);
+    }
+    /* in un blocco da mezz'ora sotto il nome non c'e' posto: quello che si
+       mangia, o la prima riga della nota, sta accanto al nome */
+    if (end - x.da <= 30) {
+      const corto = notaDi(x).split('\n')[0].trim();
+      if (corto) row.appendChild(el('span', 'bi', corto));
     }
     if (evs.length) row.appendChild(el('span', 'bn', String(evs.length)));
     row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
@@ -1811,10 +1826,10 @@ function validSchede(w) {
 /* I pasti della giornata, nell'ordine in cui capitano. Uguali tutti i giorni:
    si prendono dalla routine standard, che li ha tutti. */
 const PASTI = [
-  { id: 'snack-mattina',    pasto: 'Morning snack' },
-  { id: 'pranzo',           pasto: 'Lunch' },
-  { id: 'snack-pomeriggio', pasto: 'Afternoon snack' },
-  { id: 'cena',             pasto: 'Dinner' }
+  { id: 'snack-mattina',    pasto: 'Morning snack',   t: '10:00 | Morning snack' },
+  { id: 'pranzo',           pasto: 'Lunch',           t: '13:00 | Lunch' },
+  { id: 'snack-pomeriggio', pasto: 'Afternoon snack', t: '17:00 | Afternoon snack' },
+  { id: 'cena',             pasto: 'Dinner',          t: '20:00 | Dinner' }
 ];
 
 /* Le modifiche della routine per un giorno: per ogni tappa l'orario, il nome
@@ -4074,6 +4089,22 @@ $('pescaNuova').addEventListener('click', () => {
   openEditor(null, { giorno: viewKey, gws: pescaGws });
 });
 $('pescaAnnulla').addEventListener('click', () => dlgPesca.close());
+/* come l'editor: un foglio dal basso, che si chiude toccando fuori o
+   tirandolo giu' */
+dlgPesca.addEventListener('click', ev => { if (ev.target === dlgPesca) dlgPesca.close(); });
+(() => {
+  let y0 = null;
+  dlgPesca.addEventListener('touchstart', e => {
+    const lista = $('pescaList');
+    const libero = e.touches.length === 1 && !(lista.contains(e.target) && lista.scrollTop > 0);
+    y0 = libero ? e.touches[0].clientY : null;
+  }, { passive: true });
+  dlgPesca.addEventListener('touchend', e => {
+    if (y0 != null && e.changedTouches[0].clientY - y0 > 90) dlgPesca.close();
+    y0 = null;
+  }, { passive: true });
+})();
+$('pescaNuova').textContent = '+ New task';
 
 /* ------------------------------------------------------ impostazioni ---- */
 
@@ -4892,14 +4923,6 @@ $('drawerList').addEventListener('mousedown', ev => {
   document.addEventListener('mouseup', fine);
 });
 
-/* una riga in cima al menu' dice che si puo' fare */
-(() => {
-  if ($('dragAiuto')) return;
-  const p = el('p', 'nota draghint', 'Hold a task and drag it onto a work session, or to the bottom to delete it.');
-  p.id = 'dragAiuto';
-  const l = $('drawerList');
-  if (l && l.parentNode) l.parentNode.insertBefore(p, l);
-})();
 
 /* la riga dell'ora cammina da sola */
 setInterval(paintAdesso, 60000);
