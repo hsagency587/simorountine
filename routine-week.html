@@ -1,0 +1,1466 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Routine</title>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;padding:0}
+[hidden]{display:none!important}
+</style>
+<style>
+/* Layout: app a schermo intero. In alto titolo, stato e ore per categoria; sotto la griglia oraria (colonna ore + 7 giorni) che scorre da sola; pannello laterale per i dettagli. Sotto 760px un giorno alla volta. */
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --line:#dde2ea; --line-soft:#e9edf3; --line-faint:#f1f3f7;
+  --fg:#141922; --muted:#5b6574; --accent:#2c56c9; --accent-fg:#ffffff; --accent-soft:#e6edfd;
+  --today:#f5f8ff; --danger:#c0362c; --ok:#1f8a4c; --warn:#b7791f;
+  --shadow:0 12px 32px rgb(20 25 34 / .16); --backdrop:rgb(20 25 34 / .30);
+  --k1-bg:#dce6ff; --k1-fg:#1b3a8a; --k1-dot:#3b6ae0;
+  --k2-bg:#d2f0eb; --k2-fg:#0d5a50; --k2-dot:#159a88;
+  --k3-bg:#def2d4; --k3-fg:#2f5a1a; --k3-dot:#4b9a2c;
+  --k4-bg:#fcefc4; --k4-fg:#6b4d04; --k4-dot:#c9930a;
+  --k5-bg:#ffe0cd; --k5-fg:#7a3410; --k5-dot:#e06a28;
+  --k6-bg:#fadae2; --k6-fg:#7d1d3a; --k6-dot:#d2416b;
+  --k7-bg:#e7ddfb; --k7-fg:#4a2a8c; --k7-dot:#7d52d9;
+  --k8-bg:#e2e6ec; --k8-fg:#323a46; --k8-dot:#6b7584;
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --hour:52px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1116; --surface:#151920; --line:#2a313b; --line-soft:#212730; --line-faint:#1a1f26;
+    --fg:#e7eaf0; --muted:#98a2b1; --accent:#7f9dff; --accent-fg:#0e1116; --accent-soft:#1c2645;
+    --today:#141b2b; --danger:#ff7a6e; --ok:#4cc584; --warn:#e8b04f;
+    --shadow:0 12px 32px rgb(0 0 0 / .5); --backdrop:rgb(0 0 0 / .5);
+    --k1-bg:#1d2b4f; --k1-fg:#c8d6ff; --k1-dot:#6d90ff;
+    --k2-bg:#123a36; --k2-fg:#a9e8de; --k2-dot:#2fbfa9;
+    --k3-bg:#1f3618; --k3-fg:#c3e8b0; --k3-dot:#6cc046;
+    --k4-bg:#3a2f0c; --k4-fg:#f3dc95; --k4-dot:#e0b12a;
+    --k5-bg:#43230f; --k5-fg:#ffc9a6; --k5-dot:#f08a4b;
+    --k6-bg:#431a28; --k6-fg:#ffbfd0; --k6-dot:#ee6a92;
+    --k7-bg:#2d2150; --k7-fg:#d8c8ff; --k7-dot:#9d7af0;
+    --k8-bg:#262c35; --k8-fg:#cfd6e0; --k8-dot:#8b96a6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151920; --line:#2a313b; --line-soft:#212730; --line-faint:#1a1f26;
+  --fg:#e7eaf0; --muted:#98a2b1; --accent:#7f9dff; --accent-fg:#0e1116; --accent-soft:#1c2645;
+  --today:#141b2b; --danger:#ff7a6e; --ok:#4cc584; --warn:#e8b04f;
+  --shadow:0 12px 32px rgb(0 0 0 / .5); --backdrop:rgb(0 0 0 / .5);
+  --k1-bg:#1d2b4f; --k1-fg:#c8d6ff; --k1-dot:#6d90ff;
+  --k2-bg:#123a36; --k2-fg:#a9e8de; --k2-dot:#2fbfa9;
+  --k3-bg:#1f3618; --k3-fg:#c3e8b0; --k3-dot:#6cc046;
+  --k4-bg:#3a2f0c; --k4-fg:#f3dc95; --k4-dot:#e0b12a;
+  --k5-bg:#43230f; --k5-fg:#ffc9a6; --k5-dot:#f08a4b;
+  --k6-bg:#431a28; --k6-fg:#ffbfd0; --k6-dot:#ee6a92;
+  --k7-bg:#2d2150; --k7-fg:#d8c8ff; --k7-dot:#9d7af0;
+  --k8-bg:#262c35; --k8-fg:#cfd6e0; --k8-dot:#8b96a6;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-ui); font-size:14px;
+  display:flex; flex-direction:column; overflow:hidden;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:0; box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Barra in alto */
+.top{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding-block:6px}
+h1{margin:0;font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.sub{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+.top .btn{padding:4px 10px;font-size:12.5px}
+.status{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;padding-inline:4px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.status.ok::before{background:var(--ok)} .status.busy::before{background:var(--warn)} .status.err::before{background:var(--danger)}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;cursor:pointer;line-height:1.2;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-plain{background:transparent}
+.btn-danger{color:var(--danger);background:transparent;border-color:transparent}
+.btn-danger.armed{background:var(--danger);color:var(--surface);border-color:var(--danger)}
+.icon-btn{border:0;background:transparent;width:32px;height:32px;border-radius:8px;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);flex:none}
+.icon-btn:hover{background:var(--line-soft);color:var(--fg)}
+
+/* Riepilogo ore, nella stessa riga del titolo */
+.chips{display:flex;gap:4px;flex-wrap:wrap;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:1px 8px 1px 7px;font-size:12px}
+.chip b{font-family:var(--font-num);font-weight:500;font-size:11.5px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.dot.k1{background:var(--k1-dot)} .dot.k2{background:var(--k2-dot)} .dot.k3{background:var(--k3-dot)} .dot.k4{background:var(--k4-dot)}
+.dot.k5{background:var(--k5-dot)} .dot.k6{background:var(--k6-dot)} .dot.k7{background:var(--k7-dot)} .dot.k8{background:var(--k8-dot)}
+.dot.k0{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
+
+/* Schede dei giorni (solo telefono) */
+.daytabs{display:none;gap:4px;padding-bottom:8px;overflow-x:auto}
+.daytabs button{flex:1;min-width:44px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 4px;font-weight:700;font-size:12.5px;cursor:pointer}
+.daytabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.daytabs button.is-today:not([aria-pressed="true"]){color:var(--accent)}
+
+/* Griglia */
+.board-wrap{flex:1;min-height:0;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:max(8px, env(safe-area-inset-bottom, 0px));overscroll-behavior:contain}
+.board{min-width:calc(56px + 7 * 112px);user-select:none;-webkit-user-select:none}
+.board.single{min-width:0}
+.board-head,.board-body{display:grid;grid-template-columns:56px repeat(7,minmax(112px,1fr))}
+.board.single .board-head,.board.single .board-body{grid-template-columns:56px 1fr}
+.board.single .dayhead:not(.active),.board.single .col:not(.active){display:none}
+.board-head{position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line)}
+.corner{position:sticky;left:0;z-index:5;background:var(--surface)}
+.dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:5px 10px;border-left:1px solid var(--line);min-width:0;white-space:nowrap;overflow:hidden}
+.dname{font-weight:700;font-size:13.5px}
+.dsum{font-size:11.5px;color:var(--muted);font-family:var(--font-num)}
+.dayhead.is-today .dname{color:var(--accent)}
+.dayhead.is-today .dname::after{content:" · oggi";font-weight:600;font-size:11.5px}
+.board-body{padding-block:10px 14px;position:relative}
+.gutter{position:sticky;left:0;z-index:3;background:var(--surface);height:calc(var(--rows) * var(--hour))}
+.hlabel{position:absolute;right:8px;transform:translateY(-50%);font-family:var(--font-num);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hlabel.half{font-size:9.5px;opacity:.75}
+.hover-slot{position:absolute;left:2px;right:2px;height:calc(var(--hour) / 4);border:1px solid var(--accent);background:var(--accent-soft);border-radius:4px;pointer-events:none;z-index:1;
+  font-family:var(--font-num);font-size:10px;line-height:calc(var(--hour) / 4 - 2px);color:var(--accent);padding-inline:5px;font-weight:500}
+.col{
+  position:relative;height:calc(var(--rows) * var(--hour));border-left:1px solid var(--line);cursor:crosshair;touch-action:manipulation;
+  background-image:
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, transparent calc(var(--hour) / 2), var(--line-soft) calc(var(--hour) / 2), var(--line-soft) calc(var(--hour) / 2 + 1px), transparent calc(var(--hour) / 2 + 1px));
+  background-size:100% var(--hour);
+}
+.col.is-today{background-color:var(--today)}
+
+.task{
+  position:absolute;border-radius:7px;padding:4px 7px 6px;overflow:hidden;cursor:grab;
+  display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.25;
+  border:1px solid transparent;touch-action:manipulation;
+}
+.task:hover{filter:brightness(.97)}
+.task.dragging{cursor:grabbing;box-shadow:var(--shadow);z-index:2;opacity:.92}
+.task.editing{box-shadow:0 0 0 2px var(--accent);z-index:2}
+.task.compact{flex-direction:row;align-items:baseline;gap:6px;padding-block:2px}
+.t-title{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.task:not(.compact) .t-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.t-time{font-family:var(--font-num);font-size:10.5px;opacity:.85;white-space:nowrap}
+.t-notes{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t-check{font-size:10.5px;font-weight:600;opacity:.85}
+.resize{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+/* Task dentro la sessione: pallino pieno = settimanale, cerchio vuoto = bisettimanale */
+.t-todos{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:1px;min-width:0}
+.t-todos li{display:flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.3;min-width:0}
+.t-todos li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.t-todos li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box}
+.t-todos li.wk::before{background:currentColor}
+.t-todos li.bw::before{border:1.5px solid currentColor}
+.t-todos li.done span{text-decoration:line-through;opacity:.6}
+/* Sola lettura (chi ha ricevuto il link) */
+body.readonly #btn-new, body.readonly #btn-line, body.readonly #btn-settings,
+body.readonly .add-row, body.readonly #ed-delete, body.readonly .linked-actions, body.readonly #f-cat-manage,
+body.readonly #f-todos-open, body.readonly #f-scope-field, body.readonly .danger-zone, body.readonly .saved-note,
+body.readonly #f-copy, body.readonly .slots .link-btn, body.readonly .slot button, body.readonly .todo-top .icon-btn,
+body.readonly .checklist .icon-btn, body.readonly #f-todos .icon-btn{display:none!important}
+body.readonly .field:has(#f-copy){display:none}
+body.readonly .col{cursor:default}
+body.readonly .task, body.readonly .mark{cursor:pointer}
+.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;box-sizing:border-box;vertical-align:middle;margin:0 2px 0 4px}
+.legend-dot.wk{background:var(--fg)} .legend-dot.bw{border:1.5px solid var(--fg)}
+.task.k1{background:var(--k1-bg);color:var(--k1-fg)} .task.k2{background:var(--k2-bg);color:var(--k2-fg)}
+.task.k3{background:var(--k3-bg);color:var(--k3-fg)} .task.k4{background:var(--k4-bg);color:var(--k4-fg)}
+.task.k5{background:var(--k5-bg);color:var(--k5-fg)} .task.k6{background:var(--k6-bg);color:var(--k6-fg)}
+.task.k7{background:var(--k7-bg);color:var(--k7-fg)} .task.k8{background:var(--k8-bg);color:var(--k8-fg)}
+.task.k0{background:var(--bg);color:var(--fg);border-color:var(--line)}
+/* Linee veloci: un momento senza durata, disegnato sopra le sessioni */
+.mark{position:absolute;left:0;right:0;height:12px;margin-top:-6px;z-index:3;cursor:grab;touch-action:manipulation}
+.mark::before{content:"";position:absolute;left:0;right:0;top:5px;border-top:2px solid var(--mk)}
+.mark-label{position:absolute;right:4px;top:-3px;max-width:calc(100% - 8px);display:inline-flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap;
+  background:var(--mk-bg);color:var(--mk-fg);border:1px solid var(--mk);border-radius:999px;padding:0 8px;font-size:10.5px;line-height:16px;font-weight:700}
+.mark-label b{font-family:var(--font-num);font-weight:500}
+.mark-label span{overflow:hidden;text-overflow:ellipsis}
+.mark:hover .mark-label{filter:brightness(.96)}
+.mark.editing .mark-label{box-shadow:0 0 0 2px var(--accent)}
+.mark.dragging{cursor:grabbing;opacity:.9}
+.mark.k0{--mk:var(--accent);--mk-bg:var(--accent-soft);--mk-fg:var(--accent)}
+.mark.k1{--mk:var(--k1-dot);--mk-bg:var(--k1-bg);--mk-fg:var(--k1-fg)} .mark.k2{--mk:var(--k2-dot);--mk-bg:var(--k2-bg);--mk-fg:var(--k2-fg)}
+.mark.k3{--mk:var(--k3-dot);--mk-bg:var(--k3-bg);--mk-fg:var(--k3-fg)} .mark.k4{--mk:var(--k4-dot);--mk-bg:var(--k4-bg);--mk-fg:var(--k4-fg)}
+.mark.k5{--mk:var(--k5-dot);--mk-bg:var(--k5-bg);--mk-fg:var(--k5-fg)} .mark.k6{--mk:var(--k6-dot);--mk-bg:var(--k6-bg);--mk-fg:var(--k6-fg)}
+.mark.k7{--mk:var(--k7-dot);--mk-bg:var(--k7-bg);--mk-fg:var(--k7-fg)} .mark.k8{--mk:var(--k8-dot);--mk-bg:var(--k8-bg);--mk-fg:var(--k8-fg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;align-self:flex-start}
+.seg button{border:0;background:var(--surface);padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.field-row.no-end{grid-template-columns:1.3fr 1fr}
+/* Task settimanali e bisettimanali */
+.todo-sec{display:flex;flex-direction:column;gap:8px}
+.todo-list,.todo-mini{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.todo{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.todo-top{display:flex;align-items:center;gap:8px}
+.todo-top input[type="text"]{padding:5px 8px;font-size:13.5px;flex:1}
+.todo.done .todo-top input[type="text"]{text-decoration:line-through;color:var(--muted)}
+.todo input[type="checkbox"],.todo-mini input[type="checkbox"]{width:17px;height:17px;accent-color:var(--accent);flex:none}
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.slot{display:inline-flex;align-items:center;background:var(--accent-soft);border-radius:999px;padding:1px 1px 1px 9px;font-size:12px}
+.slot button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:2px 6px;border-radius:999px}
+.slot button:hover{color:var(--fg)}
+.assign-row{display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px}
+.assign-row select{padding:5px 6px;font-size:13px}
+.assign-row .btn{padding:5px 10px}
+.todo-prog{font-size:12px;color:var(--muted);font-family:var(--font-num)}
+.todo-mini li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.todo-mini .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.todo-mini li.done .tx{text-decoration:line-through;color:var(--muted)}
+.tag{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+.freq-select{width:auto!important;flex:none}
+.empty-help{color:var(--muted);font-size:12.5px}
+#todo-count:not(:empty){margin-left:5px;font-family:var(--font-num);font-size:11.5px;color:var(--muted)}
+.sel-preview{position:absolute;left:2px;right:2px;border:2px solid var(--accent);background:var(--accent-soft);border-radius:7px;pointer-events:none;font-family:var(--font-num);font-size:11.5px;font-weight:500;color:var(--accent);padding:3px 7px;z-index:3}
+.nowline{position:absolute;left:0;right:0;height:2px;background:var(--danger);pointer-events:none;z-index:1}
+.nowline::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+
+/* Pannello laterale */
+.backdrop{position:fixed;inset:0;background:var(--backdrop);z-index:20}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);z-index:21;background:var(--surface);box-shadow:var(--shadow);
+  display:flex;flex-direction:column;border-left:1px solid var(--line);
+  padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px);padding-right:env(safe-area-inset-right, 0px);
+}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 8px}
+.drawer h2{margin:0;font-size:17px;font-weight:800}
+.drawer-body{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 16px;display:flex;flex-direction:column;gap:14px}
+.drawer-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.spacer{flex:1}
+.saved-note{color:var(--muted);font-size:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > span,.field-label{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.field-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
+input[type="text"],input[type="time"],select,textarea{
+  width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;font-size:14px;min-width:0
+}
+textarea{resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#f-title{font-size:16px;font-weight:700}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cat-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px 5px 9px;font-size:13px;cursor:pointer}
+.cat-btn[aria-pressed="true"]{border-color:var(--fg);font-weight:700;box-shadow:inset 0 0 0 1px var(--fg)}
+.checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.checklist li{display:flex;align-items:center;gap:8px}
+.checklist input[type="checkbox"]{width:17px;height:17px;flex:none;accent-color:var(--accent)}
+.checklist input[type="text"]{padding:6px 8px;font-size:13.5px}
+.checklist li.done input[type="text"]{text-decoration:line-through;color:var(--muted)}
+.add-row{display:flex;gap:6px;align-items:stretch}
+.add-row input{flex:1}
+.daypick{display:flex;flex-wrap:wrap;gap:5px}
+.daypick button{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:5px 9px;font-size:12.5px;font-weight:600;cursor:pointer;min-width:44px}
+.daypick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.daypick .quick{border-style:dashed;color:var(--muted);font-weight:500}
+.field-help{margin:0;color:var(--muted);font-size:12px}
+.form-error{margin:0;color:var(--danger);font-weight:600;font-size:13px}
+.hours-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.label-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.linked-box{border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.linked-box p{margin:0;font-size:13px;line-height:1.4}
+.linked-actions{display:flex;gap:6px;flex-wrap:wrap}
+.linked-actions .btn{padding:4px 9px;font-size:12.5px}
+.daypick button.linked{border-style:dotted;opacity:.55;cursor:default}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom, 0px));z-index:30;
+  display:flex;align-items:center;gap:4px;max-width:calc(100% - 32px);padding:8px 8px 8px 14px;border-radius:10px;
+  background:var(--fg);color:var(--bg);box-shadow:var(--shadow);font-size:13px}
+#toast-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
+.toast-btn{border:0;background:transparent;color:var(--bg);font-weight:800;font-size:13px;padding:4px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.toast-btn:hover{text-decoration:underline}
+.link-btn{border:0;background:none;padding:0;color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer}
+.link-btn:hover{text-decoration:underline}
+.cat-list{display:flex;flex-direction:column;gap:10px}
+.cat-row{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.cat-row-top{display:flex;align-items:center;gap:6px}
+.cat-row-top input{flex:1}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--fg)}
+.swatch.k1{background:var(--k1-dot)} .swatch.k2{background:var(--k2-dot)} .swatch.k3{background:var(--k3-dot)} .swatch.k4{background:var(--k4-dot)}
+.swatch.k5{background:var(--k5-dot)} .swatch.k6{background:var(--k6-dot)} .swatch.k7{background:var(--k7-dot)} .swatch.k8{background:var(--k8-dot)}
+.btn-danger.small{padding:4px 8px;font-size:12px}
+.danger-zone{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.danger-zone p{margin:0;color:var(--muted);font-size:12.5px}
+
+@media (max-width:760px){
+  .daytabs{display:flex;padding-bottom:6px}
+  .top .sub,.status{display:none}
+  .top .chips{order:9;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .top .chips::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;flex:none}
+}
+@media (max-width:420px){
+  .field-row{grid-template-columns:1fr 1fr}
+  .field-row .field:first-child{grid-column:1 / -1}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Routine settimanale</h1>
+  <span class="sub" id="sub">Trascina su un giorno per creare un'attività</span>
+  <div class="chips" id="summary-chips"></div>
+  <div class="top-actions">
+    <span class="status" id="status" role="status">Caricamento…</span>
+    <button class="btn btn-plain" id="btn-todos" type="button" hidden>Task<span id="todo-count"></span></button>
+    <button class="btn btn-plain" id="btn-settings" type="button">Impostazioni</button>
+    <button class="btn btn-plain" id="btn-line" type="button" title="Scorciatoia: Shift + clic su un orario">+ Linea</button>
+    <button class="btn btn-primary" id="btn-new" type="button">+ Nuova</button>
+    <button class="btn" id="btn-chiudi" type="button">Chiudi</button>
+  </div>
+</header>
+
+<nav class="daytabs" id="daytabs" aria-label="Giorni"></nav>
+
+<div class="board-wrap" id="board-wrap">
+  <div class="board" id="board">
+    <div class="board-head" id="board-head"></div>
+    <div class="board-body" id="board-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span id="toast-text"></span>
+  <button class="toast-btn" id="toast-more" type="button" hidden></button>
+  <button class="toast-btn" id="toast-undo" type="button">Annulla</button>
+</div>
+
+<div class="backdrop" id="backdrop" hidden></div>
+
+<aside class="drawer" id="editor" role="dialog" aria-modal="true" aria-labelledby="ed-heading" hidden>
+  <div class="drawer-head">
+    <h2 id="ed-heading">Nuova attività</h2>
+    <button class="icon-btn" id="ed-close" type="button" aria-label="Chiudi">×</button>
+  </div>
+  <div class="drawer-body">
+    <div class="linked-box" id="f-linked" hidden>
+      <p id="f-linked-text"></p>
+      <div class="linked-actions">
+        <button class="btn btn-plain" id="f-unlink" type="button">Scollega questo giorno</button>
+        <button class="btn btn-danger" id="f-delete-all" type="button">Elimina in tutti i giorni</button>
+      </div>
+    </div>
+    <label class="field"><span>Titolo</span>
+      <input id="f-title" type="text" maxlength="80" placeholder="Es. Allenamento, call clienti, email">
+    </label>
+    <div class="field"><span class="field-label">Tipo</span>
+      <div class="seg" id="f-kind">
+        <button type="button" data-kind="">Sessione con durata</button>
+        <button type="button" data-kind="line">Linea veloce</button>
+      </div>
+      <p class="field-help">Linea: un momento breve, come sveglia o merenda, disegnato sopra le altre sessioni. Scorciatoia: Shift + clic su un orario.</p>
+    </div>
+    <div class="field-row" id="f-time-row">
+      <label class="field"><span>Giorno</span><select id="f-day"></select></label>
+      <label class="field"><span id="f-start-label">Dalle</span><input id="f-start" type="time" step="300"></label>
+      <label class="field" id="f-end-field"><span>Alle</span><input id="f-end" type="time" step="300"></label>
+    </div>
+    <div class="field" id="f-scope-field" hidden>
+      <span class="field-label">Il nuovo orario vale per</span>
+      <div class="seg" id="f-scope">
+        <button type="button" data-scope="all">Tutti i giorni collegati</button>
+        <button type="button" data-scope="one">Solo questo giorno</button>
+      </div>
+      <p class="field-help">«Solo questo giorno» la scollega dalle altre: puoi cambiarle l'orario senza toccare gli altri giorni. Nella griglia: trascinala tenendo premuto Alt.</p>
+    </div>
+    <p class="form-error" id="f-error" hidden></p>
+    <div class="field">
+      <div class="label-row"><span class="field-label">Categoria</span><button class="link-btn" id="f-cat-manage" type="button">Modifica categorie</button></div>
+      <div class="cats" id="f-cats"></div>
+      <div class="add-row">
+        <input id="f-cat-new" type="text" maxlength="30" placeholder="Nuova categoria, es. Palestra">
+        <button class="btn btn-plain" id="f-cat-add" type="button">Crea</button>
+      </div>
+    </div>
+    <label class="field"><span>Dettagli</span>
+      <textarea id="f-notes" rows="5" placeholder="Cosa fai, dove, con chi, cosa ti serve…"></textarea>
+    </label>
+    <div class="field" hidden><span class="field-label">Passi</span>
+      <ul class="checklist" id="f-check"></ul>
+      <div class="add-row">
+        <input id="f-check-new" type="text" maxlength="200" placeholder="Aggiungi un passo e premi Invio">
+        <button class="btn btn-plain" id="f-check-add" type="button">Aggiungi</button>
+      </div>
+    </div>
+    <div class="field" id="f-todos-field" style="display:none">
+      <div class="label-row"><span class="field-label">Task di questa sessione</span><button class="link-btn" id="f-todos-open" type="button">Tutte le task</button></div>
+      <ul class="todo-mini" id="f-todos"></ul>
+      <div class="add-row">
+        <select id="f-todo-freq" class="freq-select" aria-label="Frequenza"><option value="week">Settimanale</option><option value="biweek">Bisettimanale</option></select>
+        <input id="f-todo-new" type="text" maxlength="200" placeholder="Aggiungi una task qui">
+        <button class="btn btn-plain" id="f-todo-add" type="button">Aggiungi</button>
+      </div>
+    </div>
+    <div class="field"><span class="field-label">Copia anche in</span>
+      <div class="daypick" id="f-copy"></div>
+      <p class="field-help">Le copie si creano quando premi Fatto e restano collegate: cambi una, cambiano tutte.</p>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn btn-danger" id="ed-delete" type="button">Elimina</button>
+    <span class="spacer"></span>
+    <span class="saved-note">Le modifiche si salvano da sole</span>
+    <button class="btn btn-primary" id="ed-done" type="button">Fatto</button>
+  </div>
+</aside>
+
+<aside class="drawer" id="todos" role="dialog" aria-modal="true" aria-labelledby="td-heading" hidden>
+  <div class="drawer-head">
+    <h2 id="td-heading">Task</h2>
+    <button class="icon-btn" id="td-close" type="button" aria-label="Chiudi">×</button>
+  </div>
+  <div class="drawer-body">
+    <p class="field-help">Le cose da fare dentro le sessioni. Nel calendario compaiono dentro la sessione a cui le assegni: <i class="legend-dot wk"></i> settimanale, <i class="legend-dot bw"></i> bisettimanale; barrate quando sono fatte.</p>
+    <section class="todo-sec">
+      <div class="label-row"><span class="field-label">Settimanali</span><span class="todo-prog" id="td-prog-week"></span></div>
+      <ul class="todo-list" id="td-list-week"></ul>
+      <div class="add-row">
+        <input id="td-new-week" type="text" maxlength="200" placeholder="Nuova task settimanale e Invio">
+        <button class="btn btn-plain" id="td-add-week" type="button">Aggiungi</button>
+      </div>
+    </section>
+    <section class="todo-sec">
+      <div class="label-row"><span class="field-label">Bisettimanali</span><span class="todo-prog" id="td-prog-biweek"></span></div>
+      <ul class="todo-list" id="td-list-biweek"></ul>
+      <div class="add-row">
+        <input id="td-new-biweek" type="text" maxlength="200" placeholder="Nuova task bisettimanale e Invio">
+        <button class="btn btn-plain" id="td-add-biweek" type="button">Aggiungi</button>
+      </div>
+    </section>
+    <div class="danger-zone">
+      <p>A inizio settimana puoi togliere tutte le spunte e ripartire.</p>
+      <button class="btn btn-plain" id="td-reset" type="button">Togli tutte le spunte</button>
+    </div>
+  </div>
+  <div class="drawer-foot"><span class="spacer"></span><button class="btn btn-primary" id="td-done" type="button">Fatto</button></div>
+</aside>
+
+<aside class="drawer" id="settings" role="dialog" aria-modal="true" aria-labelledby="st-heading" hidden>
+  <div class="drawer-head">
+    <h2 id="st-heading">Impostazioni</h2>
+    <button class="icon-btn" id="st-close" type="button" aria-label="Chiudi">×</button>
+  </div>
+  <div class="drawer-body">
+    <div class="field"><span class="field-label">Ore mostrate nella griglia</span>
+      <div class="hours-row">
+        <label class="field"><span>Dalle</span><select id="s-start"></select></label>
+        <label class="field"><span>Alle</span><select id="s-end"></select></label>
+      </div>
+    </div>
+    <div class="field"><span class="field-label">Categorie</span>
+      <p class="field-help" id="s-cats-empty">Nessuna categoria. Creane una qui sotto o dal pannello di un'attività.</p>
+      <div class="cat-list" id="s-cats"></div>
+      <div class="add-row">
+        <input id="s-cat-new" type="text" maxlength="30" placeholder="Nuova categoria">
+        <button class="btn btn-plain" id="s-cat-add" type="button">Crea</button>
+      </div>
+    </div>
+    <div class="danger-zone">
+      <p>Cancella tutte le attività della settimana.</p>
+      <button class="btn btn-danger" id="s-clear" type="button">Svuota settimana</button>
+    </div>
+  </div>
+  <div class="drawer-foot"><span class="spacer"></span><button class="btn btn-primary" id="st-done" type="button">Fatto</button></div>
+</aside>
+
+<script>
+(function(){
+  "use strict";
+  var HOUR = 52, SNAP = 15, DAY_END = 1440;
+  var DAYS = ["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
+  var SHORT = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
+  // Nomi usati dalle versioni precedenti: servono solo a convertire le attività già salvate.
+  var LEGACY = ["Lavoro","Clienti","Sport","Formazione","Pasti","Personale","Contenuti","Pausa"];
+  var LS_KEY = "routine-settimanale-v1";
+
+  var $ = function(id){ return document.getElementById(id); };
+  function el(tag, cls){ var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function uid(){ return Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); }
+  function clampInt(v, min, max, def){ v = Math.round(Number(v)); return isFinite(v) ? Math.min(max, Math.max(min, v)) : def; }
+  function fmt(m){ if (m >= DAY_END) return "24:00"; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
+  function toInput(m){ return m >= DAY_END ? "00:00" : fmt(m); }
+  function parseInput(v, isEnd){
+    if (!v || !/^\d{1,2}:\d{2}/.test(v)) return null;
+    var p = v.split(":"), m = (+p[0]) * 60 + (+p[1]);
+    if (isEnd && m === 0) m = DAY_END;
+    return m;
+  }
+  function fmtDur(min){
+    var h = Math.floor(min / 60), r = min % 60;
+    if (!h) return r + " min";
+    return r ? h + " h " + r : h + " h";
+  }
+  function todayIdx(){ return (new Date().getDay() + 6) % 7; }
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function titleOf(t){ return t.title || "Nuova attività"; }
+
+  function freshState(){ return { v:2, cats:[], tasks:[], todos:[], settings:{ startHour:6, endHour:23 } }; }
+  function normalize(d){
+    var s = freshState();
+    if (!d || typeof d !== "object") return s;
+    var st = d.settings || {};
+    s.settings.startHour = clampInt(st.startHour, 0, 23, 6);
+    s.settings.endHour = clampInt(st.endHour, 1, 24, 23);
+    if (s.settings.endHour <= s.settings.startHour) s.settings.endHour = Math.min(24, s.settings.startHour + 1);
+    if (Array.isArray(d.cats)) {
+      s.cats = d.cats.filter(function(c){ return c && typeof c === "object" && c.id; }).map(function(c){
+        return { id: String(c.id), name: String(c.name || "").slice(0, 30), color: clampInt(c.color, 1, 8, 1) };
+      });
+    }
+    function catFor(v){
+      if (typeof v === "string") return s.cats.some(function(c){ return c.id === v; }) ? v : "";
+      var n = clampInt(v, 0, 8, 0); if (!n) return "";
+      var id = "c" + n;                       // attività salvate con le vecchie categorie fisse
+      if (!s.cats.some(function(c){ return c.id === id; })) s.cats.push({ id:id, name:LEGACY[n - 1], color:n });
+      return id;
+    }
+    if (Array.isArray(d.tasks)) {
+      s.tasks = d.tasks.filter(function(t){ return t && typeof t === "object"; }).map(function(t){
+        var o = {
+          id: String(t.id || uid()), day: clampInt(t.day, 0, 6, 0),
+          start: clampInt(t.start, 0, DAY_END - SNAP, 480), end: clampInt(t.end, SNAP, DAY_END, 540),
+          title: String(t.title || "").slice(0, 80), cat: catFor(t.cat),
+          group: String(t.group || "").slice(0, 40),
+          kind: t.kind === "line" ? "line" : "",
+          tid: typeof t.tid === "string" && t.tid ? t.tid : undefined,
+          g: t.g === null ? null : (Number.isInteger(t.g) ? t.g : undefined),
+          notes: String(t.notes || "").slice(0, 4000),
+          checklist: Array.isArray(t.checklist) ? t.checklist.filter(function(c){ return c && typeof c === "object"; }).map(function(c){
+            return { id: String(c.id || uid()), text: String(c.text || "").slice(0, 200), done: !!c.done };
+          }) : []
+        };
+        if (o.kind === "line") o.end = o.start;
+        else if (o.end <= o.start) o.end = Math.min(DAY_END, o.start + SNAP);
+        return o;
+      });
+    }
+    if (Array.isArray(d.todos)) {
+      s.todos = d.todos.filter(function(o){ return o && typeof o === "object"; }).map(function(o){
+        return {
+          id: String(o.id || uid()), text: String(o.text || "").slice(0, 200),
+          freq: o.freq === "biweek" ? "biweek" : "week", done: !!o.done,
+          slots: Array.isArray(o.slots) ? o.slots.filter(function(x){ return x && typeof x === "object"; }).slice(0, 14).map(function(x){
+            return { day: clampInt(x.day, 0, 6, 0), sid: String(x.sid || "") };
+          }) : []
+        };
+      });
+    }
+    return s;
+  }
+
+  /* ---------- Stato e salvataggio: la settimana sta nell'app che ospita questa pagina ---------- */
+  var P = null;
+  try { P = window.parent && window.parent !== window ? window.parent.RoutineWeek : null; } catch (e) { P = null; }
+  try { document.documentElement.setAttribute("data-theme", P && P.tema() === "light" ? "light" : "dark"); } catch (e) {}
+
+  /* I giorni: qui 0 e' lunedi', nell'app 0 e' domenica. */
+  function daApp(x){
+    return { id:x.id, day:(x.day + 6) % 7, start:x.da, end:x.a, title:x.t, cat:x.cat, group:x.group,
+             kind:x.linea ? "line" : "", notes:x.nota, tid:x.tid, g:x.g };
+  }
+  function versoApp(t){
+    var o = { id:t.id, day:(t.day + 1) % 7, da:t.start, a:t.kind === "line" ? t.start : t.end, t:t.title, cat:t.cat,
+              group:t.group, linea:t.kind === "line", nota:t.notes };
+    if (t.tid) o.tid = t.tid;
+    if (t.g === null || Number.isInteger(t.g)) o.g = t.g;
+    return o;
+  }
+
+  var state = freshState();
+  try {
+    if (P) {
+      var w = P.get();
+      state = normalize({ v:2, cats:w.cats, tasks:(w.sess || []).map(daApp), todos:[], settings:w.settings || {} });
+    }
+  } catch (e) { state = freshState(); }
+
+  var readOnly = false, lastCat = "";
+
+  function catById(id){ for (var i = 0; i < state.cats.length; i++) if (state.cats[i].id === id) return state.cats[i]; return null; }
+  function colorOf(t){ var c = catById(t.cat); return c ? c.color : 0; }
+  function catName(c){ return c.name || "Senza nome"; }
+  function addCat(name){
+    name = String(name || "").trim().slice(0, 30); if (!name) return null;
+    for (var i = 0; i < state.cats.length; i++) if (state.cats[i].name.toLowerCase() === name.toLowerCase()) return state.cats[i];
+    var used = state.cats.map(function(c){ return c.color; }), color = 0;
+    for (var k = 1; k <= 8; k++) if (used.indexOf(k) === -1) { color = k; break; }
+    if (!color) color = (state.cats.length % 8) + 1;
+    var cat = { id:"c" + uid(), name:name, color:color };
+    state.cats.push(cat);
+    return cat;
+  }
+
+  function setStatus(text, kind){ var s = $("status"); s.textContent = text; s.className = "status" + (kind ? " " + kind : ""); }
+
+  /* Ogni modifica passa di qui: si ridisegna e la settimana torna all'app, che
+     la tiene nel telefono e accende Save. */
+  function commit(){
+    render();
+    if (!P) { setStatus("Aperta da sola: niente si salva", "err"); return; }
+    try {
+      P.set({ cats:clone(state.cats), sess:state.tasks.map(versoApp), settings:clone(state.settings) });
+      setStatus("Salvato nell'app", "ok");
+    } catch (e) { setStatus("Non salvato: riapri l'editor", "err"); }
+  }
+
+  $("btn-chiudi").addEventListener("click", function(){ closeDrawers(); if (P) P.chiudi(); });
+
+  /* ---------- Griglia ---------- */
+  var board = $("board"), head = $("board-head"), body = $("board-body"), wrap = $("board-wrap");
+  var mq = window.matchMedia("(max-width: 760px)");
+  var single = mq.matches, activeDay = todayIdx(), rng = { s:6, e:23 };
+  var ptr = null, editingId = null;
+
+  function range(){
+    var s = state.settings.startHour, e = state.settings.endHour;
+    state.tasks.forEach(function(t){ s = Math.min(s, Math.floor(t.start / 60)); e = Math.max(e, Math.ceil(t.end / 60)); });
+    return { s:s, e:Math.min(24, e) };
+  }
+
+  function layoutDay(tasks){
+    var sorted = tasks.slice().sort(function(a, b){ return a.start - b.start || b.end - a.end; });
+    var out = {}, cluster = [], clusterEnd = -1, colsEnd = [];
+    function close(){ var n = colsEnd.length; cluster.forEach(function(t){ out[t.id].cols = n; }); cluster = []; colsEnd = []; clusterEnd = -1; }
+    sorted.forEach(function(t){
+      if (cluster.length && t.start >= clusterEnd) close();
+      var c = -1;
+      for (var i = 0; i < colsEnd.length; i++) if (colsEnd[i] <= t.start) { c = i; break; }
+      if (c === -1) { c = colsEnd.length; colsEnd.push(t.end); } else colsEnd[c] = t.end;
+      out[t.id] = { col:c, cols:1 }; cluster.push(t); clusterEnd = Math.max(clusterEnd, t.end);
+    });
+    if (cluster.length) close();
+    return out;
+  }
+
+  function taskEl(t, l){
+    var dur = t.end - t.start;
+    var cls = "task k" + colorOf(t) + (dur <= 30 ? " compact" : "");
+    if (ptr && ptr.id === t.id && ptr.moved) cls += " dragging";
+    if (editingId === t.id) cls += " editing";
+    var b = el("div", cls);
+    b.dataset.id = t.id; b.tabIndex = 0; b.setAttribute("role", "button");
+    b.style.top = ((t.start - rng.s * 60) / 60 * HOUR) + "px";
+    b.style.height = Math.max(dur / 60 * HOUR - 2, 12) + "px";
+    b.style.left = "calc(" + (l.col / l.cols * 100) + "% + 2px)";
+    b.style.width = "calc(" + (100 / l.cols) + "% - 4px)";
+    var title = el("span", "t-title"); title.textContent = titleOf(t);
+    var time = el("span", "t-time"); time.textContent = fmt(t.start) + "–" + fmt(t.end);
+    b.append(title, time);
+    // task settimanali e bisettimanali assegnate a questa sessione
+    var tds = state.todos.filter(function(o){ return o.slots.some(function(s){ return s.sid === t.id; }); });
+    if (tds.length) {
+      if (dur <= 30) {
+        var cnt = el("span", "t-check"); cnt.textContent = tds.length + " task"; b.append(cnt);
+      } else {
+        var tl = el("ul", "t-todos");
+        tds.forEach(function(o){
+          var li = el("li", (o.freq === "biweek" ? "bw" : "wk") + (o.done ? " done" : ""));
+          var sp = el("span"); sp.textContent = o.text;
+          li.title = (o.freq === "biweek" ? "Bisettimanale: " : "Settimanale: ") + o.text + (o.done ? " (fatta)" : "");
+          li.append(sp); tl.append(li);
+        });
+        b.append(tl);
+      }
+    }
+    var note = t.notes.trim();
+    if (dur >= 60 && note) { var n = el("span", "t-notes"); n.textContent = note.split("\n")[0]; b.append(n); }
+    if (dur >= 45 && t.checklist.length) {
+      var done = t.checklist.filter(function(x){ return x.done; }).length;
+      var c = el("span", "t-check"); c.textContent = done + "/" + t.checklist.length + " passi"; b.append(c);
+    }
+    b.setAttribute("aria-label", titleOf(t) + ", " + DAYS[t.day] + " " + fmt(t.start) + "–" + fmt(t.end) + (catById(t.cat) ? ", " + catName(catById(t.cat)) : ""));
+    var r = el("span", "resize"); r.setAttribute("aria-hidden", "true"); b.append(r);
+    return b;
+  }
+
+  function markEl(t){
+    var cls = "mark k" + colorOf(t);
+    if (ptr && ptr.id === t.id && ptr.moved) cls += " dragging";
+    if (editingId === t.id) cls += " editing";
+    var m = el("div", cls);
+    m.dataset.id = t.id; m.tabIndex = 0; m.setAttribute("role", "button");
+    m.style.top = ((t.start - rng.s * 60) / 60 * HOUR) + "px";
+    var lab = el("span", "mark-label"), tm = el("b"), tx = el("span");
+    tm.textContent = fmt(t.start); tx.textContent = titleOf(t);
+    lab.append(tm, tx); m.append(lab);
+    m.setAttribute("aria-label", titleOf(t) + ", " + DAYS[t.day] + " alle " + fmt(t.start) + ", linea");
+    return m;
+  }
+
+  function render(){
+    rng = range();
+    board.style.setProperty("--rows", rng.e - rng.s);
+    board.classList.toggle("single", single);
+    var today = todayIdx();
+    var perDay = [0,0,0,0,0,0,0];
+    state.tasks.forEach(function(t){ perDay[t.day] += t.end - t.start; });
+
+    head.replaceChildren(el("div", "corner"));
+    for (var d = 0; d < 7; d++) {
+      var h = el("div", "dayhead" + (d === today ? " is-today" : "") + (d === activeDay ? " active" : ""));
+      var nm = el("span", "dname"); nm.textContent = DAYS[d];
+      var sm = el("span", "dsum"); sm.textContent = perDay[d] ? fmtDur(perDay[d]) : "libero";
+      h.append(nm, sm); head.append(h);
+    }
+
+    var gut = el("div", "gutter");
+    for (var mm = rng.s * 60; mm <= rng.e * 60; mm += 30) {
+      var half = mm % 60 !== 0;
+      var lb = el("span", "hlabel" + (half ? " half" : ""));
+      lb.style.top = ((mm - rng.s * 60) / 60 * HOUR) + "px"; lb.textContent = fmt(mm); gut.append(lb);
+    }
+    body.replaceChildren(gut);
+    for (var dd = 0; dd < 7; dd++) {
+      var col = el("div", "col" + (dd === today ? " is-today" : "") + (dd === activeDay ? " active" : ""));
+      col.dataset.day = dd;
+      var dayTasks = state.tasks.filter(function(t){ return t.day === dd && t.kind !== "line"; });
+      var lay = layoutDay(dayTasks);
+      dayTasks.forEach(function(t){ col.append(taskEl(t, lay[t.id])); });
+      // le linee stanno sopra le sessioni e non occupano spazio
+      state.tasks.filter(function(t){ return t.day === dd && t.kind === "line"; })
+        .sort(function(a, b){ return a.start - b.start; })
+        .forEach(function(t){ col.append(markEl(t)); });
+      body.append(col);
+    }
+    renderNow(); renderSummary(); renderTabs();
+  }
+
+  function renderNow(){
+    var old = body.querySelector(".nowline"); if (old) old.remove();
+    var now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+    if (m < rng.s * 60 || m > rng.e * 60) return;
+    var col = body.querySelector('.col[data-day="' + todayIdx() + '"]'); if (!col) return;
+    var line = el("div", "nowline"); line.style.top = ((m - rng.s * 60) / 60 * HOUR) + "px"; col.append(line);
+  }
+
+  function renderSummary(){
+    var tot = {}, all = 0;
+    state.tasks.forEach(function(t){ var key = catById(t.cat) ? t.cat : ""; tot[key] = (tot[key] || 0) + t.end - t.start; all += t.end - t.start; });
+    $("sub").textContent = state.tasks.length ? fmtDur(all) + " · " + state.tasks.length + " attività" : "Trascina su un giorno, per esempio dalle 8 alle 9, per creare un'attività";
+    var open = state.todos.filter(function(o){ return !o.done; }).length;
+    $("todo-count").textContent = state.todos.length ? String(open) : "";
+    var box = $("summary-chips"); box.replaceChildren();
+    var list = state.cats.map(function(c){ return { key:c.id, name:catName(c), color:c.color }; });
+    list.push({ key:"", name:"Senza categoria", color:0 });
+    list.forEach(function(it){
+      if (!tot[it.key]) return;
+      var c = el("span", "chip"), n = el("span"), b = el("b");
+      n.textContent = it.name; b.textContent = fmtDur(tot[it.key]);
+      c.append(el("i", "dot k" + it.color), n, b); box.append(c);
+    });
+  }
+
+  function renderTabs(){
+    var nav = $("daytabs"); nav.replaceChildren();
+    var today = todayIdx();
+    for (var d = 0; d < 7; d++) {
+      var b = el("button", d === today ? "is-today" : ""); b.type = "button";
+      b.textContent = SHORT[d]; b.dataset.day = d; b.setAttribute("aria-pressed", d === activeDay ? "true" : "false");
+      b.setAttribute("aria-label", DAYS[d]);
+      nav.append(b);
+    }
+  }
+  $("daytabs").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    activeDay = +b.dataset.day; render();
+  });
+  mq.addEventListener("change", function(){ single = mq.matches; render(); });
+
+  /* ---------- Trascinamento ---------- */
+  function byId(id){ for (var i = 0; i < state.tasks.length; i++) if (state.tasks[i].id === id) return state.tasks[i]; return null; }
+  function minuteAt(y, col){
+    var r = col.getBoundingClientRect();
+    var m = rng.s * 60 + (y - r.top) / HOUR * 60;
+    return Math.max(rng.s * 60, Math.min(rng.e * 60, m));
+  }
+  function snap(m){ return Math.round(m / SNAP) * SNAP; }
+  // Il blocco da 15 minuti sotto il cursore (inizio del blocco).
+  function block(m){ return Math.min(rng.e * 60 - SNAP, Math.floor(m / SNAP) * SNAP); }
+
+  var hoverEl = null;
+  function hideHover(){ if (hoverEl) { hoverEl.remove(); hoverEl = null; } }
+  function showHover(e){
+    if (e.pointerType === "touch") return hideHover();
+    var col = e.target.closest(".col");
+    if (!col || e.target.closest(".task, .mark")) return hideHover();
+    var b = block(minuteAt(e.clientY, col));
+    if (!hoverEl || hoverEl.parentNode !== col) { hideHover(); hoverEl = el("div", "hover-slot"); col.append(hoverEl); }
+    hoverEl.style.top = ((b - rng.s * 60) / 60 * HOUR) + "px";
+    hoverEl.textContent = fmt(b) + "–" + fmt(b + SNAP);
+  }
+  body.addEventListener("pointerleave", hideHover);
+  function colAtX(x){
+    var cols = body.querySelectorAll(".col");
+    for (var i = 0; i < cols.length; i++) {
+      if (cols[i].offsetParent === null) continue;
+      var r = cols[i].getBoundingClientRect();
+      if (x >= r.left && x < r.right) return cols[i];
+    }
+    return null;
+  }
+  function colOf(day){ return body.querySelector('.col[data-day="' + day + '"]'); }
+
+  body.addEventListener("pointerdown", function(e){
+    if (e.button !== 0) return;
+    if (readOnly) { var vb = e.target.closest(".task, .mark"); if (vb) openEditor(vb.dataset.id, false); return; }
+    var col = e.target.closest(".col"); if (!col) return;
+    var blk = e.target.closest(".task, .mark"), handle = e.target.closest(".resize");
+    var canDrag = e.pointerType !== "touch";
+    var m = minuteAt(e.clientY, col);
+    if (e.shiftKey) {                         // Shift + clic: linea veloce, anche sopra una sessione
+      e.preventDefault(); hideHover();
+      var at = block(m);
+      createTask(+col.dataset.day, at, at, "line");
+      return;
+    }
+    if (blk) {
+      var t = byId(blk.dataset.id); if (!t) return;
+      ptr = { mode: handle && canDrag ? "resize" : "move", id:t.id, x:e.clientX, y:e.clientY, orig:clone(t), offset:m - t.start, moved:false, canDrag:canDrag, alt:e.altKey };
+    } else {
+      ptr = { mode:"create", day:+col.dataset.day, anchor:block(m), x:e.clientX, y:e.clientY, moved:false, col:col, canDrag:canDrag };
+    }
+    hideHover();
+    if (canDrag) { try { body.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); }
+  });
+
+  body.addEventListener("pointermove", function(e){
+    if (!ptr) { if (!readOnly) showHover(e); return; }
+    if (!ptr.canDrag) return;
+    if (!ptr.moved && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) < 5) return;
+    ptr.moved = true;
+    if (ptr.mode === "create") {
+      // dal blocco dove hai premuto al blocco dove sei, tutti e due compresi
+      var m = block(minuteAt(e.clientY, ptr.col));
+      var a = Math.min(ptr.anchor, m), b = Math.max(ptr.anchor, m) + SNAP;
+      ptr.range = [a, b];
+      var g = ptr.col.querySelector(".sel-preview");
+      if (!g) { g = el("div", "sel-preview"); ptr.col.append(g); }
+      g.style.top = ((a - rng.s * 60) / 60 * HOUR) + "px";
+      g.style.height = ((b - a) / 60 * HOUR - 2) + "px";
+      g.textContent = fmt(a) + "–" + fmt(b);
+      return;
+    }
+    var t = byId(ptr.id); if (!t) { ptr = null; return; }
+    if (ptr.mode === "move") {
+      var dur = ptr.orig.end - ptr.orig.start;
+      var col = colAtX(e.clientX) || colOf(t.day);
+      var st = snap(minuteAt(e.clientY, col) - ptr.offset);
+      st = Math.max(0, Math.min(DAY_END - Math.max(dur, SNAP), st));
+      t.day = +col.dataset.day; t.start = st; t.end = st + dur;
+    } else {
+      var en = snap(minuteAt(e.clientY, colOf(t.day)));
+      t.end = Math.max(t.start + SNAP, Math.min(DAY_END, en));
+    }
+    render();
+  });
+
+  function endPointer(e, cancelled){
+    if (!ptr) return;
+    var p = ptr; ptr = null;
+    if (!p.canDrag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelled = true;
+    if (p.mode === "create") {
+      var g = p.col.querySelector(".sel-preview"); if (g) g.remove();
+      if (cancelled) return;
+      var a, b;
+      if (p.moved && p.range) { a = p.range[0]; b = p.range[1]; }
+      else { a = p.anchor; b = Math.min(DAY_END, a + 60); }
+      createTask(p.day, a, b);
+      return;
+    }
+    if (cancelled) {
+      var t = byId(p.id); if (t && p.moved) { t.day = p.orig.day; t.start = p.orig.start; t.end = p.orig.end; }
+      render(); return;
+    }
+    if (p.moved) {
+      var mt = byId(p.id), alone = p.alt && linkedOthers(mt).length > 0;
+      if (alone) mt.group = "";               // Alt + trascina: cambia solo questa, scollegata
+      else syncFrom(mt);
+      commit();
+      if (editingId === p.id) { fillTimes(); renderLinked(); renderScope(); }
+      if (alone) showToast("Cambiata solo " + DAYS[mt.day] + ": ora è scollegata dagli altri giorni", null, []);
+    }
+    else openEditor(p.id, false);
+  }
+  body.addEventListener("pointerup", function(e){ endPointer(e, false); });
+
+  /* ---------- Tasto destro: elimina, con Annulla ---------- */
+  var undoTasks = null, moreIds = [], toastTimer = null;
+  function removeTasks(ids){
+    var removed = state.tasks.filter(function(t){ return ids.indexOf(t.id) !== -1; });
+    state.tasks = state.tasks.filter(function(t){ return ids.indexOf(t.id) === -1; });
+    return removed;
+  }
+  function hideToast(){ $("toast").hidden = true; undoTasks = null; moreIds = []; }
+  function showToast(text, removed, more){
+    undoTasks = removed; moreIds = more || [];
+    $("toast-text").textContent = text;
+    $("toast-undo").hidden = !(removed && removed.length);
+    var m = $("toast-more");
+    m.hidden = !moreIds.length;
+    m.textContent = "Elimina anche gli altri " + moreIds.length;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
+  }
+  $("toast-undo").addEventListener("click", function(){
+    if (!undoTasks) return;
+    var back = undoTasks; hideToast();
+    state.tasks = state.tasks.concat(back); commit();
+  });
+  $("toast-more").addEventListener("click", function(){
+    if (!moreIds.length) return;
+    var removed = removeTasks(moreIds), all = (undoTasks || []).concat(removed);
+    commit();
+    showToast("Eliminata in " + all.length + " giorni", all, []);
+  });
+  body.addEventListener("contextmenu", function(e){
+    var b = e.target.closest(".task, .mark"); if (!b || readOnly) return;
+    e.preventDefault();
+    var t = byId(b.dataset.id); if (!t) return;
+    ptr = null; hideHover();
+    if (editingId === t.id) { copyDays = new Set(); editingId = null; closeDrawers(); }
+    var others = linkedOthers(t).map(function(x){ return x.id; });
+    var removed = removeTasks([t.id]);
+    commit();
+    showToast("Eliminata: " + titleOf(t) + ", " + DAYS[t.day], removed, others);
+  });
+  body.addEventListener("pointercancel", function(e){ endPointer(e, true); });
+  body.addEventListener("keydown", function(e){
+    if ((e.key === "Enter" || e.key === " ") && (e.target.classList.contains("task") || e.target.classList.contains("mark"))) {
+      e.preventDefault(); openEditor(e.target.dataset.id, false);
+    }
+  });
+
+  /* ---------- Pannello attività (modifiche salvate subito) ---------- */
+  var copyDays = new Set(), delArmed = false, editingIsNew = false;
+
+  function createTask(day, start, end, kind){
+    var t = { id:uid(), day:day, start:start, end:end, title:"", cat:lastCat, notes:"", checklist:[], group:"", kind:kind === "line" ? "line" : "" };
+    if (t.kind === "line") t.end = t.start;
+    state.tasks.push(t);
+    if (single) activeDay = day;
+    editingId = t.id; // evidenziata subito nella griglia
+    commit();
+    openEditor(t.id, true);
+  }
+  function current(){ return editingId ? byId(editingId) : null; }
+
+  /* Giorni collegati: le attività create insieme con «Copia anche in» hanno lo stesso gruppo. */
+  function linkedOthers(t){
+    if (!t || !t.group) return [];
+    return state.tasks.filter(function(x){ return x !== t && x.group === t.group; });
+  }
+  function syncFrom(t){
+    linkedOthers(t).forEach(function(x){
+      var doneById = {};
+      x.checklist.forEach(function(c){ doneById[c.id] = c.done; });
+      x.title = t.title; x.notes = t.notes; x.cat = t.cat; x.start = t.start; x.end = t.end; x.kind = t.kind;
+      x.checklist = t.checklist.map(function(c){ return { id:c.id, text:c.text, done:!!doneById[c.id] }; });
+    });
+  }
+  function changed(){ syncFrom(current()); commit(); }
+  function changedSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(changed, 250); }
+  function renderLinked(){
+    var t = current(), others = linkedOthers(t), box = $("f-linked");
+    box.hidden = !others.length;
+    if (!others.length) return;
+    var days = others.map(function(x){ return x.day; }).sort().map(function(d){ return DAYS[d]; });
+    $("f-linked-text").textContent = "Collegata con " + days.join(", ") + ". Le modifiche a titolo, orari, categoria, dettagli e passi valgono per tutti i giorni. Per cambiare l'orario solo qui, sotto gli orari scegli «Solo questo giorno».";
+    var b = $("f-delete-all"); b.textContent = "Elimina in tutti i giorni (" + (others.length + 1) + ")"; b.classList.remove("armed");
+    delAllArmed = false;
+  }
+  var delAllArmed = false, timeScope = "all";
+  function renderScope(){
+    var t = current(), linked = linkedOthers(t).length > 0;
+    $("f-scope-field").hidden = !linked;
+    [].forEach.call($("f-scope").querySelectorAll("button"), function(b){ b.setAttribute("aria-pressed", b.dataset.scope === timeScope ? "true" : "false"); });
+  }
+  $("f-scope").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    timeScope = b.dataset.scope; renderScope();
+  });
+  // «Solo questo giorno»: la sessione esce dal gruppo prima di cambiare orario
+  function detachIfOne(t){
+    if (timeScope !== "one" || !linkedOthers(t).length) return;
+    t.group = ""; timeScope = "all";
+    renderLinked(); renderCopy(); renderScope();
+  }
+  $("f-unlink").addEventListener("click", function(){
+    var t = current(); if (!t) return;
+    t.group = ""; renderLinked(); renderCopy(); renderScope(); commit();
+  });
+  $("f-delete-all").addEventListener("click", function(){
+    var t = current(); if (!t) return;
+    var b = $("f-delete-all");
+    if (!delAllArmed) { delAllArmed = true; b.textContent = "Conferma: elimina tutti"; b.classList.add("armed"); return; }
+    var ids = [t.id].concat(linkedOthers(t).map(function(x){ return x.id; }));
+    var removed = removeTasks(ids);
+    copyDays = new Set(); editingId = null;
+    closeDrawers(); commit();
+    showToast("Eliminata in " + removed.length + " giorni: " + titleOf(t), removed, []);
+  });
+
+  (function fillDaySelect(){
+    var s = $("f-day");
+    DAYS.forEach(function(d, i){ var o = el("option"); o.value = i; o.textContent = d; s.append(o); });
+  })();
+
+  function showDrawer(id){
+    $("backdrop").hidden = false;
+    $("editor").hidden = id !== "editor";
+    $("settings").hidden = id !== "settings";
+    $("todos").hidden = id !== "todos";
+  }
+  function closeDrawers(){
+    var t = current();
+    var changed = false;
+    if (t && copyDays.size) {
+      if (!t.group) t.group = "g" + uid();
+      var taken = linkedOthers(t).map(function(x){ return x.day; });
+      copyDays.forEach(function(d){
+        if (d === t.day || taken.indexOf(d) !== -1) return;
+        var c = clone(t); c.id = uid(); c.day = d;
+        c.checklist = t.checklist.map(function(x){ return { id:x.id, text:x.text, done:false }; });
+        state.tasks.push(c); changed = true;
+      });
+    }
+    copyDays = new Set();
+    $("backdrop").hidden = true; $("editor").hidden = true; $("settings").hidden = true; $("todos").hidden = true;
+    var wasEditing = !!editingId;
+    editingId = null; settingsArmed = false;
+    if (changed) commit(); else if (wasEditing) render();
+  }
+
+  function renderKind(){
+    var t = current(); if (!t) return;
+    var line = t.kind === "line";
+    [].forEach.call($("f-kind").querySelectorAll("button"), function(b){ b.setAttribute("aria-pressed", b.dataset.kind === t.kind ? "true" : "false"); });
+    $("f-end-field").hidden = line;
+    $("f-time-row").classList.toggle("no-end", line);
+    $("f-start-label").textContent = line ? "Alle" : "Dalle";
+  }
+  $("f-kind").addEventListener("click", function(e){
+    var b = e.target.closest("button"), t = current(); if (!b || !t) return;
+    var k = b.dataset.kind; if (k === t.kind) return;
+    t.kind = k;
+    t.end = k === "line" ? t.start : Math.min(DAY_END, t.start + 30);
+    if (t.end <= t.start) { t.start = DAY_END - 30; t.end = DAY_END; }
+    renderKind(); fillTimes(); renderSessionTodos(); changed();
+  });
+
+  function fillTimes(){
+    var t = current(); if (!t) return;
+    $("f-day").value = String(t.day);
+    $("f-start").value = toInput(t.start);
+    $("f-end").value = toInput(t.end);
+    $("f-error").hidden = true;
+    renderCopy();
+  }
+
+  function openEditor(id, isNew){
+    var t = byId(id); if (!t) return;
+    editingId = id; editingIsNew = isNew; copyDays = new Set(); delArmed = false;
+    $("ed-heading").textContent = isNew ? (t.kind === "line" ? "Nuova linea" : "Nuova attività") : "Dettagli attività";
+    $("f-title").value = t.title;
+    $("f-notes").value = t.notes;
+    $("f-check-new").value = "";
+    fillTimes();
+    var del = $("ed-delete"); del.textContent = "Elimina"; del.classList.remove("armed");
+    $("f-todo-new").value = "";
+    timeScope = "all";
+    renderKind(); renderCats(); renderChecklist(); renderLinked(); renderScope(); renderSessionTodos();
+    if (readOnly) { $("ed-heading").textContent = "Dettagli (sola lettura)"; lockPanel($("editor")); }
+    showDrawer("editor");
+    render();
+    if (isNew && !single) setTimeout(function(){ $("f-title").focus(); }, 30);
+  }
+
+  var typingTimer = null;
+  function commitSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(commit, 250); }
+
+  $("f-title").addEventListener("input", function(){ var t = current(); if (!t) return; t.title = $("f-title").value.trim().slice(0, 80); changedSoon(); });
+  $("f-title").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("f-notes").focus(); } });
+  $("f-notes").addEventListener("input", function(){ var t = current(); if (!t) return; t.notes = $("f-notes").value.slice(0, 4000); changedSoon(); });
+  $("f-day").addEventListener("change", function(){
+    var t = current(); if (!t) return;
+    t.day = +$("f-day").value; copyDays.delete(t.day);
+    if (single) activeDay = t.day;
+    renderCopy(); renderLinked(); commit();
+  });
+  function applyTimes(){
+    var t = current(); if (!t) return;
+    var st = parseInput($("f-start").value, false), en = parseInput($("f-end").value, true);
+    var err = $("f-error");
+    if (t.kind === "line") {
+      if (st == null) { err.textContent = "Inserisci l'orario."; err.hidden = false; return; }
+      err.hidden = true;
+      if (st !== t.start) { detachIfOne(t); t.start = st; t.end = st; changed(); }
+      return;
+    }
+    if (st == null || en == null) { err.textContent = "Inserisci l'orario di inizio e quello di fine."; err.hidden = false; return; }
+    if (en <= st) { err.textContent = "L'orario di fine deve venire dopo quello di inizio."; err.hidden = false; return; }
+    err.hidden = true;
+    if (st !== t.start || en !== t.end) { detachIfOne(t); t.start = st; t.end = en; changed(); }
+  }
+  $("f-start").addEventListener("change", applyTimes);
+  $("f-end").addEventListener("change", applyTimes);
+
+  function renderCats(){
+    var t = current(); if (!t) return;
+    var box = $("f-cats"); box.replaceChildren();
+    var items = [{ id:"", name:"Nessuna", color:0 }].concat(state.cats);
+    items.forEach(function(c){
+      var b = el("button", "cat-btn"); b.type = "button"; b.dataset.cat = c.id;
+      b.setAttribute("aria-pressed", (catById(t.cat) ? t.cat : "") === c.id ? "true" : "false");
+      var n = el("span"); n.textContent = c.id ? catName(c) : c.name;
+      b.append(el("i", "dot k" + c.color), n); box.append(b);
+    });
+  }
+  $("f-cats").addEventListener("click", function(e){
+    var b = e.target.closest(".cat-btn"), t = current(); if (!b || !t) return;
+    t.cat = b.dataset.cat; lastCat = t.cat; renderCats(); changed();
+  });
+  function createCatFromPanel(){
+    var t = current(), inp = $("f-cat-new"); if (!t) return;
+    var cat = addCat(inp.value); if (!cat) { inp.focus(); return; }
+    t.cat = cat.id; lastCat = cat.id; inp.value = ""; renderCats(); changed();
+  }
+  $("f-cat-add").addEventListener("click", createCatFromPanel);
+  $("f-cat-new").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); createCatFromPanel(); } });
+  $("f-cat-manage").addEventListener("click", function(){ closeDrawers(); openSettings(); });
+
+  function renderChecklist(){
+    var t = current(); if (!t) return;
+    var ul = $("f-check"); ul.replaceChildren();
+    t.checklist.forEach(function(c){
+      var li = el("li", c.done ? "done" : "");
+      var cb = el("input"); cb.type = "checkbox"; cb.id = "ck-" + c.id; cb.checked = c.done; cb.setAttribute("aria-label", "Fatto");
+      var tx = el("input"); tx.type = "text"; tx.id = "ckt-" + c.id; tx.value = c.text; tx.maxLength = 200; tx.setAttribute("aria-label", "Passo");
+      var rm = el("button", "icon-btn"); rm.type = "button"; rm.textContent = "×"; rm.setAttribute("aria-label", "Togli passo");
+      cb.addEventListener("change", function(){ c.done = cb.checked; li.classList.toggle("done", c.done); commit(); });
+      tx.addEventListener("input", function(){ c.text = tx.value; changedSoon(); });
+      rm.addEventListener("click", function(){
+        var cur = current(); if (!cur) return;
+        cur.checklist = cur.checklist.filter(function(x){ return x.id !== c.id; });
+        renderChecklist(); changed();
+      });
+      li.append(cb, tx, rm); ul.append(li);
+    });
+  }
+  function addCheck(){
+    var t = current(), inp = $("f-check-new"), v = inp.value.trim(); if (!v || !t) return;
+    t.checklist.push({ id:uid(), text:v, done:false }); inp.value = ""; renderChecklist(); changed(); inp.focus();
+  }
+  $("f-check-add").addEventListener("click", addCheck);
+  $("f-check-new").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); addCheck(); } });
+
+  function renderCopy(){
+    var t = current(); if (!t) return;
+    var box = $("f-copy"); box.replaceChildren();
+    var taken = linkedOthers(t).map(function(x){ return x.day; });
+    for (var d = 0; d < 7; d++) {
+      if (d === t.day) continue;
+      var b = el("button"); b.type = "button"; b.dataset.day = d; b.textContent = SHORT[d];
+      if (taken.indexOf(d) !== -1) {
+        b.className = "linked"; b.disabled = true; b.title = "Già collegata";
+        b.setAttribute("aria-label", DAYS[d] + ", già collegata");
+      } else {
+        b.setAttribute("aria-label", DAYS[d]); b.setAttribute("aria-pressed", copyDays.has(d) ? "true" : "false");
+      }
+      box.append(b);
+    }
+    var wk = el("button", "quick"); wk.type = "button"; wk.dataset.quick = "work"; wk.textContent = "Lun–Ven";
+    var all = el("button", "quick"); all.type = "button"; all.dataset.quick = "all"; all.textContent = "Tutti";
+    var none = el("button", "quick"); none.type = "button"; none.dataset.quick = "none"; none.textContent = "Nessuno";
+    box.append(wk, all, none);
+  }
+  $("f-copy").addEventListener("click", function(e){
+    var b = e.target.closest("button"), t = current(); if (!b || !t) return;
+    if (b.dataset.quick) {
+      copyDays = new Set();
+      var list = b.dataset.quick === "work" ? [0,1,2,3,4] : b.dataset.quick === "all" ? [0,1,2,3,4,5,6] : [];
+      var taken = linkedOthers(t).map(function(x){ return x.day; });
+      list.forEach(function(d){ if (d !== t.day && taken.indexOf(d) === -1) copyDays.add(d); });
+    } else {
+      var d = +b.dataset.day; if (copyDays.has(d)) copyDays.delete(d); else copyDays.add(d);
+    }
+    renderCopy();
+  });
+
+  $("ed-done").addEventListener("click", closeDrawers);
+  $("ed-close").addEventListener("click", closeDrawers);
+  $("backdrop").addEventListener("click", closeDrawers);
+  $("ed-delete").addEventListener("click", function(){
+    var t = current(); if (!t) return;
+    var b = $("ed-delete");
+    var needsConfirm = !(editingIsNew && !t.title && !t.notes.trim() && !t.checklist.length);
+    if (needsConfirm && !delArmed) { delArmed = true; b.textContent = "Conferma eliminazione"; b.classList.add("armed"); return; }
+    var id = t.id;
+    state.tasks = state.tasks.filter(function(x){ return x.id !== id; });
+    copyDays = new Set(); editingId = null;
+    closeDrawers(); commit();
+  });
+
+  $("btn-new").addEventListener("click", function(){
+    var day = single ? activeDay : todayIdx();
+    var h = new Date().getHours() + 1;
+    h = Math.max(rng.s, Math.min(rng.e - 1, h));
+    createTask(day, h * 60, Math.min(DAY_END, h * 60 + 60));
+  });
+  $("btn-line").addEventListener("click", function(){
+    var day = single ? activeDay : todayIdx();
+    var h = new Date().getHours() + 1;
+    h = Math.max(rng.s, Math.min(rng.e - 1, h));
+    createTask(day, h * 60, h * 60, "line");
+  });
+
+  /* ---------- Impostazioni ---------- */
+  var settingsArmed = false;
+  (function fillHours(){
+    for (var h = 0; h <= 23; h++) { var o = el("option"); o.value = h; o.textContent = pad(h) + ":00"; $("s-start").append(o); }
+    for (var k = 1; k <= 24; k++) { var p = el("option"); p.value = k; p.textContent = pad(k) + ":00"; $("s-end").append(p); }
+  })();
+  var catDelArmed = null;
+  function renderCatSettings(){
+    var box = $("s-cats"); box.replaceChildren();
+    $("s-cats-empty").hidden = state.cats.length > 0;
+    state.cats.forEach(function(c){
+      var row = el("div", "cat-row"); row.dataset.id = c.id;
+      var top = el("div", "cat-row-top");
+      var inp = el("input"); inp.type = "text"; inp.id = "s-catname-" + c.id; inp.maxLength = 30; inp.value = c.name;
+      inp.placeholder = "Nome categoria"; inp.dataset.role = "name"; inp.setAttribute("aria-label", "Nome categoria");
+      var del = el("button", "btn btn-danger small" + (catDelArmed === c.id ? " armed" : "")); del.type = "button"; del.dataset.role = "delete";
+      del.textContent = catDelArmed === c.id ? "Conferma" : "Elimina";
+      top.append(el("i", "dot k" + c.color), inp, del);
+      var sw = el("div", "swatches");
+      for (var k = 1; k <= 8; k++) {
+        var s = el("button", "swatch k" + k); s.type = "button"; s.dataset.role = "color"; s.dataset.color = k;
+        s.setAttribute("aria-pressed", c.color === k ? "true" : "false"); s.setAttribute("aria-label", "Colore " + k);
+        sw.append(s);
+      }
+      row.append(top, sw); box.append(row);
+    });
+  }
+  $("s-cats").addEventListener("input", function(e){
+    if (e.target.dataset.role !== "name") return;
+    var c = catById(e.target.closest(".cat-row").dataset.id); if (!c) return;
+    c.name = e.target.value.trim().slice(0, 30); commitSoon();
+  });
+  $("s-cats").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    var c = catById(b.closest(".cat-row").dataset.id); if (!c) return;
+    if (b.dataset.role === "color") { c.color = +b.dataset.color; catDelArmed = null; renderCatSettings(); commit(); }
+    else if (b.dataset.role === "delete") {
+      var used = state.tasks.some(function(t){ return t.cat === c.id; });
+      if (used && catDelArmed !== c.id) { catDelArmed = c.id; renderCatSettings(); return; }
+      state.cats = state.cats.filter(function(x){ return x.id !== c.id; });
+      state.tasks.forEach(function(t){ if (t.cat === c.id) t.cat = ""; });
+      if (lastCat === c.id) lastCat = "";
+      catDelArmed = null; renderCatSettings(); commit();
+    }
+  });
+  function createCatFromSettings(){
+    var inp = $("s-cat-new"), cat = addCat(inp.value); if (!cat) { inp.focus(); return; }
+    inp.value = ""; renderCatSettings(); commit(); inp.focus();
+  }
+  $("s-cat-add").addEventListener("click", createCatFromSettings);
+  $("s-cat-new").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); createCatFromSettings(); } });
+
+  function openSettings(){
+    $("s-start").value = String(state.settings.startHour);
+    $("s-end").value = String(state.settings.endHour);
+    catDelArmed = null; $("s-cat-new").value = ""; renderCatSettings();
+    settingsArmed = false; var c = $("s-clear"); c.textContent = "Svuota settimana"; c.classList.remove("armed");
+    showDrawer("settings");
+  }
+  $("btn-settings").addEventListener("click", openSettings);
+  $("st-close").addEventListener("click", closeDrawers);
+  $("st-done").addEventListener("click", closeDrawers);
+  function applyHours(){
+    var s = +$("s-start").value, e = +$("s-end").value;
+    if (e <= s) { e = Math.min(24, s + 1); $("s-end").value = String(e); }
+    state.settings.startHour = s; state.settings.endHour = e; commit();
+  }
+  $("s-start").addEventListener("change", applyHours);
+  $("s-end").addEventListener("change", applyHours);
+  $("s-clear").addEventListener("click", function(){
+    var b = $("s-clear");
+    if (!settingsArmed) { settingsArmed = true; b.textContent = "Conferma: cancella tutto"; b.classList.add("armed"); return; }
+    state.tasks = []; settingsArmed = false; b.textContent = "Svuota settimana"; b.classList.remove("armed");
+    commit();
+  });
+
+  /* ---------- Task settimanali e bisettimanali (non disegnate nel calendario) ---------- */
+  var openAssign = null;
+  function todoById(id){ for (var i = 0; i < state.todos.length; i++) if (state.todos[i].id === id) return state.todos[i]; return null; }
+  function sessionsOfDay(d){
+    return state.tasks.filter(function(t){ return t.day === d && t.kind !== "line"; }).sort(function(a, b){ return a.start - b.start; });
+  }
+  function slotLabel(sl){
+    if (!sl.sid) return SHORT[sl.day] + " · tutto il giorno";
+    var s = byId(sl.sid);
+    if (!s) return SHORT[sl.day] + " · sessione eliminata";
+    return SHORT[s.day] + " · " + titleOf(s) + " " + fmt(s.start);
+  }
+  function addTodo(freq, text, slot){
+    text = String(text || "").trim().slice(0, 200); if (!text) return null;
+    var o = { id:uid(), text:text, freq:freq === "biweek" ? "biweek" : "week", done:false, slots:slot ? [slot] : [] };
+    state.todos.push(o); return o;
+  }
+  function fillSessSelect(ss, day){
+    ss.replaceChildren();
+    var o0 = el("option"); o0.value = ""; o0.textContent = "Tutto il giorno"; ss.append(o0);
+    sessionsOfDay(day).forEach(function(t){ var op = el("option"); op.value = t.id; op.textContent = fmt(t.start) + " " + titleOf(t); ss.append(op); });
+    if (ss.options.length > 1) ss.selectedIndex = 1;
+  }
+  function todoRow(o){
+    var li = el("li", "todo" + (o.done ? " done" : "")); li.dataset.id = o.id;
+    var top = el("div", "todo-top");
+    var cb = el("input"); cb.type = "checkbox"; cb.id = "td-chk-" + o.id; cb.checked = o.done; cb.dataset.role = "chk"; cb.setAttribute("aria-label", "Fatta");
+    var tx = el("input"); tx.type = "text"; tx.id = "td-text-" + o.id; tx.value = o.text; tx.maxLength = 200; tx.dataset.role = "text"; tx.setAttribute("aria-label", "Task");
+    var del = el("button", "icon-btn"); del.type = "button"; del.dataset.role = "del"; del.textContent = "×"; del.setAttribute("aria-label", "Elimina task");
+    top.append(cb, tx, del); li.append(top);
+    var slots = el("div", "slots");
+    o.slots.forEach(function(sl, i){
+      var c = el("span", "slot"), t = el("span"), x = el("button");
+      t.textContent = slotLabel(sl);
+      x.type = "button"; x.dataset.role = "unassign"; x.dataset.idx = i; x.textContent = "×"; x.setAttribute("aria-label", "Togli da " + slotLabel(sl));
+      c.append(t, x); slots.append(c);
+    });
+    var tg = el("button", "link-btn"); tg.type = "button"; tg.dataset.role = "toggle-assign";
+    tg.textContent = openAssign === o.id ? "Chiudi" : (o.slots.length ? "+ Assegna ancora" : "+ Assegna a giorno e sessione");
+    slots.append(tg); li.append(slots);
+    if (openAssign === o.id) {
+      var row = el("div", "assign-row");
+      var ds = el("select"); ds.id = "td-day-" + o.id; ds.dataset.role = "day"; ds.setAttribute("aria-label", "Giorno");
+      DAYS.forEach(function(d, i){ var op = el("option"); op.value = i; op.textContent = d; ds.append(op); });
+      ds.value = String(single ? activeDay : todayIdx());
+      var ss = el("select"); ss.id = "td-sess-" + o.id; ss.setAttribute("aria-label", "Sessione");
+      fillSessSelect(ss, +ds.value);
+      var ok = el("button", "btn btn-primary"); ok.type = "button"; ok.dataset.role = "assign"; ok.textContent = "Assegna";
+      row.append(ds, ss, ok); li.append(row);
+    }
+    return li;
+  }
+  function renderTodos(){
+    ["week", "biweek"].forEach(function(f){
+      var ul = $("td-list-" + f); ul.replaceChildren();
+      var list = state.todos.filter(function(o){ return o.freq === f; });
+      var done = list.filter(function(o){ return o.done; }).length;
+      $("td-prog-" + f).textContent = list.length ? done + "/" + list.length + " fatte" : "";
+      if (!list.length) { var p = el("li", "empty-help"); p.textContent = f === "week" ? "Nessuna task settimanale." : "Nessuna task bisettimanale."; ul.append(p); }
+      list.forEach(function(o){ ul.append(todoRow(o)); });
+    });
+  }
+  var tdBox = $("todos");
+  tdBox.addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    var li = b.closest(".todo"), o = li && todoById(li.dataset.id); if (!o) return;
+    var role = b.dataset.role;
+    if (role === "del") { state.todos = state.todos.filter(function(x){ return x !== o; }); renderTodos(); commit(); }
+    else if (role === "unassign") { o.slots.splice(+b.dataset.idx, 1); renderTodos(); commit(); }
+    else if (role === "toggle-assign") { openAssign = openAssign === o.id ? null : o.id; renderTodos(); }
+    else if (role === "assign") {
+      var d = +$("td-day-" + o.id).value, sid = $("td-sess-" + o.id).value;
+      if (!o.slots.some(function(s){ return s.day === d && s.sid === sid; })) o.slots.push({ day:d, sid:sid });
+      openAssign = null; renderTodos(); commit();
+    }
+  });
+  tdBox.addEventListener("change", function(e){
+    var li = e.target.closest(".todo"), o = li && todoById(li.dataset.id); if (!o) return;
+    if (e.target.dataset.role === "chk") { o.done = e.target.checked; renderTodos(); commit(); }
+    else if (e.target.dataset.role === "day") fillSessSelect($("td-sess-" + o.id), +e.target.value);
+  });
+  tdBox.addEventListener("input", function(e){
+    if (e.target.dataset.role !== "text") return;
+    var o = todoById(e.target.closest(".todo").dataset.id); if (!o) return;
+    o.text = e.target.value.slice(0, 200); commitSoon();
+  });
+  ["week", "biweek"].forEach(function(f){
+    function go(){ var inp = $("td-new-" + f); if (addTodo(f, inp.value)) { inp.value = ""; renderTodos(); commit(); } inp.focus(); }
+    $("td-add-" + f).addEventListener("click", go);
+    $("td-new-" + f).addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); go(); } });
+  });
+  $("td-reset").addEventListener("click", function(){ state.todos.forEach(function(o){ o.done = false; }); renderTodos(); commit(); });
+  function openTodos(){ openAssign = null; renderTodos(); if (readOnly) lockPanel($("todos")); showDrawer("todos"); }
+  // Sola lettura: tutto il pannello si guarda ma non si cambia; restano solo chiudi e Fatto
+  function lockPanel(box){
+    [].forEach.call(box.querySelectorAll("input, select, textarea, button"), function(x){
+      if (x.closest(".drawer-head") || x.closest(".drawer-foot")) return;
+      x.disabled = true;
+    });
+  }
+  $("btn-todos").addEventListener("click", openTodos);
+  $("td-close").addEventListener("click", closeDrawers);
+  $("td-done").addEventListener("click", closeDrawers);
+
+  // Nel pannello della sessione: le task assegnate a lei
+  function renderSessionTodos(){
+    var t = current(); if (!t) return;
+    $("f-todos-field").hidden = t.kind === "line";
+    var ul = $("f-todos"); ul.replaceChildren();
+    var list = state.todos.filter(function(o){ return o.slots.some(function(s){ return s.sid === t.id; }); });
+    if (!list.length) { var p = el("li", "empty-help"); p.textContent = "Nessuna task assegnata a questa sessione."; ul.append(p); }
+    list.forEach(function(o){
+      var li = el("li", o.done ? "done" : ""); li.dataset.id = o.id;
+      var cb = el("input"); cb.type = "checkbox"; cb.id = "fs-chk-" + o.id; cb.checked = o.done; cb.setAttribute("aria-label", "Fatta");
+      var tx = el("span", "tx"); tx.textContent = o.text;
+      var tag = el("span", "tag"); tag.textContent = o.freq === "biweek" ? "Bisett." : "Sett.";
+      var x = el("button", "icon-btn"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Togli da questa sessione");
+      li.append(cb, tx, tag, x); ul.append(li);
+    });
+  }
+  $("f-todos").addEventListener("change", function(e){
+    var li = e.target.closest("li"), o = li && todoById(li.dataset.id); if (!o) return;
+    o.done = e.target.checked; renderSessionTodos(); commit();
+  });
+  $("f-todos").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    var o = todoById(b.closest("li").dataset.id), t = current(); if (!o || !t) return;
+    o.slots = o.slots.filter(function(s){ return s.sid !== t.id; }); renderSessionTodos(); commit();
+  });
+  function addSessionTodo(){
+    var t = current(), inp = $("f-todo-new"); if (!t) return;
+    if (!addTodo($("f-todo-freq").value, inp.value, { day:t.day, sid:t.id })) { inp.focus(); return; }
+    inp.value = ""; renderSessionTodos(); commit(); inp.focus();
+  }
+  $("f-todo-add").addEventListener("click", addSessionTodo);
+  $("f-todo-new").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); addSessionTodo(); } });
+  $("f-todos-open").addEventListener("click", function(){ closeDrawers(); openTodos(); });
+
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && !$("backdrop").hidden) closeDrawers();
+  });
+
+  /* ---------- Avvio ---------- */
+  render();
+  (function scrollToStart(){
+    var first = null;
+    state.tasks.forEach(function(t){ if (first === null || t.start < first) first = t.start; });
+    var target = first !== null ? first : 7 * 60;
+    wrap.scrollTop = Math.max(0, (target - rng.s * 60) / 60 * HOUR - 16);
+  })();
+  setInterval(renderNow, 60000);
+  setStatus(P ? "Collegata all'app" : "Aperta da sola: niente si salva", P ? "ok" : "err");
+  try {
+    var f = P && P.fuoco();
+    if (f) {
+      activeDay = (f.day + 6) % 7;
+      render();
+      if (f.sid && byId(f.sid)) openEditor(f.sid, false);
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
