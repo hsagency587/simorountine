@@ -332,22 +332,6 @@ function routineOv(k, soloGiorno) {
 /* i minuti dalla mezzanotte, scritti come negli orari della routine: 7:30 */
 const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 
-/* La merenda del pomeriggio: nel calendario «Routine simone» non c'e', nella
-   dieta si'. Torna in ogni giorno come linea alle 17:00, cosi' la dieta si
-   legge tutta nella giornata, com'era prima: i quattro pasti, ognuno col suo. */
-/* Anche nel tempo libero si mettono le task. Un giorno ne ha fino a tre: il
-   primo Libero e' la sessione 8, il secondo la 9, il terzo la 10. */
-for (const g of SETTIMANA) {
-  let n = 8;
-  for (const t of g) if (/^libero/.test(t.id) && t.gws == null) t.gws = n++;
-}
-
-for (const g of SETTIMANA) {
-  if (g.some(t => t.id === 'snack-pomeriggio')) continue;
-  g.push({ id: 'snack-pomeriggio', da: 1020, a: 1020, t: '17:00 | Snack', col: 3, linea: true, pasto: 'Afternoon snack' });
-  g.sort((x, y) => x.da - y.da || (x.linea ? 0 : 1) - (y.linea ? 0 : 1));
-}
-
 /* La routine di fabbrica di quel giorno della settimana. */
 function fabbricaFor(k) {
   return SETTIMANA[new Date(k + 'T00:00:00').getDay()] || [];
@@ -455,6 +439,8 @@ function validWeek(w) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || visti.has(x.id)) continue;
     if (!Number.isInteger(x.day) || x.day < 0 || x.day > 6) continue;
     if (!Number.isInteger(x.da) || x.da < 0 || x.da >= 1440) continue;
+    /* la merenda delle 17 aggiunta per sbaglio da una versione di prima */
+    if (x.tid === 'snack-pomeriggio' && x.linea && x.t === 'Snack' && x.da === 1020) continue;
     visti.add(x.id);
     const linea = !!x.linea;
     const a = linea ? x.da : Number.isInteger(x.a) && x.a > x.da ? Math.min(1440, x.a) : Math.min(1440, x.da + 15);
@@ -528,8 +514,11 @@ function tappeDaSettimana(w, wd) {
     visti.add(t.id);
     if (x.nota) t.nota = x.nota;
     if (x.linea) t.linea = true;
+    /* la PM e' l'ultimo pasto della giornata: li' si legge quello che nella
+       dieta sta alla voce dello snack del pomeriggio */
     const p = /pranzo|lunch/i.test(x.t) ? 'Lunch'
             : /cena|dinner/i.test(x.t) ? 'Dinner'
+            : /^\s*pm\b/i.test(x.t) ? 'Afternoon snack'
             : /merenda|snack|spuntino/i.test(x.t) ? (x.da < 840 ? 'Morning snack' : 'Afternoon snack') : '';
     if (p && !pasti.has(p)) { t.pasto = p; pasti.add(p); }
     const wk = !x.linea && (/workout|allen|sport/i.test(cn) || /workout|wing ?chun|allenamento/i.test(x.t));
@@ -2017,7 +2006,7 @@ function validSchede(w) {
 const PASTI = [
   { id: 'snack-mattina',    pasto: 'Morning snack',   t: '10:00 | Morning snack' },
   { id: 'pranzo',           pasto: 'Lunch',           t: '13:00 | Lunch' },
-  { id: 'snack-pomeriggio', pasto: 'Afternoon snack', t: '17:00 | Afternoon snack' },
+  { id: 'snack-pomeriggio', pasto: 'Afternoon snack', nome: 'PM', t: '21:00 | PM' },
   { id: 'cena',             pasto: 'Dinner',          t: '20:00 | Dinner' }
 ];
 
@@ -3146,7 +3135,7 @@ function paintD() {
       const ora = (i >= 0 ? r[i] : t).t.split('|')[0].trim();
       const v = tstore.dieta[t.id] || '';
       tab.appendChild(tabRiga([
-        { t: t.pasto.split(' ')[0], cls: 'eti' },
+        { t: t.nome || t.pasto.split(' ')[0], cls: 'eti' },
         { t: ora, cls: 'ora' },
         { t: v || '—', cls: v ? '' : 'vuota', k: 'd' + t.id }
       ]));
@@ -3158,7 +3147,7 @@ function paintD() {
       const tappa = i >= 0 ? r[i] : t;
       const ora = tappa.t.split('|')[0].trim();
       const dur = i >= 0 ? durataTappa(k, i) : '';
-      const tit = el('p', 'wcapo', t.pasto);
+      const tit = el('p', 'wcapo', t.nome || t.pasto);
       tit.appendChild(el('span', 'dora', '  ' + ora + (dur ? ' \u00b7 ' + dur : '')));
       box.appendChild(tit);
       const row = el('div', 'wrow');
@@ -5201,8 +5190,37 @@ window.addEventListener('storage', ev => {
 window.addEventListener('online', () => { loadCalendar(); loadBeat(); pullTasks(); riprovaSalva(); });
 window.addEventListener('offline', paintFresh);
 
+/* Il numero della versione, in fondo alla pagina: dice quale copia dell'app sta
+   girando su questo telefono. Si alza insieme alla cache di sw.js. */
+const VERSIONE = 'v36';
+(() => {
+  const riga = document.querySelector('.foot-row');
+  if (!riga || $('versione')) return;
+  const v = el('span', 'ver', VERSIONE);
+  v.id = 'versione';
+  riga.appendChild(v);
+})();
+
 if ('serviceWorker' in navigator) {
+  /* C'era gia' un service worker al comando? Allora, quando ne arriva uno
+     nuovo, questa pagina sta girando col codice vecchio: si ricarica da sola,
+     una volta, appena non c'e' una finestra aperta. Quello che si e' scritto
+     sta gia' nel telefono, non si perde niente. */
+  const cEra = !!navigator.serviceWorker.controller;
+  let ricarica = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!cEra || ricarica) return;
+    ricarica = true;
+    const vai = () => {
+      if (document.querySelector('dialog[open]')) { setTimeout(vai, 1500); return; }
+      location.reload();
+    };
+    vai();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(r => {
+      /* riaprendola dallo sfondo si chiede subito se c'e' una versione nuova */
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+    }).catch(() => {});
   });
 }

@@ -5,7 +5,7 @@
 /* Il numero della cache: cambiandolo, all'attivazione la vecchia viene buttata
    e i file si riscaricano tutti. Si alza quando un telefono resta indietro con
    una copia vecchia in cache. */
-const CACHE = 'gwork-v35';
+const CACHE = 'gwork-v36';
 
 /* Il calendario non e` piu` un file del sito: sta su un altro dominio. Senza
    questa eccezione il service worker lo lascerebbe passare senza guardarlo, e
@@ -36,7 +36,9 @@ self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
       /* una risorsa mancante non deve far fallire l'installazione */
-      .then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))
+      /* 'reload': si scarica dal sito, non dalla copia che il browser tiene
+         per dieci minuti. Senno' in cache finirebbero i file vecchi. */
+      .then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -60,8 +62,14 @@ self.addEventListener('fetch', e => {
   /* In cache del calendario ne tengo una copia sola, sotto la chiave pulita. */
   const key = isCal ? CAL_URL : req;
 
+  /* I file dell'app si chiedono sempre al sito: GitHub Pages dice al browser
+     di tenerli buoni per dieci minuti, e con quella copia un telefono restava
+     indietro (o prendeva meta' file nuovi e meta' vecchi). 'no-cache' chiede
+     ogni volta se sono cambiati: se no, la risposta e' due righe. */
+  const fresca = isCal ? req : new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+
   e.respondWith(
-    fetch(req)
+    fetch(fresca)
       .then(res => {
         if (res && res.ok) {
           const copy = res.clone();
