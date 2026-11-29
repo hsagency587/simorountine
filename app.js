@@ -961,9 +961,17 @@ const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 /* Quello che si legge sotto il nome: il workout o il pasto del piano, e la
    nota scritta sulla sessione. */
 function infoDi(t) {
-  return (t.slot != null && mostra.w ? workoutDi(viewKey, t.slot) : '')
-      || (t.pasto && mostra.d ? (tstore.dieta[t.id] || '') : '');
+  return t.pasto && mostra.d ? (tstore.dieta[t.id] || '') : '';
 }
+
+/* Il nome che si legge sulla sessione. Su un workout e' il nome della scheda
+   che il piano mette li' quel giorno («Fascia 1», «Wing chun»): cosi' la
+   giornata e il piano dicono la stessa cosa. Se quel giorno il piano non ha
+   niente, o il piano e' spento, resta il nome della sessione. */
+function schedaDi(t, k) {
+  return t.slot != null && mostra.w ? (workoutDi(k || viewKey, t.slot) || '') : '';
+}
+const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
 
 /* Una riga dentro il blocco: un evento del calendario (blu, rosso se cade in
@@ -1050,10 +1058,19 @@ function render() {
     inp.type = 'checkbox';
     inp.checked = on;
     inp.dataset.key = x.id;
-    inp.setAttribute('aria-label', 'Done: ' + nomeTappa(x));
+    inp.setAttribute('aria-label', 'Done: ' + nomeVisto(x));
     tick.appendChild(inp);
     row.appendChild(tick);
-    row.appendChild(el('span', 'ttl', nomeTappa(x)));
+    row.appendChild(el('span', 'ttl', nomeVisto(x)));
+    /* il + sulle sessioni di lavoro: un tocco e si sceglie la task dal
+       serbatoio, o se ne scrive o se ne detta una nuova */
+    if (x.gws != null && canSchedule(viewKey)) {
+      const piu = el('button', 'bpiu', '+');
+      piu.type = 'button';
+      piu.dataset.gws = x.gws;
+      piu.setAttribute('aria-label', 'Add a task to ' + nomeTappa(x));
+      row.appendChild(piu);
+    }
     if (evs.length) row.appendChild(el('span', 'bn', String(evs.length)));
     row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
     li.appendChild(row);
@@ -1173,7 +1190,7 @@ function syncDerived() {
   const pct = total ? Math.round(done / total * 100) : 0;
   $('pct').textContent = pct + '%';
   $('progFill').style.width = pct + '%';
-  $('act').textContent = active ? active.t.t : 'day complete';
+  $('act').textContent = active ? oraDa(active.t.da) + ' | ' + nomeVisto(active.t) : 'day complete';
 
   refreshRecords();
   paintMesi();
@@ -1455,6 +1472,8 @@ function clickFigli(ev) {
    eventi per intero. La casella a sinistra invece la spunta. */
 $('list').addEventListener('click', ev => {
   if (ev.target.closest('.tick')) return;
+  const piu = ev.target.closest('button.bpiu[data-gws]');
+  if (piu) { openPesca(+piu.dataset.gws); return; }
   const b = ev.target.closest('.blk[data-tappa]');
   if (b) openSessione(b.dataset.tappa);
 });
@@ -3971,6 +3990,21 @@ $('pescaList').addEventListener('click', ev => {
   dlgPesca.close();
   touch(); render(); paintDrawer();
 });
+/* il terzo modo: dettarle, e finiscono in questa sessione */
+(() => {
+  if ($('pescaDetta')) return;
+  const b = el('button', 'btn btn-largo', '\uD83C\uDF99 Dictate tasks');
+  b.type = 'button';
+  b.id = 'pescaDetta';
+  const n = $('pescaNuova');
+  if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling);
+  b.addEventListener('click', () => {
+    const g = pescaGws;
+    dlgPesca.close();
+    openDetta({ giorno: canSchedule(viewKey) ? viewKey : dayKey(today()), gws: g });
+  });
+})();
+
 $('pescaNuova').addEventListener('click', () => {
   dlgPesca.close();
   openEditor(null, { giorno: viewKey, gws: pescaGws });
@@ -4514,8 +4548,11 @@ const dlgSes = (() => {
   piu.type = 'button';
   const mic = nodo('button', 'btn', 'sesDetta', '🎙 Dictate here');
   mic.type = 'button';
+  const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
+  sch.type = 'button';
   az.appendChild(piu);
   az.appendChild(mic);
+  az.appendChild(sch);
   box.appendChild(az);
 
   const btn = el('div', 'chiusura-btn');
@@ -4538,8 +4575,8 @@ function paintSessione() {
   const evs = childrenOf(viewKey)[i] || [];
   const ro = !isEditable(viewKey);
 
-  $('sesTit').textContent = nomeTappa(t);
-  $('sesQuando').textContent = oraDa(t.da) + '–' + oraDa(fineTappa(r, i)) + ' · ' + fmtDate.format(view);
+  $('sesTit').textContent = nomeVisto(t);
+  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' · ' : '') + oraDa(t.da) + '–' + oraDa(fineTappa(r, i)) + ' · ' + fmtDate.format(view);
 
   const fatto = !!c[t.id];
   const b = $('sesFatto');
@@ -4567,6 +4604,7 @@ function paintSessione() {
   $('sesVuoto').hidden = evs.length > 0;
   $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
   $('sesPiu').hidden = !puo;
+  $('sesScheda').hidden = t.slot == null;
   $('sesDetta').hidden = !puo;
 }
 const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -4622,6 +4660,13 @@ function paintCloseOn() {
   const box = $('list').querySelector('input[data-key="' + CLOSE_ID + '"]');
   if (box) { box.checked = true; box.closest('.row').classList.add('on'); }
 }
+
+/* dal workout della giornata alla sua scheda, nel piano dei workout */
+$('sesScheda').addEventListener('click', () => {
+  dlgSes.close();
+  setTab('w');
+  openW(true);
+});
 
 $('sesPiu').addEventListener('click', () => {
   const t = routineFor(viewKey).find(x => x.id === sesId);

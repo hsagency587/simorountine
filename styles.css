@@ -1394,3 +1394,15 @@ body.menu-open .fab{display:none}
 .dbozza .schx{flex:0 0 auto;width:34px;height:40px;color:var(--muted);font-size:20px}
 
 @media (prefers-reduced-motion:reduce){.dstato.on::before{animation:none}}
+
+/* il + sulle sessioni di lavoro, dentro il blocco */
+.blk .bpiu{
+  flex:0 0 auto;width:30px;height:26px;margin:0 -2px;
+  border-radius:var(--radius);
+  font-size:20px;font-weight:600;line-height:1;color:inherit;
+  background:var(--cx);
+}
+.blk .bpiu:active{filter:brightness(1.2)}
+.blk.done .bpiu{display:none}
+.sesaz{flex-wrap:wrap}
+.sesaz .btn{flex:1 1 40%}
