@@ -383,6 +383,12 @@ function applicaRoutine(l, ov) {
     let nome = i >= 0 ? t.t.slice(i + 1).trim() : t.t.trim();
     /* spostata: la fine scritta non vale piu', si arriva fino alla prossima */
     if (Number.isInteger(o.da)) { c.da = o.da; ora = oraDa(o.da); spostata = true; delete c.a; }
+    /* la fine scritta a mano, se viene dopo l'inizio */
+    if (Number.isInteger(o.a) && o.a > c.da) c.a = o.a;
+    if (Number.isInteger(o.col)) c.col = o.col;
+    /* una sessione aggiunta a mano si porta dietro anche il suo numero, per
+       poterci mettere le task */
+    if (t.nuova && Number.isInteger(o.gws)) c.gws = o.gws;
     if (o.nome) nome = o.nome;
     c.t = ora ? ora + ' | ' + nome : nome;
     /* la nota scritta a mano vince su quella di fabbrica; vuota, la toglie */
@@ -1035,6 +1041,25 @@ function render() {
   const fine = Math.ceil(ultimo / 60) * 60;
   list.style.height = (yDi(fine) + 10) + 'px';
 
+  /* due sessioni che si accavallano stanno una accanto all'altra, come in un
+     calendario: ognuna prende la sua colonna */
+  const posti = {};
+  {
+    let gruppo = [], fineG = -1, fini = [];
+    const chiudi = () => { for (const x of gruppo) posti[x.id].cols = fini.length; gruppo = []; fini = []; fineG = -1; };
+    r.forEach((x, i) => {
+      if (x.linea) return;
+      const e = fineTappa(r, i);
+      if (gruppo.length && x.da >= fineG) chiudi();
+      let col = fini.findIndex(f => f <= x.da);
+      if (col < 0) { col = fini.length; fini.push(e); } else fini[col] = e;
+      posti[x.id] = { col: col, cols: 1 };
+      gruppo.push(x);
+      fineG = Math.max(fineG, e);
+    });
+    if (gruppo.length) chiudi();
+  }
+
   /* le ore a sinistra, con la riga che attraversa la giornata */
   for (let m = grigliaDa; m <= fine; m += 60) {
     const h = el('li', 'hora');
@@ -1069,6 +1094,13 @@ function render() {
     li.style.top = yDi(x.da) + 'px';
     li.style.height = Math.max(22, yDi(end) - yDi(x.da) - 2) + 'px';
     if (evs.some(e => e.alarm)) li.classList.add('ha-alarm');
+    const po = posti[x.id];
+    if (po && po.cols > 1) {
+      li.classList.add('stretta');      /* mezza larghezza: l'orario lascia il posto al nome */
+      li.style.left = 'calc(44px + (100% - 44px) * ' + (po.col / po.cols) + ')';
+      li.style.right = 'auto';
+      li.style.width = 'calc((100% - 44px) / ' + po.cols + ' - 2px)';
+    }
 
     /* la casella spunta la sessione; il resto del blocco la apre */
     const row = el('div', 'row row-t' + (on ? ' on' : ''));
@@ -1501,7 +1533,13 @@ $('list').addEventListener('click', ev => {
   const piu = ev.target.closest('button.bpiu[data-gws]');
   if (piu) { openPesca(+piu.dataset.gws); return; }
   const b = ev.target.closest('.blk[data-tappa]');
-  if (b) openSessione(b.dataset.tappa);
+  if (b) { openSessione(b.dataset.tappa); return; }
+  /* uno spazio vuoto: nasce una sessione a quell'ora, come in un calendario */
+  if (ev.target === ev.currentTarget || ev.target.closest('.hora')) {
+    const q = ev.currentTarget.getBoundingClientRect();
+    const m = grigliaDa + (ev.clientY - q.top) / ORA_PX * 60;
+    nuovaSessione(Math.floor(m / 30) * 30);
+  }
 });
 
 function goTo(d) {
@@ -1854,12 +1892,15 @@ function validTappeRt(t) {
     if (Number.isInteger(o.da) && o.da >= 0 && o.da < 1440) v.da = o.da;
     if (typeof o.nome === 'string' && o.nome.trim()) v.nome = o.nome.trim().slice(0, 80);
     if (typeof o.nota === 'string') v.nota = o.nota.slice(0, 2000);
+    if (Number.isInteger(o.a) && o.a > 0 && o.a <= 1440) v.a = o.a;
+    if (Number.isInteger(o.col) && o.col >= 0 && o.col <= 8) v.col = o.col;
+    if (Number.isInteger(o.gws) && o.gws >= 0 && o.gws <= 11) v.gws = o.gws;
     /* la tappa tolta (via) e quella aggiunta a mano (nuova) devono passare:
        prima si buttavano, e alla riapertura la tolta tornava e l'aggiunta
        spariva. Una tappa nuova senza orario non saprebbe dove stare. */
     if (typeof o.via === 'boolean') v.via = o.via;
     if (o.nuova === true && v.da != null) v.nuova = true;
-    if (v.da != null || v.nome || v.nota != null || v.via != null || v.nuova) res[k] = v;
+    if (v.da != null || v.nome || v.nota != null || v.via != null || v.nuova || v.a != null || v.col != null) res[k] = v;
   }
   return res;
 }
@@ -4588,13 +4629,38 @@ const dlgSes = (() => {
   const box = el('div', 'chiusura-box');
   const head = el('header', 'chiusura-head seshead');
   const tt = el('div', 'sestt');
-  tt.appendChild(nodo('h2', 'chiusura-tit', 'sesTit'));
+  tt.appendChild(nodo('h2', 'sr-only', 'sesTit'));
+  const nm = nodo('input', 'campo sesnome', 'sesNome');
+  nm.type = 'text';
+  nm.maxLength = 80;
+  nm.autocomplete = 'off';
+  nm.setAttribute('aria-label', 'Session name');
+  tt.appendChild(nm);
   tt.appendChild(nodo('p', 'chiusura-day', 'sesQuando'));
   head.appendChild(tt);
   const f = nodo('button', 'chip sesfatto', 'sesFatto', 'Mark done');
   f.type = 'button';
   head.appendChild(f);
   box.appendChild(head);
+
+  /* come nel calendario: l'orario, il colore, e su quali giorni vale */
+  const riga = (etichetta, dentro) => {
+    const r = el('div', 'sesr');
+    r.appendChild(el('span', 'sesrl', etichetta));
+    r.appendChild(dentro);
+    box.appendChild(r);
+  };
+  const ore = el('div', 'sesore');
+  const da = nodo('input', 'campo', 'sesDa');
+  da.type = 'time'; da.step = 300; da.setAttribute('aria-label', 'From');
+  const a = nodo('input', 'campo', 'sesA');
+  a.type = 'time'; a.step = 300; a.setAttribute('aria-label', 'To');
+  ore.appendChild(da);
+  ore.appendChild(el('span', 'sestr', '\u2013'));
+  ore.appendChild(a);
+  riga('Time', ore);
+  riga('Color', nodo('div', 'sescol', 'sesCol'));
+  riga('Days', nodo('div', 'sesgiorni', 'sesGiorni'));
 
   box.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
 
@@ -4621,6 +4687,9 @@ const dlgSes = (() => {
   box.appendChild(az);
 
   const btn = el('div', 'chiusura-btn');
+  const via = nodo('button', 'btn btn-del', 'sesVia', 'Remove');
+  via.type = 'button';
+  btn.appendChild(via);
   const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Close');
   ok.type = 'button';
   btn.appendChild(ok);
@@ -4630,6 +4699,64 @@ const dlgSes = (() => {
   return d;
 })();
 let sesId = null;                 /* la sessione aperta */
+let sesGiorni = [];               /* i giorni della settimana su cui vale quello che si cambia */
+
+const LETTERE_G = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const hhmm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+/* la data, nella settimana che si guarda, di quel giorno della settimana */
+const chiaveDelGiorno = wd => dayKey(shift(view, wd - view.getDay()));
+/* in quali giorni della settimana c'e' quella sessione */
+const giorniCon = id => [0, 1, 2, 3, 4, 5, 6]
+  .filter(wd => routineFor(chiaveDelGiorno(wd)).some(t => t.id === id));
+
+function logRoutine(testo) {
+  const r = tstore.routine;
+  r.log = [{ q: new Date().toISOString(), t: String(testo).slice(0, 200) }].concat(r.log || []).slice(0, 200);
+}
+
+/* Scrive una modifica della sessione aperta su tutti i giorni scelti. Di ogni
+   giorno si guarda la routine di fabbrica: quello che torna uguale non resta
+   scritto. */
+function scriviGiorni(patchDi, testoLog) {
+  const r = tstore.routine;
+  for (const wd of sesGiorni) {
+    const fab = fabbricaFor(chiaveDelGiorno(wd)).find(v => v.id === sesId);
+    const patch = patchDi(fab);
+    if (!r.giorni[wd]) r.giorni[wd] = {};
+    const o = Object.assign({}, r.giorni[wd][sesId] || {});
+    for (const k of Object.keys(patch)) { if (patch[k] === undefined) delete o[k]; else o[k] = patch[k]; }
+    if (Object.keys(o).length) r.giorni[wd][sesId] = o; else delete r.giorni[wd][sesId];
+    if (!Object.keys(r.giorni[wd]).length) delete r.giorni[wd];
+  }
+  if (testoLog) logRoutine(sesGiorni.map(wd => NOMI_GIORNO[wd]).join(', ') + ': ' + testoLog);
+  touch();
+  render();
+}
+
+/* Una sessione nuova a quell'ora, sul giorno della settimana che si guarda:
+   dura un'ora, prende il primo numero libero per poterci mettere le task, e si
+   apre subito per darle il nome. */
+function nuovaSessione(da) {
+  const wd = view.getDay();
+  const r = routineFor(viewKey);
+  da = Math.max(0, Math.min(1380, Math.round(da / 15) * 15));
+  const usati = r.map(t => t.gws).filter(g => g != null);
+  let g = null;
+  for (let n = 0; n <= 11; n++) if (usati.indexOf(n) < 0) { g = n; break; }
+  const id = 'ns' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const o = { nuova: true, da: da, a: Math.min(1440, da + 60), nome: 'New session', col: 0 };
+  if (g != null) o.gws = g;
+  const rt = tstore.routine;
+  if (!rt.giorni[wd]) rt.giorni[wd] = {};
+  rt.giorni[wd][id] = o;
+  logRoutine(NOMI_GIORNO[wd] + ': added a session at ' + oraDa(da));
+  touch();
+  render();
+  openSessione(id);
+  const n = $('sesNome');
+  n.focus();
+  n.select();
+}
 
 function paintSessione() {
   const r = routineFor(viewKey);
@@ -4641,7 +4768,44 @@ function paintSessione() {
   const ro = !isEditable(viewKey);
 
   $('sesTit').textContent = nomeVisto(t);
-  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' · ' : '') + oraDa(t.da) + '–' + oraDa(fineTappa(r, i)) + ' · ' + fmtDate.format(view);
+  $('sesQuando').textContent = (schedaDi(t) ? schedaDi(t) + ' · ' : '') + fmtDate.format(view);
+
+  /* i campi non si riscrivono mentre ci si sta scrivendo dentro */
+  const att = document.activeElement;
+  if (att !== $('sesNome')) $('sesNome').value = nomeTappa(t);
+  if (att !== $('sesDa')) $('sesDa').value = hhmm(t.da);
+  if (att !== $('sesA')) $('sesA').value = hhmm(fineTappa(r, i));
+
+  const cb = $('sesCol');
+  cb.textContent = '';
+  for (let n = 0; n <= 8; n++) {
+    const sw = el('button', 'sw k' + n + ((t.col || 0) === n ? ' sel' : ''));
+    sw.type = 'button';
+    sw.dataset.col = n;
+    sw.setAttribute('aria-label', 'Color ' + n);
+    cb.appendChild(sw);
+  }
+
+  /* i giorni: accesi quelli su cui vale la modifica; spenti quelli che la
+     sessione ce l'hanno ma non si toccano; tratteggiati quelli dove non c'e',
+     e toccandoli ci si copia */
+  const con = giorniCon(t.id);
+  sesGiorni = sesGiorni.filter(wd => con.indexOf(wd) >= 0);
+  if (sesGiorni.indexOf(view.getDay()) < 0) sesGiorni.push(view.getDay());
+  const gb = $('sesGiorni');
+  gb.textContent = '';
+  for (const wd of [1, 2, 3, 4, 5, 6, 0]) {
+    const g = el('button', 'gd' + (sesGiorni.indexOf(wd) >= 0 ? ' sel' : '') + (con.indexOf(wd) < 0 ? ' manca' : ''), LETTERE_G[wd]);
+    g.type = 'button';
+    g.dataset.wd = wd;
+    g.setAttribute('aria-label', NOMI_GIORNO[wd] + (con.indexOf(wd) < 0 ? ': copy here' : ''));
+    gb.appendChild(g);
+  }
+  const tutti = el('button', 'gd gdtutti', 'All');
+  tutti.type = 'button';
+  tutti.dataset.wd = 'tutti';
+  gb.appendChild(tutti);
+  $('sesVia').textContent = sesGiorni.length > 1 ? 'Remove (' + sesGiorni.length + ' days)' : 'Remove';
 
   const fatto = !!c[t.id];
   const b = $('sesFatto');
@@ -4655,7 +4819,7 @@ function paintSessione() {
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
-  $('sesNotaLab').textContent = 'Notes · every ' + NOMI_GIORNO[view.getDay()];
+  $('sesNotaLab').textContent = 'Notes';
 
   const ul = $('sesLista');
   ul.textContent = '';
@@ -4675,6 +4839,7 @@ const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fr
 
 function openSessione(id) {
   sesId = id;
+  sesGiorni = [view.getDay()];
   paintSessione();
   if (!dlgSes.open) { dlgSes.showModal(); dlgSes.focus(); }
 }
@@ -4683,21 +4848,128 @@ function openSessione(id) {
    fabbrica, come l'orario e il nome, e viaggia nel file con Save. Uguale a
    quella di fabbrica, non si scrive niente. */
 function salvaNota(id, testo) {
-  if (!id) return;
-  const wd = new Date(viewKey + 'T00:00:00').getDay();
-  const fab = fabbricaFor(viewKey).find(t => t.id === id);
+  if (!id || id !== sesId) return;
   const ora = (routineFor(viewKey).find(t => t.id === id) || {}).nota || '';
   testo = String(testo || '').replace(/\s+$/, '').slice(0, 2000);
   if (testo === ora) return;
-  const r = tstore.routine;
-  if (!r.giorni[wd]) r.giorni[wd] = {};
-  const o = r.giorni[wd][id] || {};
-  if (fab && (fab.nota || '') === testo) delete o.nota; else o.nota = testo;
-  if (Object.keys(o).length) r.giorni[wd][id] = o; else delete r.giorni[wd][id];
-  if (!Object.keys(r.giorni[wd]).length) delete r.giorni[wd];
+  scriviGiorni(fab => ({ nota: fab && (fab.nota || '') === testo ? undefined : testo }));
+}
+
+/* il nome */
+$('sesNome').addEventListener('change', () => {
+  const t = routineFor(viewKey).find(x => x.id === sesId);
+  if (!t) return;
+  const v = $('sesNome').value.trim().slice(0, 80);
+  if (!v) { $('sesNome').value = nomeTappa(t); return; }      /* senza nome non si resta */
+  if (v === nomeTappa(t)) return;
+  scriviGiorni(fab => ({ nome: fab && nomeTappa(fab) === v ? undefined : v }),
+               'renamed "' + nomeTappa(t) + '" to "' + v + '"');
+});
+$('sesNome').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('sesNome').blur(); } });
+
+/* gli orari: dalle... alle. La fine deve venire dopo l'inizio. */
+function cambiaOre() {
+  const r = routineFor(viewKey);
+  const i = r.findIndex(x => x.id === sesId);
+  if (i < 0) return;
+  const t = r[i];
+  const leggi = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const da = leggi($('sesDa').value);
+  let a = leggi($('sesA').value);
+  if (a === 0) a = 1440;                       /* mezzanotte, come fine */
+  if (da == null || a == null || a <= da) { $('sesDa').blur(); $('sesA').blur(); paintSessione(); return; }
+  if (da === t.da && a === fineTappa(r, i)) return;
+  scriviGiorni(fab => fab && fab.da === da && fab.a === a ? { da: undefined, a: undefined } : { da: da, a: a },
+               nomeTappa(t) + ' now ' + oraDa(da) + '\u2013' + oraDa(a));
+}
+$('sesDa').addEventListener('change', cambiaOre);
+$('sesA').addEventListener('change', cambiaOre);
+
+/* il colore */
+$('sesCol').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-col]');
+  if (!b) return;
+  const n = +b.dataset.col;
+  scriviGiorni(fab => ({ col: fab && (fab.col || 0) === n ? undefined : n }));
+});
+
+/* i giorni: quelli che la sessione ce l'hanno si accendono e si spengono;
+   quelli dove non c'e' la ricevono in copia */
+$('sesGiorni').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-wd]');
+  if (!b || !sesId) return;
+  const con = giorniCon(sesId);
+  if (b.dataset.wd === 'tutti') {
+    sesGiorni = sesGiorni.length === con.length ? [view.getDay()] : con.slice();
+    paintSessione();
+    return;
+  }
+  const wd = +b.dataset.wd;
+  if (con.indexOf(wd) < 0) { copiaSessione(wd); return; }
+  if (wd === view.getDay()) return;            /* il giorno che si guarda resta acceso */
+  sesGiorni = sesGiorni.indexOf(wd) >= 0 ? sesGiorni.filter(x => x !== wd) : sesGiorni.concat(wd);
+  paintSessione();
+});
+
+/* La sessione aperta, copiata su un giorno che non ce l'ha: stesso orario,
+   stesso nome, stesso colore, stessa nota. */
+function copiaSessione(wd) {
+  const r = routineFor(viewKey);
+  const i = r.findIndex(x => x.id === sesId);
+  if (i < 0) return;
+  const t = r[i];
+  const rt = tstore.routine;
+  if (!rt.giorni[wd]) rt.giorni[wd] = {};
+  const c = rt.giorni[wd][sesId];
+  if (c && c.via) {
+    /* c'era ed era stata tolta: torna */
+    delete c.via;
+    if (!Object.keys(c).length) delete rt.giorni[wd][sesId];
+  } else {
+    const o = { nuova: true, da: t.da, a: fineTappa(r, i), nome: nomeTappa(t), col: t.col || 0 };
+    if (t.nota) o.nota = t.nota;
+    if (t.gws != null) {
+      const usati = routineFor(chiaveDelGiorno(wd)).map(v => v.gws).filter(g => g != null);
+      let g = usati.indexOf(t.gws) < 0 ? t.gws : null;
+      if (g == null) for (let n = 0; n <= 11; n++) if (usati.indexOf(n) < 0) { g = n; break; }
+      if (g != null) o.gws = g;
+    }
+    rt.giorni[wd][sesId] = o;
+  }
+  if (!Object.keys(rt.giorni[wd]).length) delete rt.giorni[wd];
+  sesGiorni = sesGiorni.concat(wd);
+  logRoutine(NOMI_GIORNO[wd] + ': copied "' + nomeTappa(t) + '"');
   touch();
   render();
 }
+
+/* Togliere la sessione dalla routine, sui giorni scelti. Una riga in basso la
+   fa tornare. */
+$('sesVia').addEventListener('click', () => {
+  const t = routineFor(viewKey).find(x => x.id === sesId);
+  if (!t) return;
+  const rt = tstore.routine;
+  const prima = JSON.stringify(rt.giorni);
+  const giorni = sesGiorni.slice();
+  for (const wd of giorni) {
+    if (!rt.giorni[wd]) rt.giorni[wd] = {};
+    const o = rt.giorni[wd][sesId];
+    /* una sessione aggiunta a mano se ne va del tutto; una di fabbrica resta
+       segnata come tolta */
+    if (o && o.nuova) delete rt.giorni[wd][sesId];
+    else rt.giorni[wd][sesId] = Object.assign({}, o || {}, { via: true });
+    if (!Object.keys(rt.giorni[wd]).length) delete rt.giorni[wd];
+  }
+  logRoutine(giorni.map(wd => NOMI_GIORNO[wd]).join(', ') + ': removed "' + nomeTappa(t) + '"');
+  dlgSes.close();
+  touch();
+  render();
+  mostraUndo('Removed: ' + nomeTappa(t), () => {
+    tstore.routine.giorni = JSON.parse(prima);
+    touch();
+    render();
+  });
+});
 
 $('sesNota').addEventListener('change', () => salvaNota(sesId, $('sesNota').value));
 $('sesChiudi').addEventListener('click', () => { salvaNota(sesId, $('sesNota').value); dlgSes.close(); });
@@ -4896,6 +5168,23 @@ $('drawerList').addEventListener('mousedown', ev => {
   document.addEventListener('mouseup', fine);
 });
 
+
+/* Una sessione nuova anche da un tasto, nel piede accanto a Routine: quando
+   la giornata e' piena non c'e' uno spazio vuoto da toccare. Nasce all'ora di
+   adesso se si guarda oggi, senno' a mezzogiorno. */
+(() => {
+  if ($('nuovaSesBtn')) return;
+  const rb = $('routineBtn');
+  if (!rb || !rb.parentNode) return;
+  const b = el('button', 'link', '+ Session');
+  b.type = 'button';
+  b.id = 'nuovaSesBtn';
+  rb.parentNode.insertBefore(b, rb);
+  b.addEventListener('click', () => {
+    const d = new Date();
+    nuovaSessione(viewKey === dayKey(today()) ? d.getHours() * 60 + 60 : 720);
+  });
+})();
 
 /* la riga dell'ora cammina da sola */
 setInterval(paintAdesso, 60000);
