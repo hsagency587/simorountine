@@ -346,6 +346,13 @@ const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 /* La merenda del pomeriggio: nel calendario «Routine simone» non c'e', nella
    dieta si'. Torna in ogni giorno come linea alle 17:00, cosi' la dieta si
    legge tutta nella giornata, com'era prima: i quattro pasti, ognuno col suo. */
+/* Anche nel tempo libero si mettono le task. Un giorno ne ha fino a tre: il
+   primo Libero e' la sessione 8, il secondo la 9, il terzo la 10. */
+for (const g of SETTIMANA) {
+  let n = 8;
+  for (const t of g) if (/^libero/.test(t.id) && t.gws == null) t.gws = n++;
+}
+
 for (const g of SETTIMANA) {
   if (g.some(t => t.id === 'snack-pomeriggio')) continue;
   g.push({ id: 'snack-pomeriggio', da: 1020, a: 1020, t: '17:00 | Snack', col: 3, linea: true, pasto: 'Afternoon snack' });
@@ -402,13 +409,16 @@ const CLOSE_OLD = 'serale-voto';
 
 /* Le sessioni di quel giorno su cui si possono mettere le task, col nome. */
 function sessioniDi(k) {
-  return routineFor(k || dayKey(today())).filter(t => t.gws != null)
-    .sort((a, b) => a.da - b.da)
-    .map(t => ({ g: t.gws, nome: nomeTappa(t) }));
+  const l = routineFor(k || dayKey(today())).filter(t => t.gws != null)
+    .sort((a, b) => a.da - b.da);
+  /* due sessioni con lo stesso nome nello stesso giorno (Libero) si
+     distinguono dall'ora */
+  const doppio = n => l.filter(t => nomeTappa(t) === n).length > 1;
+  return l.map(t => ({ g: t.gws, nome: nomeTappa(t) + (doppio(nomeTappa(t)) ? ' ' + oraDa(t.da) : '') }));
 }
 function nomeSessione(k, g) {
-  const t = routineFor(k || dayKey(today())).find(r => r.gws === g);
-  return t ? nomeTappa(t) : 'Session ' + (g + 1);
+  const o = sessioniDi(k).find(v => v.g === g);
+  return o ? o.nome : 'Session ' + (g + 1);
 }
 
 /* ---------------------------------------------------------------- date --- */
@@ -1151,7 +1161,6 @@ function vaiAdesso() {
 
 function paintDate() {
   $('dateMain').textContent = fmtDate.format(view);
-  paintWeek();
   const t0 = today();
   const rel = $('dateRel');
   const readOnly = !isEditable(viewKey);
@@ -1677,7 +1686,7 @@ function validTask(x) {
   /* le sessioni: un numero solo nei file di prima, un elenco adesso. Ordinate
      e senza doppioni, cosi' due file con le stesse sessioni sono lo stesso
      file e non si committa per niente. */
-  const s = gwsDi(x.gws).filter(n => Number.isInteger(n) && n >= 0 && n <= 9);
+  const s = gwsDi(x.gws).filter(n => Number.isInteger(n) && n >= 0 && n <= 11);
   const gws = s.length ? s.filter((n, i) => s.indexOf(n) === i).sort((a, b) => a - b) : null;
   const giorno = typeof x.giorno === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.giorno)
                  && (gws != null || evento) ? x.giorno : null;
@@ -4566,42 +4575,6 @@ function nodo(tag, cls, id, txt) {
   const n = el(tag, cls, txt);
   if (id) n.id = id;
   return n;
-}
-
-/* --- la settimana: sette giorni in fila sotto la data, come in un calendario.
-   Da lunedi' a domenica della settimana che si sta guardando. */
-const GIORNI_C = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-function weekbarDi() {
-  let w = $('weekbar');
-  if (w) return w;
-  w = el('div', 'weekbar');
-  w.id = 'weekbar';
-  const db = document.querySelector('.daybar');
-  if (db && db.parentNode) db.parentNode.insertBefore(w, db.nextSibling);
-  else $('top').appendChild(w);
-  w.addEventListener('click', ev => {
-    const b = ev.target.closest('button[data-k]');
-    if (b) goTo(new Date(b.dataset.k + 'T00:00:00'));
-  });
-  return w;
-}
-
-function paintWeek() {
-  const weekbar = weekbarDi();
-  const lun = shift(view, -((view.getDay() + 6) % 7));
-  const oggi = dayKey(today());
-  weekbar.textContent = '';
-  for (let n = 0; n < 7; n++) {
-    const d = shift(lun, n), k = dayKey(d);
-    const b = el('button', 'wd' + (k === viewKey ? ' sel' : '') + (k === oggi ? ' oggi' : '')
-                          + (records[k] && records[k].completo ? ' pieno' : ''));
-    b.type = 'button';
-    b.dataset.k = k;
-    b.setAttribute('aria-label', fmtDate.format(d));
-    b.appendChild(el('small', null, GIORNI_C[d.getDay()]));
-    b.appendChild(el('b', null, String(d.getDate())));
-    weekbar.appendChild(b);
-  }
 }
 
 /* --- la sessione aperta: tutto quello che nel blocco non ci sta. La nota si

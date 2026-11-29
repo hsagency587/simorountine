@@ -353,7 +353,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 }
 .rA{background:rgba(255,69,58,.22);color:#ff8a80}
 .rB{background:rgba(245,165,36,.2);color:var(--stale)}
-.rC{background:rgba(61,220,132,.16);color:var(--accent)}
+.rC{background:rgba(111,174,142,.16);color:var(--accent)}
 
 .more{
   flex:0 0 auto;width:36px;height:36px;
@@ -586,7 +586,7 @@ body.menu-open{overflow:hidden}
   overflow:hidden;
 }
 .schapri .tab{margin:0 0 var(--s2);border:0;border-radius:0}
-.schapri .tabr.capo{background:rgba(61,220,132,.14);border-bottom:1px solid var(--line)}
+.schapri .tabr.capo{background:rgba(111,174,142,.14);border-bottom:1px solid var(--line)}
 .schapri .tabr.capo .tabc{color:var(--accent)}
 .schapri .schbtn{border-color:var(--accent);color:var(--accent)}
 /* dentro il riquadro il fondo e' gia' chiaro: le caselle si staccano scurendo */
@@ -1234,21 +1234,6 @@ button.tendina:active{background-color:var(--line)}
 .k7{--kb:var(--k7b);--kf:var(--k7f);--kd:var(--k7d)}
 .k8{--kb:var(--k8b);--kf:var(--k8f);--kd:var(--k8d)}
 
-/* la settimana sotto la data */
-.weekbar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:2px 0 6px}
-.wd{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  height:38px;border:1px solid var(--line);border-radius:var(--radius);
-  background:var(--surface);line-height:1.1;
-}
-.wd small{font-size:10px;font-weight:600;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
-.wd b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.wd.oggi b{color:var(--accent)}
-.wd.sel{background:var(--accent);border-color:var(--accent);color:var(--bg)}
-.wd.sel small,.wd.sel b{color:var(--bg)}
-.wd.pieno:not(.sel){border-color:var(--accent)}
-.wd:active{background:var(--surface-2)}
-
 /* la griglia: le ore a sinistra, i blocchi a destra */
 .list.cal{position:relative;margin:14px var(--s2) 0;padding:0}
 .hora{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line)}
@@ -1500,10 +1485,6 @@ body.trascina .blk:not(.posa){opacity:.35}
 .chip.sel{background:transparent;border-color:var(--accent);color:var(--accent);font-weight:600}
 #tRank .chip,#tGws .chip{border-radius:6px}
 .sesfatto.sel{background:transparent;border-color:var(--accent);color:var(--accent)}
-.wd{border-radius:6px}
-.wd.sel{background:var(--surface-2);border-color:var(--accent);color:var(--text)}
-.wd.sel small{color:var(--accent)}
-.wd.sel b{color:var(--text)}
 .blk{border-radius:6px}
 .rC{background:rgba(111,174,142,.16)}
 .dragghost{border-radius:6px}
@@ -1554,3 +1535,19 @@ body.trascina .blk:not(.posa){opacity:.35}
 #pesca .pesca-list{max-height:54vh}
 #pesca .chiusura-btn{margin-top:var(--s2)}
 #pescaAnnulla{min-height:36px;background:none;border:0;color:var(--muted);font-weight:500}
+
+/* ---------- il verde resta, ma piano ---------- */
+
+/* I bottoni che confermano non sono piu' un blocco verde pieno: un velo di
+   verde, il bordo e la scritta. Il verde dice dove si conferma, senza gridare. */
+.btn-ok,.salva{
+  background:rgba(111,174,142,.14);
+  border:1px solid rgba(111,174,142,.5);
+  color:var(--accent);
+}
+.salva.err{background:var(--danger);border-color:var(--danger);color:#fff}
+.dragghost{background:var(--surface-2);color:var(--text);border:1px solid var(--accent)}
+.dragghost.via{background:var(--danger);color:#fff;border-color:var(--danger)}
+.blk.ora-qui,.blk.ora-qui.k0{box-shadow:0 0 0 1.5px var(--accent)}
+.blk.posa{box-shadow:0 0 0 1.5px var(--accent)}
+.blk.posa-qui{box-shadow:0 0 0 3px var(--accent)}

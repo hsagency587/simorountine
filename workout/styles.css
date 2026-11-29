@@ -184,7 +184,7 @@ body{overflow-x:clip}
   color:var(--muted);
 }
 .recval{color:var(--accent)}
-.tabr.oggi{background:rgba(61,220,132,.07)}
+.tabr.oggi{background:rgba(111,174,142,.07)}
 .tabr.oggi .tabc.eti{color:var(--accent)}
 .tabc.vuota{color:var(--line)}
 
@@ -211,7 +211,7 @@ body{overflow-x:clip}
   overflow:hidden;
 }
 .schapri .tab{margin:0 0 var(--s2);border:0;border-radius:0}
-.schapri .tabr.capo{background:rgba(61,220,132,.14);border-bottom:1px solid var(--line)}
+.schapri .tabr.capo{background:rgba(111,174,142,.14);border-bottom:1px solid var(--line)}
 .schapri .tabr.capo .tabc{color:var(--accent)}
 .schapri .schbtn{border-color:var(--accent);color:var(--accent)}
 .schapri .wcampo{background:var(--surface)}
@@ -471,7 +471,7 @@ body{overflow-x:clip}
   border:1px solid var(--accent);border-radius:var(--radius);
   color:var(--accent);font-size:19px;font-weight:700;text-decoration:none;
 }
-.deslink:active{background:rgba(61,220,132,.12)}
+.deslink:active{background:rgba(111,174,142,.12)}
 
 /* La freccia che dice "qui sotto c'e' scritto qualcosa": in fondo alla riga */
 .desfrec{margin-left:8px;font-size:16px;font-weight:700;line-height:1;color:var(--accent)}
@@ -606,7 +606,7 @@ body.vland .vslot{
 .prepbanda{
   margin:0 var(--s3) var(--s3);padding:var(--s2) var(--s3);
   border:1px solid var(--accent);border-left-width:5px;border-radius:var(--radius);
-  background:rgba(61,220,132,.08);
+  background:rgba(111,174,142,.08);
 }
 .prepbanda-eti{margin:0;font-size:14px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
 .prepbanda-date{margin:2px 0 0;font-size:17px;color:var(--text)}
@@ -1018,7 +1018,7 @@ body.ed-aperto{overflow:hidden}
 .tavvia-rec{min-height:38px;padding:0 var(--s3);font-size:16px;gap:6px}
 
 /* il giorno dell'evento di una preparazione: il suo nome, in evidenza */
-.prepbanda.evento{border-left-width:5px;background:rgba(61,220,132,.16)}
+.prepbanda.evento{border-left-width:5px;background:rgba(111,174,142,.16)}
 .prepbanda-evento{margin:2px 0 0;font-size:24px;font-weight:800;color:var(--text);line-height:1.2}
 .tab-w .tabc.evento{grid-column:2 / -1;color:var(--accent);font-weight:800;white-space:normal}
 
