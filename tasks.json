@@ -159,6 +159,18 @@
       "giorno": null,
       "gws": null,
       "creata": "2026-09-07T20:45:15.368Z"
+    },
+    {
+      "id": "tmx3a6i1bs8w5",
+      "creata": "2026-11-30T13:05:25.199Z",
+      "nome": "Fix template follow up",
+      "desc": "",
+      "rank": "B",
+      "cliente": null,
+      "giorno": "2026-12-01",
+      "gws": [
+        2
+      ]
     }
   ],
   "wk": {
