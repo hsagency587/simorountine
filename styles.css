@@ -1238,16 +1238,16 @@ button.tendina:active{background-color:var(--line)}
 .k8{--kb:var(--k8b);--kf:var(--k8f);--kd:var(--k8d)}
 
 /* la griglia: le ore a sinistra, i blocchi a destra */
-.list.cal{position:relative;margin:14px var(--s2) 0;padding:0}
+.list.cal{position:relative;margin:14px 4px 0;padding:0}
 .hora{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line)}
 .hora span{
   position:absolute;left:0;top:0;transform:translateY(-50%);
-  width:40px;padding-right:6px;text-align:right;
+  width:32px;padding-right:4px;text-align:right;
   background:var(--bg);
   font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;
 }
 .blk{
-  position:absolute;left:44px;right:0;
+  position:absolute;left:36px;right:0;
   display:flex;flex-direction:column;overflow:hidden;
   background:var(--kb);color:var(--kf);
   border-left:3px solid var(--kd);border-radius:var(--radius);
@@ -1315,7 +1315,7 @@ button.tendina:active{background-color:var(--line)}
 }
 
 /* una linea: un momento senza durata, sopra i blocchi */
-.linea{position:absolute;left:44px;right:0;height:0;border-top:2px dashed var(--kd);z-index:2;pointer-events:none}
+.linea{position:absolute;left:36px;right:0;height:0;border-top:2px dashed var(--kd);z-index:2;pointer-events:none}
 .lineal{
   position:absolute;right:6px;top:-10px;max-width:78%;
   display:inline-flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap;
@@ -1328,7 +1328,7 @@ button.tendina:active{background-color:var(--line)}
 .lineal i{font-style:normal;font-weight:500;opacity:.8;overflow:hidden;text-overflow:ellipsis}
 
 /* l'ora di adesso */
-.adesso{position:absolute;left:38px;right:0;height:0;border-top:2px solid var(--danger);z-index:3;pointer-events:none}
+.adesso{position:absolute;left:30px;right:0;height:0;border-top:2px solid var(--danger);z-index:3;pointer-events:none}
 .adesso::before{content:"";position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
 
 /* ---------- la sessione aperta ---------- */
@@ -1714,7 +1714,7 @@ body.trascina .blk:not(.posa){opacity:.35}
 /* ---------- Red lines: le regole fisse, sotto la giornata ---------- */
 
 .redlines{
-  margin:var(--s4) var(--s2) var(--s2);padding:var(--s3) var(--s4);
+  margin:var(--s4) 4px var(--s2);padding:var(--s3) var(--s4);
   border:1px solid rgba(255,69,58,.4);border-radius:var(--radius);
   background:rgba(255,69,58,.06);
 }

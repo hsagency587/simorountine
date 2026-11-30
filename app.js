@@ -1264,9 +1264,9 @@ function render() {
     const po = posti[x.id];
     if (po && po.cols > 1) {
       li.classList.add('stretta');      /* mezza larghezza: l'orario lascia il posto al nome */
-      li.style.left = 'calc(44px + (100% - 44px) * ' + (po.col / po.cols) + ')';
+      li.style.left = 'calc(36px + (100% - 36px) * ' + (po.col / po.cols) + ')';
       li.style.right = 'auto';
-      li.style.width = 'calc((100% - 44px) / ' + po.cols + ' - 2px)';
+      li.style.width = 'calc((100% - 36px) / ' + po.cols + ' - 2px)';
     }
 
     /* la casella spunta la sessione; il resto del blocco la apre */
@@ -5268,17 +5268,6 @@ window.addEventListener('storage', ev => {
    salvataggio rimasto in sospeso; appena manca la riga in alto lo dice. */
 window.addEventListener('online', () => { loadCalendar(); loadBeat(); pullTasks(); riprovaSalva(); });
 window.addEventListener('offline', paintFresh);
-
-/* Il numero della versione, in fondo alla pagina: dice quale copia dell'app sta
-   girando su questo telefono. Si alza insieme alla cache di sw.js. */
-const VERSIONE = 'v37';
-(() => {
-  const riga = document.querySelector('.foot-row');
-  if (!riga || $('versione')) return;
-  const v = el('span', 'ver', VERSIONE);
-  v.id = 'versione';
-  riga.appendChild(v);
-})();
 
 if ('serviceWorker' in navigator) {
   /* C'era gia' un service worker al comando? Allora, quando ne arriva uno
