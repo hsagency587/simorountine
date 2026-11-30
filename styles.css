@@ -1681,5 +1681,32 @@ body.trascina .blk:not(.posa){opacity:.35}
 .seslista .ev .more{min-width:30px;min-height:30px}
 .sestasks{margin-bottom:var(--s1)}
 
+/* ---------- la giornata: etichette e pallino centrati sulla riga ---------- */
+
+/* l'etichetta di una linea sta a cavallo della linea tratteggiata, al centro */
+.lineal{top:-1px;transform:translateY(-50%)}
+
+/* la riga dell'ora: una barra di 2 px piena, non un bordo, e il pallino sta al
+   suo centro con un calcolo, non con un numero a occhio */
+.adesso{height:2px;border-top:0;background:var(--danger)}
+.adesso::before{top:50%;left:-1px;transform:translateY(-50%)}
+
+/* ---------- la testata, piu' bassa ---------- */
+
+.top{padding:var(--s1) var(--s3) 3px;padding-top:calc(var(--s1) + env(safe-area-inset-top))}
+.bar{margin:0}
+.fresh{min-height:20px;padding:2px var(--s2);font-size:11.5px}
+.menu{width:34px;height:34px;font-size:19px}
+#wBtn{font-size:24px}
+.salva{min-height:30px}
+.daybar{grid-template-columns:34px 1fr 34px;gap:var(--s1)}
+.nav{height:26px;font-size:24px}
+.date{height:26px;line-height:26px;font-size:16px}
+/* la barretta di completamento non serve: resta la percentuale in numeri */
+.prog{display:none}
+.stats{margin:0;font-size:11.5px}
+.pct{font-size:13px}
+.top.has-siren .bar{padding-left:46px}
+
 /* il numero della versione, in fondo */
 .ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}
