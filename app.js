@@ -1280,9 +1280,12 @@ function render() {
     li.appendChild(row);
 
     const corpo = el('div', 'bcorpo');
-    if (evs.length) {
+    /* le task non stanno nel blocco: si leggono aprendo la sessione con un
+       tocco. Il numero a destra le conta comunque. */
+    const visibili = evs.filter(e => !e.task && !e.mancata);
+    if (visibili.length) {
       const ul = el('ul', 'bx');
-      for (const e of evs) ul.appendChild(chipNode(e, c));
+      for (const e of visibili) ul.appendChild(chipNode(e, c));
       corpo.appendChild(ul);
     }
     const nota = notaDi(x);
@@ -4807,16 +4810,8 @@ const dlgSes = (() => {
 
   box.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
 
-  const lab = nodo('label', 'campo-lab', 'sesNotaLab', 'Notes');
-  lab.htmlFor = 'sesNota';
-  box.appendChild(lab);
-  const ta = nodo('textarea', 'commento', 'sesNota');
-  ta.rows = 4;
-  ta.maxLength = 4000;
-  ta.placeholder = 'What you do here, what you need. It shows in the day when there is room.';
-  box.appendChild(ta);
-
-  box.appendChild(nodo('p', 'campo-lab seslab', 'sesFigliLab', 'In this session'));
+  /* prima le task, ben visibili; la descrizione sta sotto, piccola */
+  box.appendChild(nodo('p', 'campo-lab seslab sestasks', 'sesFigliLab', 'Tasks'));
   box.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
   box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Nothing here yet.'));
 
@@ -4831,6 +4826,21 @@ const dlgSes = (() => {
   az.appendChild(sch);
   az.appendChild(mod);
   box.appendChild(az);
+
+  /* la descrizione: testo fisso, piccolo. Si scrive solo col tasto Edit. */
+  const nh = el('div', 'sesnota-head');
+  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Notes'));
+  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Edit');
+  ne.type = 'button';
+  nh.appendChild(ne);
+  box.appendChild(nh);
+  box.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
+  const ta = nodo('textarea', 'commento', 'sesNota');
+  ta.rows = 4;
+  ta.maxLength = 4000;
+  ta.hidden = true;
+  ta.placeholder = 'What you do here, what you need. It shows in the day when there is room.';
+  box.appendChild(ta);
 
   const btn = el('div', 'chiusura-btn');
   const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Close');
@@ -4873,6 +4883,11 @@ function paintSessione() {
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
+  const nt = $('sesNotaTesto');
+  nt.textContent = t.nota || 'No notes.';
+  nt.classList.toggle('vuota', !t.nota);
+  $('sesNotaEdit').hidden = ro;
+  if (ro) paintNotaModo(false);
 
   const ul = $('sesLista');
   ul.textContent = '';
@@ -4889,8 +4904,26 @@ function paintSessione() {
   $('sesScheda').hidden = t.slot == null;
 }
 
+/* La descrizione e' un testo fisso; col tasto Edit diventa un campo, e il
+   tasto diventa Save. */
+function paintNotaModo(scrivi) {
+  $('sesNota').hidden = !scrivi;
+  $('sesNotaTesto').hidden = scrivi;
+  $('sesNotaEdit').textContent = scrivi ? 'Save' : 'Edit';
+}
+$('sesNotaEdit').addEventListener('click', () => {
+  if ($('sesNota').hidden) {
+    paintNotaModo(true);
+    $('sesNota').focus();
+  } else {
+    salvaNota(sesId, $('sesNota').value);
+    paintNotaModo(false);
+  }
+});
+
 function openSessione(id) {
   sesId = id;
+  paintNotaModo(false);
   paintSessione();
   if (!dlgSes.open) { dlgSes.showModal(); dlgSes.focus(); }
 }
