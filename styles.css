@@ -1722,8 +1722,8 @@ body.trascina .blk:not(.posa){opacity:.35}
   margin:0 0 var(--s2);
   font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--danger);
 }
-.red-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
-.red-list li{display:flex;align-items:baseline;gap:var(--s2);font-size:14px;font-weight:500;color:var(--text)}
+.red-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--s2) var(--s3)}
+.red-list li{display:flex;align-items:baseline;gap:var(--s2);min-width:0;font-size:13.5px;font-weight:500;line-height:1.25;color:var(--text)}
 .red-list li::before{content:"\00d7";flex:0 0 auto;font-weight:700;color:var(--danger)}
 
 /* il numero della versione, in fondo */
