@@ -434,6 +434,10 @@ function settimanaIniziale(giorni) {
 
 /* Una settimana arrivata da fuori (dal file, dall'editor) si prende con le
    pinze: solo campi noti, nella forma attesa. Non una settimana: null. */
+/* I pasti della dieta a cui una sessione o una linea si puo' collegare, piu'
+   «none»: scollegata. Senza una scelta, il nome decide (vedi tappeDaSettimana). */
+const PASTO_SCELTE = ['Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'none'];
+
 function validWeek(w) {
   if (!w || typeof w !== 'object' || !Array.isArray(w.sess)) return null;
   const cats = (Array.isArray(w.cats) ? w.cats : [])
@@ -459,6 +463,7 @@ function validWeek(w) {
       group: String(x.group || '').slice(0, 60)
     };
     if (typeof x.tid === 'string' && x.tid) o.tid = x.tid.slice(0, 60);
+    if (PASTO_SCELTE.indexOf(x.pasto) >= 0) o.pasto = x.pasto;   /* il pasto della dieta scelto a mano */
     o.g = linea || x.g === null ? null : Number.isInteger(x.g) && x.g >= 0 && x.g <= 23 ? x.g : undefined;
     /* un Libero rimasto senza numero (una settimana scritta dalla v36, che
        l'aveva perso) lo riprende: sul tempo libero le task si mettono */
@@ -515,6 +520,8 @@ function tappeDaSettimana(w, wd) {
   const l = w.sess.filter(x => x.day === wd)
     .sort((x, y) => x.da - y.da || (x.linea ? 0 : 1) - (y.linea ? 0 : 1));
   const visti = new Set(), pasti = new Set();
+  /* i pasti scelti a mano hanno la precedenza su quelli letti dal nome */
+  for (const x of l) if (x.pasto && x.pasto !== 'none' && PASTO_SCELTE.indexOf(x.pasto) >= 0) pasti.add(x.pasto);
   let nw = 0;
   return l.map(x => {
     const c = w.cats.find(v => v.id === x.cat) || null;
@@ -526,11 +533,18 @@ function tappeDaSettimana(w, wd) {
     if (x.linea) t.linea = true;
     /* la PM e' l'ultimo pasto della giornata: li' si legge quello che nella
        dieta sta alla voce dello snack del pomeriggio */
-    const p = /pranzo|lunch/i.test(x.t) ? 'Lunch'
-            : /cena|dinner/i.test(x.t) ? 'Dinner'
-            : /^\s*pm\b/i.test(x.t) ? 'Afternoon snack'
-            : /merenda|snack|spuntino/i.test(x.t) ? (x.da < 840 ? 'Morning snack' : 'Afternoon snack') : '';
-    if (p && !pasti.has(p)) { t.pasto = p; pasti.add(p); }
+    if (x.pasto && PASTO_SCELTE.indexOf(x.pasto) >= 0) {
+      /* scelto a mano nel pannello della sessione: «none» la scollega */
+      if (x.pasto !== 'none') t.pasto = x.pasto;
+    } else {
+      /* senza scelta decide il nome. «PM» da solo e' lo snack del pomeriggio;
+         «PM Challenge» o altre cose che iniziano per PM non lo sono. */
+      const p = /pranzo|lunch/i.test(x.t) ? 'Lunch'
+              : /cena|dinner/i.test(x.t) ? 'Dinner'
+              : /^\s*pm\s*$/i.test(x.t) ? 'Afternoon snack'
+              : /merenda|snack|spuntino/i.test(x.t) ? (x.da < 840 ? 'Morning snack' : 'Afternoon snack') : '';
+      if (p && !pasti.has(p)) { t.pasto = p; pasti.add(p); }
+    }
     const wk = !x.linea && (/workout|allen|sport/i.test(cn) || /workout|wing ?chun|allenamento/i.test(x.t));
     if (wk && nw < 2) t.slot = nw++;
     const rout = /ro?u?i?tine/i.test(cn) || /sveglia|routine/i.test(x.t);
@@ -1222,6 +1236,7 @@ function render() {
     /* una linea: un momento senza durata, non si spunta e non conta */
     if (x.linea) {
       const li = el('li', 'linea k' + (x.col || 0));
+      li.dataset.tappa = x.id;          /* un tocco sull'etichetta apre la linea: li' si sceglie il pasto della dieta */
       li.style.top = yDi(x.da) + 'px';
       const lab = el('span', 'lineal');
       lab.appendChild(el('b', null, oraDa(x.da)));
@@ -1682,7 +1697,7 @@ $('list').addEventListener('click', ev => {
   if (ev.target.closest('.tick')) return;
   const piu = ev.target.closest('button.bpiu[data-gws]');
   if (piu) { openPesca(+piu.dataset.gws); return; }
-  const b = ev.target.closest('.blk[data-tappa]');
+  const b = ev.target.closest('.blk[data-tappa]') || ev.target.closest('.lineal') && ev.target.closest('.linea[data-tappa]');
   if (b) openSessione(b.dataset.tappa);
 });
 
@@ -4815,7 +4830,7 @@ const dlgSes = (() => {
   box.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
   box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Nothing here yet.'));
 
-  const az = el('div', 'sesaz');
+  const az = nodo('div', 'sesaz', 'sesaz');
   const piu = nodo('button', 'btn', 'sesPiu', '+ Task');
   piu.type = 'button';
   const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
@@ -4823,6 +4838,21 @@ const dlgSes = (() => {
   az.appendChild(piu);
   az.appendChild(sch);
   box.appendChild(az);
+
+  /* la dieta: a quale pasto e' collegata questa sessione o linea. Il pasto
+     collegato mostra qui sotto quello che c'e' scritto nella dieta. */
+  const dh = el('div', 'sesdieta-head');
+  dh.appendChild(nodo('span', 'sesnota-lab', 'sesDietaLab', 'Diet'));
+  box.appendChild(dh);
+  const dc = nodo('div', 'chips', 'sesDieta');
+  for (const [val, nome] of [['none', 'None'], ['Morning snack', 'Morning'], ['Lunch', 'Lunch'],
+                             ['Afternoon snack', 'PM'], ['Dinner', 'Dinner']]) {
+    const c = el('button', 'chip', nome);
+    c.type = 'button';
+    c.dataset.pasto = val;
+    dc.appendChild(c);
+  }
+  box.appendChild(dc);
 
   /* la descrizione: testo fisso, piccolo. Si scrive solo col tasto Edit. */
   const nh = el('div', 'sesnota-head');
@@ -4880,6 +4910,11 @@ function paintSessione() {
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
+  for (const c of $('sesDieta').children) {
+    const on = c.dataset.pasto === (t.pasto || 'none');
+    c.classList.toggle('sel', on);
+    c.disabled = ro;
+  }
   const nt = $('sesNotaTesto');
   nt.textContent = t.nota || 'No notes.';
   nt.classList.toggle('vuota', !t.nota);
@@ -4899,6 +4934,15 @@ function paintSessione() {
   $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
+
+  /* una linea non si spunta e non ha task: resta solo la dieta e la nota */
+  const ln = !!t.linea;
+  $('sesFatto').hidden = ln;
+  $('sesFigliLab').hidden = ln;
+  $('sesLista').hidden = ln || !evs.length;
+  $('sesVuoto').hidden = ln || evs.length > 0;
+  $('sesPiu').hidden = ln || !puo;
+  $('sesaz').hidden = ln || ($('sesPiu').hidden && $('sesScheda').hidden);
 }
 
 /* La descrizione e' un testo fisso; col tasto Edit diventa un campo, e il
@@ -4941,6 +4985,25 @@ function salvaNota(id, testo) {
   touch();
   render();
 }
+
+/* Il pasto della dieta di questa sessione o linea. Vale come la nota: sulla
+   sessione e sulle sue copie collegate negli altri giorni. */
+function salvaPasto(id, pasto) {
+  if (!id || PASTO_SCELTE.indexOf(pasto) < 0) return;
+  const t = routineFor(viewKey).find(x => x.id === id);
+  if (!t) return;
+  const w = settimanaDaScrivere();
+  const x = w.sess.find(v => v.id === t.sid);
+  if (!x) return;
+  for (const v of w.sess) if (v === x || (x.group && v.group === x.group)) v.pasto = pasto;
+  settimanaCambiata();
+  touch();
+  render();
+}
+$('sesDieta').addEventListener('click', ev => {
+  const c = ev.target.closest('button[data-pasto]');
+  if (c && isEditable(viewKey)) salvaPasto(sesId, c.dataset.pasto);
+});
 
 $('sesNota').addEventListener('change', () => salvaNota(sesId, $('sesNota').value));
 $('sesChiudi').addEventListener('click', () => { salvaNota(sesId, $('sesNota').value); dlgSes.close(); });

@@ -1631,13 +1631,12 @@ body.trascina .blk:not(.posa){opacity:.35}
 .rtframe{display:block;width:100%;height:100%;border:0}
 #sessione .sesaz .btn{flex:1 1 30%}
 
-/* ---------- i pannelli: al centro dello schermo, un solo stile ----------
-   Sessione, task e il + non sono piu' fogli dal basso: stanno in mezzo allo
-   schermo, con la stessa larghezza, gli stessi bordi, lo stesso titolo e le
-   stesse righe, piu' strette di prima. Questa parte viene per ultima e vince
-   sulle regole dei fogli qui sopra. */
+/* ---------- sessione e +: al centro dello schermo ----------
+   Il pannello della sessione e quello del + stanno in mezzo allo schermo, con
+   la stessa larghezza, gli stessi bordi, lo stesso titolo, righe strette.
+   Il pannello della task (#editor) resta com'era: un foglio dal basso. */
 
-#sessione,#editor,#pesca{
+#sessione,#pesca{
   margin:auto;
   width:min(440px,calc(100vw - 2 * var(--s3)));max-width:none;
   max-height:min(88vh,760px);
@@ -1645,52 +1644,32 @@ body.trascina .blk:not(.posa){opacity:.35}
   overflow-y:auto;scrollbar-width:none;
   box-shadow:0 18px 48px rgba(0,0,0,.5);
 }
-#sessione::-webkit-scrollbar,#editor::-webkit-scrollbar,#pesca::-webkit-scrollbar{display:none}
-#sessione[open],#editor[open],#pesca[open]{animation:pannello-in 140ms ease-out}
+#sessione::-webkit-scrollbar,#pesca::-webkit-scrollbar{display:none}
+#sessione[open],#pesca[open]{animation:pannello-in 140ms ease-out}
 @keyframes pannello-in{from{transform:scale(.97);opacity:0}}
+#pesca .chiusura-box::before{display:none}
+#sessione .chiusura-box,#pesca .chiusura-box{padding:var(--s3) var(--s4)}
 
-/* niente maniglia: il pannello non si tira giu' */
-#editor .chiusura-box::before,#pesca .chiusura-box::before{display:none}
-
-/* dentro: un margine solo, stretto */
-#sessione .chiusura-box,#editor .chiusura-box,#pesca .chiusura-box{padding:var(--s3) var(--s4)}
-
-/* il titolo, uguale in tutti */
-#sessione .chiusura-tit,#editorTit,#pescaTit{
+#sessione .chiusura-tit,#pescaTit{
   margin:0;font-size:15px;font-weight:600;letter-spacing:0;
   text-transform:none;color:var(--text);
 }
-#sessione .chiusura-day,#editor .chiusura-day,#pesca .chiusura-day{margin:1px 0 var(--s2);font-size:12px;color:var(--muted)}
+#sessione .chiusura-day,#pesca .chiusura-day{margin:1px 0 var(--s2);font-size:12px;color:var(--muted)}
 #pescaDay{font-size:12px;font-weight:400;color:var(--muted)}
 
-/* righe e campi piu' bassi */
-#editor .commento-lab,#editor p.commento-lab{min-height:40px}
-#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{min-height:40px}
-#tNome{min-height:40px;font-size:16px}
-#tDesc{height:48px;padding:6px 0}
-#tRank .chip{min-height:28px}
-.seslista .ev .row{min-height:42px}
-.sesr{min-height:40px}
-
-/* bottoni: una riga sola, bassi, uguali */
-#sessione .btn,#editor .btn,#pesca .btn{min-height:38px;font-size:13.5px}
-#sessione .sesaz{margin-top:var(--s2);gap:6px}
-#sessione .sesaz .btn{flex:1 1 0;padding:0 var(--s2);white-space:nowrap}
-#sessione .chiusura-btn,#editor .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s3)}
-#sessione .chiusura-btn{margin-top:var(--s2)}
+/* bottoni: bassi, sottili, uguali */
+#sessione .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
+#sessione .btn-ok,#pesca .btn-ok{font-weight:600}
+#sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
+#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
+#sessione .sesaz .btn{flex:1 1 0;padding:0 var(--s2);white-space:nowrap;background:none}
+#sessione .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
 #sessione .seslab{margin-top:var(--s3);margin-bottom:var(--s1)}
 #sessione .sesnota-head{margin-top:var(--s3)}
 #sessione .sesinfo{margin:var(--s2) 0 0}
-.pesca-list{margin:0 calc(-1 * var(--s4))}
-
-/* piu' snelli: bottoni e task bassi, senza riquadri in piu' */
-#sessione .btn,#editor .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
-#sessione .btn-ok,#editor .btn-ok,#pesca .btn-ok{font-weight:600}
-#sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
-#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
-#sessione .sesaz .btn{background:none}
-#sessione .chiusura-btn,#editor .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
 #pescaNuova{min-height:32px}
+.pesca-list{margin:0 calc(-1 * var(--s4))}
+.pesca-list .trow{min-height:38px}
 
 /* la lista delle task: righe di 34 px, solo una linea fra l'una e l'altra */
 .seslista{border:0;border-top:1px solid var(--line);border-radius:0}
@@ -1701,49 +1680,14 @@ body.trascina .blk:not(.posa){opacity:.35}
 .seslista .ev.task{border-left-width:2px}
 .seslista .ev .more{min-width:30px;min-height:30px}
 .sestasks{margin-bottom:var(--s1)}
-#editor .commento-lab,#editor p.commento-lab{min-height:36px}
-#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{min-height:36px}
-#tNome{min-height:36px}
-.pesca-list .trow{min-height:38px}
 
-/* il pannello della task: ogni campo ha la sua etichetta e il suo riquadro,
-   cosi' si capisce cosa va dove. Nome e descrizione portano il titolo sopra;
-   cliente, quando e rank hanno il titolo a sinistra e il valore nel riquadro. */
-#tCampiTask > label{
-  display:block;grid-column:1/-1;margin:var(--s2) 0 3px;
-  font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
-}
-#editor #tCampiTask > label{min-height:0;margin-bottom:3px}
-#tCampiTask > label[for=tNome]{margin-top:var(--s1)}
-#tNome,#tDesc{
-  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;
-  padding:0 var(--s2);
-}
-#tNome{min-height:38px;font-size:15px}
-#tDesc{height:56px;padding:6px var(--s2);font-size:13.5px}
-#tNome:focus,#tDesc:focus{border-color:var(--accent)}
-#editor p.commento-lab{
-  grid-column:1;display:flex;align-items:center;min-height:38px;margin:3px 0;
-  border-bottom:0;font-size:12.5px;font-weight:600;color:var(--text-2);
-}
-#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{border-bottom:0;min-height:38px;margin:3px 0}
-#tCliente,#tGiorno,#tGws{
-  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;
-  padding:0 24px 0 var(--s2);
-}
-#tCliente::after,#tGiorno::after,#tGws::after{right:9px}
-#tCliente:active,#tGiorno:active{background:var(--line)}
-#editor #tEvento{margin:0 0 var(--s1)}
-
-/* gap stretti fra etichetta e campo */
-#editor #tCampiTask > label{margin:var(--s2) 0 2px;line-height:1.2}
-#editor #tCampiTask > label[for=tNome]{margin-top:2px}
-#editor .chiusura-box > #editorTit{margin-bottom:0}
-#tNome{min-height:34px}
-#tDesc{height:46px;padding:5px var(--s2)}
-#editor p.commento-lab{min-height:34px;margin:2px 0}
-#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{min-height:34px;margin:2px 0}
-#editor .chiusura-btn{margin-top:var(--s3)}
+/* la dieta: una fila di pastiglie piccole, il pasto collegato e' acceso */
+#sessione .sesdieta-head{margin-top:var(--s3);margin-bottom:var(--s1)}
+#sesDieta{gap:var(--s1)}
+#sesDieta .chip{min-height:26px;padding:0 10px;font-size:12px}
+#sesDieta .chip:disabled{opacity:.5}
+/* l'etichetta di una linea si tocca: apre la linea, dove si sceglie la dieta */
+.lineal{pointer-events:auto;cursor:pointer}
 
 /* il numero della versione, in fondo */
 .ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}

@@ -534,6 +534,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
           group: String(t.group || "").slice(0, 40),
           kind: t.kind === "line" ? "line" : "",
           tid: typeof t.tid === "string" && t.tid ? t.tid : undefined,
+          pasto: typeof t.pasto === "string" && t.pasto ? t.pasto : undefined,
           g: t.g === null ? null : (Number.isInteger(t.g) ? t.g : undefined),
           notes: String(t.notes || "").slice(0, 4000),
           checklist: Array.isArray(t.checklist) ? t.checklist.filter(function(c){ return c && typeof c === "object"; }).map(function(c){
@@ -567,12 +568,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
   /* I giorni: qui 0 e' lunedi', nell'app 0 e' domenica. */
   function daApp(x){
     return { id:x.id, day:(x.day + 6) % 7, start:x.da, end:x.a, title:x.t, cat:x.cat, group:x.group,
-             kind:x.linea ? "line" : "", notes:x.nota, tid:x.tid, g:x.g };
+             kind:x.linea ? "line" : "", notes:x.nota, tid:x.tid, g:x.g, pasto:x.pasto };
   }
   function versoApp(t){
     var o = { id:t.id, day:(t.day + 1) % 7, da:t.start, a:t.kind === "line" ? t.start : t.end, t:t.title, cat:t.cat,
               group:t.group, linea:t.kind === "line", nota:t.notes };
     if (t.tid) o.tid = t.tid;
+    if (t.pasto) o.pasto = t.pasto;      /* il pasto della dieta scelto nell'app: l'editor lo lascia com'e' */
     if (t.g === null || Number.isInteger(t.g)) o.g = t.g;
     return o;
   }
