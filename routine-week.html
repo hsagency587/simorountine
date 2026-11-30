@@ -385,6 +385,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
     <label class="field"><span>Dettagli</span>
       <textarea id="f-notes" rows="5" placeholder="Cosa fai, dove, con chi, cosa ti serve…"></textarea>
     </label>
+    <div class="field" id="f-diet-field"><span class="field-label">Diet</span>
+      <div class="seg" id="f-diet"></div>
+      <p class="field-help" id="f-diet-help">The diet meal shown on this line or session. Snacks connect to lines, other meals to sessions. One line or session per meal.</p>
+    </div>
     <div class="field" hidden><span class="field-label">Passi</span>
       <ul class="checklist" id="f-check"></ul>
       <div class="add-row">
@@ -1043,9 +1047,40 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
     if (changed) commit(); else if (wasEditing) render();
   }
 
+  /* La dieta: i pasti arrivano dall'app, che li prende dalla dieta. Gli spuntini
+     si collegano alle linee, gli altri pasti alle sessioni. Senza una scelta il
+     nome decide (merenda, snack, pranzo, cena). */
+  function renderDiet(){
+    var t = current(), box = $("f-diet");
+    var field = $("f-diet-field");
+    if (!t || !P || !P.pasti) { field.hidden = true; return; }
+    field.hidden = false;
+    var line = t.kind === "line";
+    var meals = P.pasti().filter(function(m){ return !!m.linea === line; });
+    var auto = P.pastoDaNome ? P.pastoDaNome(t.title, t.start) : "";
+    var cur = t.pasto || auto || "none";
+    if (!meals.some(function(m){ return m.pasto === cur; })) cur = "none";
+    box.replaceChildren();
+    [{ id:"none", name:"None" }].concat(meals.map(function(m){ return { id:m.pasto, name:m.pasto }; })).forEach(function(o){
+      var b = el("button"); b.type = "button"; b.dataset.pasto = o.id; b.textContent = o.name;
+      b.setAttribute("aria-pressed", o.id === cur ? "true" : "false");
+      box.append(b);
+    });
+  }
+  $("f-diet").addEventListener("click", function(e){
+    var b = e.target.closest("button"), t = current(); if (!b || !t) return;
+    var v = b.dataset.pasto;
+    var group = [t].concat(linkedOthers(t));
+    group.forEach(function(x){ x.pasto = v; });
+    /* un pasto, una sola linea o sessione: chi lo aveva scelto prima lo perde */
+    if (v !== "none") state.tasks.forEach(function(x){ if (group.indexOf(x) < 0 && x.pasto === v) x.pasto = "none"; });
+    renderDiet(); changed();
+  });
+
   function renderKind(){
     var t = current(); if (!t) return;
     var line = t.kind === "line";
+    renderDiet();
     [].forEach.call($("f-kind").querySelectorAll("button"), function(b){ b.setAttribute("aria-pressed", b.dataset.kind === t.kind ? "true" : "false"); });
     $("f-end-field").hidden = line;
     $("f-time-row").classList.toggle("no-end", line);
@@ -1090,7 +1125,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
   var typingTimer = null;
   function commitSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(commit, 250); }
 
-  $("f-title").addEventListener("input", function(){ var t = current(); if (!t) return; t.title = $("f-title").value.trim().slice(0, 80); changedSoon(); });
+  $("f-title").addEventListener("input", function(){ var t = current(); if (!t) return; t.title = $("f-title").value.trim().slice(0, 80); renderDiet(); changedSoon(); });
   $("f-title").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("f-notes").focus(); } });
   $("f-notes").addEventListener("input", function(){ var t = current(); if (!t) return; t.notes = $("f-notes").value.slice(0, 4000); changedSoon(); });
   $("f-day").addEventListener("change", function(){

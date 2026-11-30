@@ -1681,13 +1681,5 @@ body.trascina .blk:not(.posa){opacity:.35}
 .seslista .ev .more{min-width:30px;min-height:30px}
 .sestasks{margin-bottom:var(--s1)}
 
-/* la dieta: una fila di pastiglie piccole, il pasto collegato e' acceso */
-#sessione .sesdieta-head{margin-top:var(--s3);margin-bottom:var(--s1)}
-#sesDieta{gap:var(--s1)}
-#sesDieta .chip{min-height:26px;padding:0 10px;font-size:12px}
-#sesDieta .chip:disabled{opacity:.5}
-/* l'etichetta di una linea si tocca: apre la linea, dove si sceglie la dieta */
-.lineal{pointer-events:auto;cursor:pointer}
-
 /* il numero della versione, in fondo */
 .ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}
