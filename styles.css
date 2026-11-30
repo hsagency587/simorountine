@@ -1683,5 +1683,67 @@ body.trascina .blk:not(.posa){opacity:.35}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 .pesca-list{margin:0 calc(-1 * var(--s4))}
 
+/* piu' snelli: bottoni e task bassi, senza riquadri in piu' */
+#sessione .btn,#editor .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
+#sessione .btn-ok,#editor .btn-ok,#pesca .btn-ok{font-weight:600}
+#sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
+#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
+#sessione .sesaz .btn{background:none}
+#sessione .chiusura-btn,#editor .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
+#pescaNuova{min-height:32px}
+
+/* la lista delle task: righe di 34 px, solo una linea fra l'una e l'altra */
+.seslista{border:0;border-top:1px solid var(--line);border-radius:0}
+.seslista .ev + .ev{border-top:1px solid var(--line)}
+.seslista .ev{border-bottom:0}
+.seslista .ev .row{min-height:34px;padding-top:0;padding-bottom:0}
+.seslista .ev .ttl{font-size:14.5px;font-weight:500}
+.seslista .ev.task{border-left-width:2px}
+.seslista .ev .more{min-width:30px;min-height:30px}
+.sestasks{margin-bottom:var(--s1)}
+#editor .commento-lab,#editor p.commento-lab{min-height:36px}
+#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{min-height:36px}
+#tNome{min-height:36px}
+.pesca-list .trow{min-height:38px}
+
+/* il pannello della task: ogni campo ha la sua etichetta e il suo riquadro,
+   cosi' si capisce cosa va dove. Nome e descrizione portano il titolo sopra;
+   cliente, quando e rank hanno il titolo a sinistra e il valore nel riquadro. */
+#tCampiTask > label{
+  display:block;grid-column:1/-1;margin:var(--s2) 0 3px;
+  font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+}
+#editor #tCampiTask > label{min-height:0;margin-bottom:3px}
+#tCampiTask > label[for=tNome]{margin-top:var(--s1)}
+#tNome,#tDesc{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;
+  padding:0 var(--s2);
+}
+#tNome{min-height:38px;font-size:15px}
+#tDesc{height:56px;padding:6px var(--s2);font-size:13.5px}
+#tNome:focus,#tDesc:focus{border-color:var(--accent)}
+#editor p.commento-lab{
+  grid-column:1;display:flex;align-items:center;min-height:38px;margin:3px 0;
+  border-bottom:0;font-size:12.5px;font-weight:600;color:var(--text-2);
+}
+#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{border-bottom:0;min-height:38px;margin:3px 0}
+#tCliente,#tGiorno,#tGws{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:6px;
+  padding:0 24px 0 var(--s2);
+}
+#tCliente::after,#tGiorno::after,#tGws::after{right:9px}
+#tCliente:active,#tGiorno:active{background:var(--line)}
+#editor #tEvento{margin:0 0 var(--s1)}
+
+/* gap stretti fra etichetta e campo */
+#editor #tCampiTask > label{margin:var(--s2) 0 2px;line-height:1.2}
+#editor #tCampiTask > label[for=tNome]{margin-top:2px}
+#editor .chiusura-box > #editorTit{margin-bottom:0}
+#tNome{min-height:34px}
+#tDesc{height:46px;padding:5px var(--s2)}
+#editor p.commento-lab{min-height:34px;margin:2px 0}
+#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{min-height:34px;margin:2px 0}
+#editor .chiusura-btn{margin-top:var(--s3)}
+
 /* il numero della versione, in fondo */
 .ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}

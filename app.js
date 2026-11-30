@@ -4820,11 +4820,8 @@ const dlgSes = (() => {
   piu.type = 'button';
   const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
   sch.type = 'button';
-  const mod = nodo('button', 'btn', 'sesModifica', 'Edit in the routine');
-  mod.type = 'button';
   az.appendChild(piu);
   az.appendChild(sch);
-  az.appendChild(mod);
   box.appendChild(az);
 
   /* la descrizione: testo fisso, piccolo. Si scrive solo col tasto Edit. */
@@ -4983,14 +4980,6 @@ $('sesPiu').addEventListener('click', () => {
   if (t && t.gws != null) openPesca(t.gws);
 });
 
-/* Orario, nome, categoria e giorni si cambiano nell'editor della routine: da
-   qui ci si arriva gia' sulla sessione aperta. */
-$('sesModifica').addEventListener('click', () => {
-  const t = routineFor(viewKey).find(x => x.id === sesId);
-  salvaNota(sesId, $('sesNota').value);
-  dlgSes.close();
-  if (window.apriRoutine) window.apriRoutine({ day: view.getDay(), sid: t ? t.sid : null });
-});
 
 /* --- l'editor della routine: e' la pagina del calendario «Routine simone»,
    con la settimana intera e il conto delle ore, ospitata in una cornice.
