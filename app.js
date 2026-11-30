@@ -3922,7 +3922,7 @@ function apriPicker(titolo, items, sel, cb) {
   for (const it of items) {
     /* un'intestazione: divide le voci, non si sceglie */
     if (it.tit) { ul.appendChild(el('li', 'pickhead', it.tit)); continue; }
-    const li = el('li', 'pickrow' + (it.k === sel ? ' sel' : ''), it.lab);
+    const li = el('li', 'pickrow' + (it.back ? ' pickback' : '') + (it.k === sel ? ' sel' : ''), it.lab);
     li.dataset.v = it.k;
     ul.appendChild(li);
   }
@@ -3987,25 +3987,21 @@ function paintEditor() {
   $('tRankLab').hidden = sched;
   $('tRank').hidden = sched;
   if (!sched) chips($('tRank'), RANKS.map(r => ({ k: r, lab: r })), ed.rank);
-  $('tGiorno').textContent  = etichetta(dayChoices(ed.giorno), ed.giorno || '');
-  /* la sessione e' una riga come Client e Day: un tocco apre il pannello */
-  const ses = sessioniEditor();
+  /* When: il giorno e la sessione in una riga sola, "Today · Client Work" */
+  const giorno = etichetta(dayChoices(ed.giorno), ed.giorno || '');
   const nomi = sched ? ed.gws.map(g => (sessioniDi(ed.giorno).find(o => o.g === g) || {}).nome).filter(Boolean) : [];
-  $('tGwsLab').hidden = !sched && !ses.length;
-  $('tGws').hidden = !sched && !ses.length;
-  $('tGws').textContent = nomi.length ? nomi.join(', ') : 'None';
+  $('tGiorno').textContent = nomi.length ? giorno + ' · ' + nomi.join(', ') : giorno;
 }
 
-/* Le sessioni che il pannello offre: quelle del giorno scelto o, senza giorno,
-   quelle di oggi. Per oggi le gia' finite non servono, tranne quelle scelte. */
-function sessioniEditor() {
+/* Le sessioni che il pannello offre per il giorno k. Per oggi le gia' finite
+   non servono, tranne quelle gia' scelte. */
+function sessioniEditor(k) {
   const k0 = dayKey(today());
-  const k = ed.giorno || k0;
   let ses = sessioniDi(k);
   if (k === k0) {
     const d = new Date(), adesso = d.getHours() * 60 + d.getMinutes();
     const ancora = new Set(routineFor(k0).filter(t => t.gws != null && t.a > adesso).map(t => t.gws));
-    ses = ses.filter(o => ancora.has(o.g) || (ed.giorno && ed.gws.indexOf(o.g) >= 0));
+    ses = ses.filter(o => ancora.has(o.g) || (ed.giorno === k && ed.gws.indexOf(o.g) >= 0));
   }
   return ses;
 }
@@ -4071,18 +4067,6 @@ $('editorForm').addEventListener('click', ev => {
   paintEditor();
 });
 
-/* I tre campi a tendina aprono il pannello di scelta. Scegliere una sessione
-   senza un giorno porta la task su oggi; "None" la rimette nel serbatoio. */
-$('tGws').addEventListener('click', () => {
-  if (!ed) return;
-  const voci = [{ k: '', lab: 'None' }].concat(sessioniEditor().map(o => ({ k: String(o.g), lab: o.nome })));
-  apriPicker('Session', voci, ed.giorno && ed.gws.length ? String(ed.gws[0]) : '', v => {
-    if (!v) { ed.giorno = null; ed.gws = []; }
-    else { if (!ed.giorno) ed.giorno = dayKey(today()); ed.gws = [+v]; }
-    paintEditor();
-  });
-});
-
 $('tCliente').addEventListener('click', () => {
   if (!ed) return;
   apriPicker('Client', vociCliente(), ed.cliente || '', v => {
@@ -4091,18 +4075,31 @@ $('tCliente').addEventListener('click', () => {
   });
 });
 
-$('tGiorno').addEventListener('click', () => {
-  if (!ed) return;
+/* When: il pannello chiede prima il giorno, poi subito la sessione di quel
+   giorno. "Not scheduled" chiude e rimette la task nel serbatoio; "‹ Day" dal
+   pannello delle sessioni torna ai giorni. */
+$('tGiorno').addEventListener('click', () => { if (ed) scegliGiorno(); });
+
+function scegliGiorno() {
   apriPicker('Day', dayChoices(ed.giorno), ed.giorno || '', v => {
-    ed.giorno = v || null;
-    /* le sessioni cambiano da un giorno all'altro: restano quelle che il giorno
-       nuovo ha, senno' la prima */
-    const ok = ed.giorno ? sessioniDi(ed.giorno).map(o => o.g) : [];
-    const tengo = ed.gws.filter(g => ok.indexOf(g) >= 0);
-    ed.gws = ed.giorno ? (tengo.length ? tengo : [primaSessione(ed.giorno)]) : [];
+    if (!v) { ed.giorno = null; ed.gws = []; paintEditor(); return; }
+    const ses = sessioniEditor(v);
+    if (!ses.length) { ed.giorno = v; ed.gws = [primaSessione(v)]; paintEditor(); return; }
+    scegliSessione(v, ses);
+  });
+}
+
+function scegliSessione(k, ses) {
+  const voci = [{ k: '‹', lab: '‹ Day', back: true }, { tit: etichetta(dayChoices(k), k).toUpperCase() }]
+    .concat(ses.map(o => ({ k: String(o.g), lab: o.nome })));
+  const sel = ed.giorno === k && ed.gws.length ? String(ed.gws[0]) : '';
+  apriPicker(fmtDate.format(new Date(k + 'T00:00:00')), voci, sel, v => {
+    if (v === '‹') { scegliGiorno(); return; }
+    ed.giorno = k;
+    ed.gws = [+v];
     paintEditor();
   });
-});
+}
 
 $('editorForm').addEventListener('submit', ev => {
   if (ed && ed.evento) {

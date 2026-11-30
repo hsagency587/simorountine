@@ -1118,6 +1118,9 @@ button.tendina:active{background-color:var(--line)}
   border-color:var(--accent);
   background:radial-gradient(circle at center, var(--accent) 0 5px, transparent 5px);
 }
+/* "‹ Day": torna al pannello di prima. Non e' una scelta: niente pallino */
+.pickrow.pickback{min-height:44px;font-size:14px;color:var(--muted)}
+.pickrow.pickback::before{display:none}
 
 /* ---------- l'editor della routine giornaliera ---------- */
 
