@@ -3280,19 +3280,6 @@
           "g": null
         },
         {
-          "id": "libero-2~6",
-          "day": 6,
-          "da": 1230,
-          "a": 1290,
-          "t": "Libero",
-          "cat": "",
-          "nota": "",
-          "linea": false,
-          "group": "glibero-2~1",
-          "tid": "libero-2",
-          "g": 9
-        },
-        {
           "id": "serale~6",
           "day": 6,
           "da": 1290,
@@ -3304,6 +3291,18 @@
           "group": "gserale~0",
           "tid": "serale",
           "g": null
+        },
+        {
+          "id": "spf5zk8z55h",
+          "day": 6,
+          "da": 1260,
+          "a": 1290,
+          "t": "Libero",
+          "cat": "",
+          "nota": "",
+          "linea": false,
+          "group": "",
+          "g": 1
         }
       ],
       "settings": {
