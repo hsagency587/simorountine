@@ -3988,21 +3988,26 @@ function paintEditor() {
   $('tRank').hidden = sched;
   if (!sched) chips($('tRank'), RANKS.map(r => ({ k: r, lab: r })), ed.rank);
   $('tGiorno').textContent  = etichetta(dayChoices(ed.giorno), ed.giorno || '');
-  /* le sessioni si vedono subito: senza un giorno sono quelle di oggi non
-     ancora finite, e toccarne una mette la task su oggi, in quella sessione */
+  /* la sessione e' una riga come Client e Day: un tocco apre il pannello */
+  const ses = sessioniEditor();
+  const nomi = sched ? ed.gws.map(g => (sessioniDi(ed.giorno).find(o => o.g === g) || {}).nome).filter(Boolean) : [];
+  $('tGwsLab').hidden = !sched && !ses.length;
+  $('tGws').hidden = !sched && !ses.length;
+  $('tGws').textContent = nomi.length ? nomi.join(', ') : 'None';
+}
+
+/* Le sessioni che il pannello offre: quelle del giorno scelto o, senza giorno,
+   quelle di oggi. Per oggi le gia' finite non servono, tranne quelle scelte. */
+function sessioniEditor() {
   const k0 = dayKey(today());
   const k = ed.giorno || k0;
   let ses = sessioniDi(k);
   if (k === k0) {
-    /* oggi: quelle gia' finite non servono, tranne quelle gia' scelte */
     const d = new Date(), adesso = d.getHours() * 60 + d.getMinutes();
     const ancora = new Set(routineFor(k0).filter(t => t.gws != null && t.a > adesso).map(t => t.gws));
-    ses = ses.filter(o => ancora.has(o.g) || (sched && ed.gws.indexOf(o.g) >= 0));
+    ses = ses.filter(o => ancora.has(o.g) || (ed.giorno && ed.gws.indexOf(o.g) >= 0));
   }
-  $('tGwsLab').textContent = sched ? 'Sessions' : 'Sessions today';
-  $('tGwsLab').hidden = !ses.length;
-  $('tGws').hidden = !ses.length;
-  chips($('tGws'), ses.map(o => ({ k: String(o.g), lab: o.nome })), sched ? ed.gws.map(String) : []);
+  return ses;
 }
 
 function openEditor(id, preset) {
@@ -4063,21 +4068,21 @@ $('editorForm').addEventListener('click', ev => {
   const v = b.dataset.v;
   const box = b.parentNode.id;
   if (box === 'tRank') ed.rank = v;
-  else if (box === 'tGws' && !ed.giorno) {
-    /* dal serbatoio: la sessione di oggi toccata porta la task su oggi */
-    ed.giorno = dayKey(today());
-    ed.gws = [+v];
-  } else if (box === 'tGws') {
-    /* si accende e si spegne. L'ultima accesa non si spegne: una task messa
-       su un giorno deve stare almeno in una sessione. */
-    if (ed.gws.indexOf(+v) < 0) ed.gws = ed.gws.concat(+v).sort((a, b) => a - b);
-    else if (ed.gws.length > 1) ed.gws = ed.gws.filter(g => g !== +v);
-  }
   paintEditor();
 });
 
-/* I due campi a tendina aprono il pannello di scelta. Cambiando giorno la
-   sessione compare o sparisce, come prima. */
+/* I tre campi a tendina aprono il pannello di scelta. Scegliere una sessione
+   senza un giorno porta la task su oggi; "None" la rimette nel serbatoio. */
+$('tGws').addEventListener('click', () => {
+  if (!ed) return;
+  const voci = [{ k: '', lab: 'None' }].concat(sessioniEditor().map(o => ({ k: String(o.g), lab: o.nome })));
+  apriPicker('Session', voci, ed.giorno && ed.gws.length ? String(ed.gws[0]) : '', v => {
+    if (!v) { ed.giorno = null; ed.gws = []; }
+    else { if (!ed.giorno) ed.giorno = dayKey(today()); ed.gws = [+v]; }
+    paintEditor();
+  });
+});
+
 $('tCliente').addEventListener('click', () => {
   if (!ed) return;
   apriPicker('Client', vociCliente(), ed.cliente || '', v => {

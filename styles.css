@@ -1424,22 +1424,21 @@ body.trascina .blk:not(.posa){opacity:.35}
   font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);
 }
 #editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{grid-column:2;min-height:46px;border-bottom:1px solid var(--line)}
-#tRank,#tGws{
+#tRank{
   display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:6px;
   overflow-x:auto;scrollbar-width:none;
 }
-#tGws{justify-content:flex-start}
-#tRank::-webkit-scrollbar,#tGws::-webkit-scrollbar{display:none}
-#tRank .chip,#tGws .chip{flex:0 0 auto;min-height:30px;padding:0 12px;border-radius:15px;font-size:13px}
+#tRank::-webkit-scrollbar{display:none}
+#tRank .chip{flex:0 0 auto;min-height:30px;padding:0 12px;border-radius:15px;font-size:13px}
 #tRank .chip{min-width:38px}
-#tCliente,#tGiorno{
+#tCliente,#tGiorno,#tGws{
   display:block;width:100%;padding:0 16px 0 0;
   background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
   text-align:right;font-size:15px;color:var(--text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   position:relative;
 }
-#tCliente::after,#tGiorno::after{
+#tCliente::after,#tGiorno::after,#tGws::after{
   content:"\203A";position:absolute;right:2px;top:50%;transform:translateY(-52%);
   color:var(--muted);font-size:18px;
 }
