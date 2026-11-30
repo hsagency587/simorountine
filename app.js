@@ -3981,13 +3981,28 @@ function chips(box, items, sel) {
 function paintEditor() {
   $('tCliente').textContent = etichetta(vociCliente(), ed.cliente || '');
   if (ed.evento) return;          /* di un evento si sceglie soltanto il cliente */
-  chips($('tRank'), RANKS.map(r => ({ k: r, lab: r })), ed.rank);
-  $('tGiorno').textContent  = etichetta(dayChoices(ed.giorno), ed.giorno || '');
   const sched = !!ed.giorno;
-  $('tGwsLab').hidden = !sched;
-  $('tGws').hidden = !sched;
-  if (sched) chips($('tGws'), sessioniDi(ed.giorno).map(o => ({ k: String(o.g), lab: o.nome })),
-                   ed.gws.map(String));
+  /* una task messa in una sessione ha gia' il suo posto: l'importanza non si
+     chiede. Torna se la task torna nel serbatoio (Not scheduled). */
+  $('tRankLab').hidden = sched;
+  $('tRank').hidden = sched;
+  if (!sched) chips($('tRank'), RANKS.map(r => ({ k: r, lab: r })), ed.rank);
+  $('tGiorno').textContent  = etichetta(dayChoices(ed.giorno), ed.giorno || '');
+  /* le sessioni si vedono subito: senza un giorno sono quelle di oggi non
+     ancora finite, e toccarne una mette la task su oggi, in quella sessione */
+  const k0 = dayKey(today());
+  const k = ed.giorno || k0;
+  let ses = sessioniDi(k);
+  if (k === k0) {
+    /* oggi: quelle gia' finite non servono, tranne quelle gia' scelte */
+    const d = new Date(), adesso = d.getHours() * 60 + d.getMinutes();
+    const ancora = new Set(routineFor(k0).filter(t => t.gws != null && t.a > adesso).map(t => t.gws));
+    ses = ses.filter(o => ancora.has(o.g) || (sched && ed.gws.indexOf(o.g) >= 0));
+  }
+  $('tGwsLab').textContent = sched ? 'Sessions' : 'Sessions today';
+  $('tGwsLab').hidden = !ses.length;
+  $('tGws').hidden = !ses.length;
+  chips($('tGws'), ses.map(o => ({ k: String(o.g), lab: o.nome })), sched ? ed.gws.map(String) : []);
 }
 
 function openEditor(id, preset) {
@@ -4048,7 +4063,11 @@ $('editorForm').addEventListener('click', ev => {
   const v = b.dataset.v;
   const box = b.parentNode.id;
   if (box === 'tRank') ed.rank = v;
-  else if (box === 'tGws') {
+  else if (box === 'tGws' && !ed.giorno) {
+    /* dal serbatoio: la sessione di oggi toccata porta la task su oggi */
+    ed.giorno = dayKey(today());
+    ed.gws = [+v];
+  } else if (box === 'tGws') {
     /* si accende e si spegne. L'ultima accesa non si spegne: una task messa
        su un giorno deve stare almeno in una sessione. */
     if (ed.gws.indexOf(+v) < 0) ed.gws = ed.gws.concat(+v).sort((a, b) => a - b);
