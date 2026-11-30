@@ -2214,19 +2214,6 @@
           "g": null
         },
         {
-          "id": "pulizia~1",
-          "day": 1,
-          "da": 1230,
-          "a": 1260,
-          "t": "Pulizia",
-          "cat": "c7",
-          "nota": "",
-          "linea": false,
-          "group": "gpulizia~1",
-          "tid": "pulizia",
-          "g": null
-        },
-        {
           "id": "pm~1",
           "day": 1,
           "da": 1260,
@@ -2242,7 +2229,7 @@
         {
           "id": "libero-2~1",
           "day": 1,
-          "da": 1260,
+          "da": 1230,
           "a": 1290,
           "t": "Libero",
           "cat": "",
@@ -2452,7 +2439,7 @@
           "day": 2,
           "da": 1290,
           "a": 1320,
-          "t": "immondizia",
+          "t": "immondizia + pulizia",
           "cat": "c7",
           "nota": "",
           "linea": false,
@@ -3295,7 +3282,7 @@
         {
           "id": "libero-2~6",
           "day": 6,
-          "da": 1260,
+          "da": 1230,
           "a": 1290,
           "t": "Libero",
           "cat": "",
