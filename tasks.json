@@ -3303,6 +3303,18 @@
           "linea": false,
           "group": "",
           "g": 1
+        },
+        {
+          "id": "3zn3p0pkej9",
+          "day": 2,
+          "da": 1020,
+          "a": 1020,
+          "t": "Session",
+          "cat": "",
+          "nota": "",
+          "linea": true,
+          "group": "",
+          "g": null
         }
       ],
       "settings": {
