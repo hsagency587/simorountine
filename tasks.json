@@ -167,10 +167,8 @@
       "desc": "",
       "rank": "B",
       "cliente": null,
-      "giorno": "2026-12-01",
-      "gws": [
-        2
-      ]
+      "giorno": null,
+      "gws": null
     }
   ],
   "wk": {
