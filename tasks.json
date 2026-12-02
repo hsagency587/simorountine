@@ -3301,6 +3301,32 @@
           "linea": false,
           "group": "",
           "g": 1
+        },
+        {
+          "id": "r7ggthn9xib",
+          "day": 3,
+          "da": 1095,
+          "a": 1095,
+          "t": "Merenda",
+          "cat": "c3",
+          "nota": "",
+          "linea": true,
+          "group": "gqehn700cdc5",
+          "pasto": "Afternoon snack",
+          "g": null
+        },
+        {
+          "id": "dqdgkvdcdc6",
+          "day": 5,
+          "da": 1095,
+          "a": 1095,
+          "t": "Merenda",
+          "cat": "c3",
+          "nota": "",
+          "linea": true,
+          "group": "gqehn700cdc5",
+          "pasto": "Afternoon snack",
+          "g": null
         }
       ],
       "settings": {
