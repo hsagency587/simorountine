@@ -1941,8 +1941,8 @@
         {
           "id": "prospect~0",
           "day": 0,
-          "da": 1020,
-          "a": 1050,
+          "da": 960,
+          "a": 990,
           "t": "Check Prospect",
           "cat": "c2",
           "nota": "",
@@ -2132,19 +2132,6 @@
           "group": "gpranzo~0",
           "tid": "pranzo",
           "g": null
-        },
-        {
-          "id": "client-work~1",
-          "day": 1,
-          "da": 840,
-          "a": 1020,
-          "t": "Client Work",
-          "cat": "c5",
-          "nota": "",
-          "linea": false,
-          "group": "gclient-work~1",
-          "tid": "client-work",
-          "g": 3
         },
         {
           "id": "power-up~1",
@@ -2355,19 +2342,6 @@
           "g": null
         },
         {
-          "id": "client-work~2",
-          "day": 2,
-          "da": 840,
-          "a": 1020,
-          "t": "Client Work",
-          "cat": "c5",
-          "nota": "",
-          "linea": false,
-          "group": "gclient-work~1",
-          "tid": "client-work",
-          "g": 3
-        },
-        {
           "id": "prospect~2",
           "day": 2,
           "da": 1020,
@@ -2548,19 +2522,6 @@
           "group": "gpranzo~0",
           "tid": "pranzo",
           "g": null
-        },
-        {
-          "id": "client-work~3",
-          "day": 3,
-          "da": 840,
-          "a": 1020,
-          "t": "Client Work",
-          "cat": "c5",
-          "nota": "",
-          "linea": false,
-          "group": "gclient-work~1",
-          "tid": "client-work",
-          "g": 3
         },
         {
           "id": "power-up~3",
@@ -2758,19 +2719,6 @@
           "g": null
         },
         {
-          "id": "client-work~4",
-          "day": 4,
-          "da": 840,
-          "a": 1020,
-          "t": "Client Work",
-          "cat": "c5",
-          "nota": "",
-          "linea": false,
-          "group": "gclient-work~1",
-          "tid": "client-work",
-          "g": 3
-        },
-        {
           "id": "prospect~4",
           "day": 4,
           "da": 990,
@@ -2964,19 +2912,6 @@
           "group": "gpranzo~0",
           "tid": "pranzo",
           "g": null
-        },
-        {
-          "id": "client-work~5",
-          "day": 5,
-          "da": 840,
-          "a": 1020,
-          "t": "Client Work",
-          "cat": "c5",
-          "nota": "",
-          "linea": false,
-          "group": "gclient-work~1",
-          "tid": "client-work",
-          "g": 3
         },
         {
           "id": "prospect~5",
@@ -3314,6 +3249,70 @@
           "group": "gwg8oiuvd792",
           "tid": "power-up",
           "g": 4
+        },
+        {
+          "id": "m69nwb9gr2w",
+          "day": 1,
+          "da": 840,
+          "a": 990,
+          "t": "Client Work",
+          "cat": "c5",
+          "nota": "",
+          "linea": false,
+          "group": "gfcam9uigr2v",
+          "tid": "client-work",
+          "g": 6
+        },
+        {
+          "id": "lmdorbugr2w",
+          "day": 3,
+          "da": 840,
+          "a": 990,
+          "t": "Client Work",
+          "cat": "c5",
+          "nota": "",
+          "linea": false,
+          "group": "gfcam9uigr2v",
+          "tid": "client-work",
+          "g": 3
+        },
+        {
+          "id": "tctdx3lgr2w",
+          "day": 4,
+          "da": 840,
+          "a": 990,
+          "t": "Client Work",
+          "cat": "c5",
+          "nota": "",
+          "linea": false,
+          "group": "gfcam9uigr2v",
+          "tid": "client-work",
+          "g": 3
+        },
+        {
+          "id": "b80jez9gr2w",
+          "day": 5,
+          "da": 840,
+          "a": 990,
+          "t": "Client Work",
+          "cat": "c5",
+          "nota": "",
+          "linea": false,
+          "group": "gfcam9uigr2v",
+          "tid": "client-work",
+          "g": 3
+        },
+        {
+          "id": "9kxuj3ci5ww",
+          "day": 2,
+          "da": 840,
+          "a": 1020,
+          "t": "Client Work",
+          "cat": "c5",
+          "nota": "",
+          "linea": false,
+          "group": "",
+          "g": 3
         }
       ],
       "settings": {
