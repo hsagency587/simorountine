@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-06T00:00:57+01:00",
+  "scartati": {
+    "cancellati": 0,
+    "senzaTitolo": 0
+  },
+  "days": {
+    "2026-12-05": [],
+    "2026-12-06": [],
+    "2026-12-07": [
+      {
+        "id": "64pj6pb2c8omabb6ckpjab9kchhjabb26op3gb9p74sm8e9n6ph38oj3c8@google.com",
+        "title": "F.u. heriz tappeti",
+        "start": "2026-12-07T10:00:00+01:00",
+        "end": "2026-12-07T11:00:00+01:00",
+        "description": ""
+      },
+      {
+        "id": "cdijic9oc8p6cbb46sqjgb9k75im6b9o71im4bb1chh34ohp6csm8cb56o@google.com",
+        "title": "Call elixir di bellezza",
+        "start": "2026-12-07T11:00:00+01:00",
+        "end": "2026-12-07T11:30:00+01:00",
+        "description": ""
+      },
+      {
+        "id": "chj3adj470r3ibb16go6ab9k6oqj6b9o64s68b9ocgp32pj26osmaor66s@google.com",
+        "title": "Call macellaio Davide",
+        "start": "2026-12-07T15:00:00+01:00",
+        "end": "2026-12-07T16:00:00+01:00",
+        "description": ""
+      }
+    ],
+    "2026-12-08": [],
+    "2026-12-09": [
+      {
+        "id": "6dhm6c9i74q64b9l6so30b9kc4o3cb9o6koj0b9g64sjceb4ckpm4dhi64@google.com::2026-12-09T14:00:00",
+        "title": "Post clienti",
+        "start": "2026-12-09T14:00:00+01:00",
+        "end": "2026-12-09T15:00:00+01:00",
+        "description": "- Berga\n- Lovo\n- Paolo\n- Omnia"
+      }
+    ],
+    "2026-12-10": [],
+    "2026-12-11": [],
+    "2026-12-12": [],
+    "2026-12-13": []
+  }
+}
