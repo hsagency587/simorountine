@@ -1269,16 +1269,10 @@ function render() {
       li.style.width = 'calc((100% - 36px) / ' + po.cols + ' - 2px)';
     }
 
-    /* la casella spunta la sessione; il resto del blocco la apre */
+    /* niente casella nel blocco (Simone, sabato 5 dicembre 2026: non gli serve):
+       un tocco apre la sessione, e la spunta resta solo li' dentro (sesFatto),
+       che serve alla Evening routine per voto e commento */
     const row = el('div', 'row row-t' + (on ? ' on' : ''));
-    const tick = el('label', 'tick');
-    const inp = el('input');
-    inp.type = 'checkbox';
-    inp.checked = on;
-    inp.dataset.key = x.id;
-    inp.setAttribute('aria-label', 'Done: ' + nomeVisto(x));
-    tick.appendChild(inp);
-    row.appendChild(tick);
     row.appendChild(el('span', 'ttl', nomeVisto(x)));
     /* il + sulle sessioni di lavoro: un tocco e si sceglie la task dal
        serbatoio, o se ne scrive una nuova */
@@ -1406,6 +1400,8 @@ function syncDerived() {
     const full = !!c[r.t.id];        /* la tappa spuntata e' chiusa, comunque stiano le figlie */
     lockRow(r, full, ro);
     r.el.classList.toggle('done', full);
+    const rt = r.el.querySelector('.row-t');
+    if (rt) rt.classList.toggle('on', full);
     r.el.classList.remove('active');
     if (!active && !full && !r.t.linea) active = r;
   }
@@ -1697,9 +1693,8 @@ function clickFigli(ev) {
 }
 
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
-   eventi per intero. La casella a sinistra invece la spunta. */
+   eventi per intero, e la spunta. */
 $('list').addEventListener('click', ev => {
-  if (ev.target.closest('.tick')) return;
   const piu = ev.target.closest('button.bpiu[data-gws]');
   if (piu) { openPesca(+piu.dataset.gws); return; }
   const b = ev.target.closest('.blk[data-tappa]');
