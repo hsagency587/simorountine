@@ -997,6 +997,7 @@ const $ = id => document.getElementById(id);
 let view = today();
 let viewKey = dayKey(view);
 let rows = [];                    /* [{ t, el, evs }] per gli aggiornamenti mirati */
+let rtAscolta = null;             /* la vista Settimana dell'editor aperta: si ridisegna con l'app */
 
 function el(tag, cls, txt) {
   const n = document.createElement(tag);
@@ -1316,6 +1317,7 @@ function render() {
   paintAdesso();
   const aperta = $('sessione');
   if (aperta && aperta.open) paintSessione();
+  if (rtAscolta) { try { rtAscolta(); } catch (e) { rtAscolta = null; } }
 }
 
 /* La riga dell'ora: solo su oggi, e la sessione in cui si e' adesso prende il
@@ -4267,6 +4269,7 @@ $('tElimina').addEventListener('click', () => {
 
 const dlgPesca = $('pesca');
 let pescaGws = null;
+let pescaKey = null;              /* il giorno della pesca: quello mostrato, o uno della vista Settimana */
 
 /* Il + della sessione: una task nuova gia' li' dentro, oppure una pescata dal
    serbatoio con un tocco. */
@@ -4277,9 +4280,10 @@ function paintPesca() {
   paintLista($('pescaList'), { pick: true, tutte: true, cal: true, riga: true, schedPrima: true, calSched: true });
 }
 
-function openPesca(g) {
+function openPesca(g, k) {
   pescaGws = g;
-  $('pescaDay').textContent = nomeSessione(viewKey, g) + ' · ' + fmtLong.format(view);
+  pescaKey = k || viewKey;
+  $('pescaDay').textContent = nomeSessione(pescaKey, g) + ' · ' + fmtLong.format(new Date(pescaKey + 'T00:00:00'));
   paintPesca();
   dlgPesca.showModal();
 }
@@ -4308,7 +4312,7 @@ $('pescaList').addEventListener('click', ev => {
      calendario, non si sposta dentro una sessione */
   if (x.evento) return;
   /* se nel frattempo il giorno mostrato e' diventato ieri, la task va su oggi */
-  x.giorno = canSchedule(viewKey) ? viewKey : dayKey(today()); delete x.fatta;
+  x.giorno = canSchedule(pescaKey) ? pescaKey : dayKey(today()); delete x.fatta;
   x.gws = [pescaGws];
   riapriSessione(x);
   dlgPesca.close();
@@ -4316,7 +4320,7 @@ $('pescaList').addEventListener('click', ev => {
 });
 $('pescaNuova').addEventListener('click', () => {
   dlgPesca.close();
-  openEditor(null, { giorno: viewKey, gws: pescaGws });
+  openEditor(null, { giorno: pescaKey, gws: pescaGws });
 });
 $('pescaAnnulla').addEventListener('click', () => dlgPesca.close());
 /* come l'editor: un foglio dal basso, che si chiude toccando fuori o
@@ -5019,7 +5023,33 @@ window.RoutineWeek = {
      alle linee, gli altri pasti alle sessioni. */
   pasti: () => PASTI.map(p => ({ pasto: p.pasto, linea: /snack/i.test(p.pasto) })),
   pastoDaNome: (testo, da) => pastoDaNome(testo, da),
-  chiudi: () => { const d = $('routineEd'); if (d && d.open) d.close(); }
+  chiudi: () => { const d = $('routineEd'); if (d && d.open) d.close(); },
+  /* La vista Settimana dell'editor: i prossimi n giorni veri, da oggi, con le
+     sessioni, gli eventi del calendario e le task messe in ogni sessione. Si
+     guarda e basta: le task si aprono e si aggiungono con le finestre di qui. */
+  giorni: n => {
+    const out = [];
+    for (let i = 0; i < (n || 7); i++) {
+      const d = shift(today(), i), k = dayKey(d);
+      const r = routineFor(k), g = childrenOf(k), c = dayChecks(k);
+      out.push({
+        k: k, wd: (d.getDay() + 6) % 7, num: d.getDate(), oggi: i === 0, posa: canSchedule(k),
+        sess: r.map((x, j) => ({
+          sid: x.sid, da: x.da, a: x.linea ? x.da : fineTappa(r, j), nome: nomeVisto(x, k),
+          col: x.col || 0, linea: !!x.linea, gws: x.gws != null ? x.gws : null, fatta: !!c[x.id],
+          eventi: g[j].filter(e => !e.task && !e.mancata
+                                 && (!(e.pezzi > 1) || e.id === e.evId + '@' + e.fasce[0]))
+                      .map(e => ({ t: e.title, ora: e.txt })),
+          task: g[j].filter(e => e.task).map(e => ({ id: e.task.id, nome: e.task.nome,
+                                                     rank: e.task.rank, fatta: !!c[e.id] }))
+        }))
+      });
+    }
+    return out;
+  },
+  apriTask: id => { if (findTask(id)) openEditor(id); },
+  aggiungi: (k, g) => { if (canSchedule(k)) openPesca(g, k); },
+  ascolta: fn => { rtAscolta = typeof fn === 'function' ? fn : null; }
 };
 
 /* --- trascinare una task dal Task Menu dentro una sessione. Sul telefono si

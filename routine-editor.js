@@ -29,7 +29,7 @@
 
   btn.addEventListener('click', () => apri(null));
   /* chiusa, la cornice si butta: alla prossima apertura rilegge la settimana */
-  dlg.addEventListener('close', () => { dlg.textContent = ''; rtFuoco = null; render(); });
+  dlg.addEventListener('close', () => { dlg.textContent = ''; rtFuoco = null; rtAscolta = null; render(); });
 
   btn.hidden = false;
 })();
