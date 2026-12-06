@@ -292,6 +292,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .danger-zone{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .danger-zone p{margin:0;color:var(--muted);font-size:12.5px}
 
+/* Comandi snelli: una riga sola, bottoni bassi e stretti (Simone, domenica 6 dicembre 2026) */
+.top{flex-wrap:nowrap;gap:5px;padding-block:3px}
+.top h1,.top .sub{display:none}
+.top .chips{flex:1 1 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.top .chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;flex:none;font-size:10.5px;padding:0 6px 0 5px;gap:4px}
+.chip b{font-size:10px}
+.dot{width:7px;height:7px}
+.top-actions{gap:4px}
+.top .btn{padding:2px 7px;font-size:11px;border-radius:6px}
+.status{font-size:11px;padding-inline:2px}
+.modo{border-radius:6px}
+.modo button{padding:2px 7px;font-size:11px}
+.daytabs{gap:3px;padding-bottom:4px}
+.daytabs button{min-width:34px;padding:2px 3px;font-size:11px;border-radius:6px}
 /* Giorno o Settimana: il cambio in alto */
 .daytabs.on{display:flex}
 /* Dentro la schermata dell'app (routine-week.html?solo=settimana): solo la settimana, senza testata */
@@ -355,9 +370,6 @@ body:not(.guarda) #week-wrap{display:none!important}
 }
 @media (max-width:760px){
   .top .sub,.status{display:none}
-  .top .chips{order:9;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .top .chips::-webkit-scrollbar{display:none}
-  .chip{white-space:nowrap;flex:none}
 }
 @media (max-width:559px){
   .daytabs{padding-bottom:6px}
@@ -384,9 +396,9 @@ body:not(.guarda) #week-wrap{display:none!important}
   <div class="top-actions">
     <span class="status" id="status" role="status">Caricamento…</span>
     <button class="btn btn-plain" id="btn-todos" type="button" hidden>Task<span id="todo-count"></span></button>
-    <button class="btn btn-plain" id="btn-settings" type="button">Impostazioni</button>
-    <button class="btn btn-plain" id="btn-line" type="button" title="Scorciatoia: Shift + clic su un orario">+ Linea</button>
-    <button class="btn btn-primary" id="btn-new" type="button">+ Nuova</button>
+    <button class="btn btn-plain" id="btn-settings" type="button" title="Impostazioni" aria-label="Impostazioni">⚙</button>
+    <button class="btn btn-plain" id="btn-line" type="button" title="Nuova linea (scorciatoia: Shift + clic su un orario)">+ Linea</button>
+    <button class="btn btn-primary" id="btn-new" type="button" title="Nuova attività">+ Nuova</button>
     <button class="btn" id="btn-chiudi" type="button">Chiudi</button>
   </div>
 </header>
