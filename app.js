@@ -29,19 +29,13 @@ const RANKS        = ['A', 'B', 'C'];
 
 /* I clienti su cui possono stare le task. L'id e' quello che resta scritto
    dentro le task gia' fatte: non si cambia mai. Il nome invece si corregge
-   quando si vuole. Questi sono quelli di fabbrica: l'elenco vero si scrive
-   nell'editor dei clienti, sta in tstore.clienti e viaggia nel file delle
-   task. Finche' non si e' toccato niente, vale questo. */
+   quando si vuole. L'elenco vero si scrive nell'editor dei clienti, sta in
+   tstore.clienti e viaggia nel file delle task: con la chiave impostata quel
+   file parte cifrato (DATA_KEY). Nel codice, che e' pubblico, i nomi dei
+   clienti non ci stanno: di fabbrica c'e' solo l'agenzia, e vale finche' il
+   file delle task non e' stato letto la prima volta. */
 const CLIENTI_BASE = [
-  { id: 'hs-agency',    nome: 'HS Agency',              mia: true },
-  { id: 'longkai',      nome: 'Lòngkai — Sifu Diego' },
-  { id: 'di-nucci',     nome: 'Gioielleria Di Nucci',   tag: 'Top3' },
-  { id: 'manuela-lovo', nome: 'Manuela Lovo Fotografa', tag: 'Top3' },
-  { id: 'arbogreen',    nome: 'Arbogreen Service',      tag: 'Sito' },
-  { id: 'omnia',        nome: 'Omnia Ristrutturazioni', tag: 'Top3' },
-  { id: 'bergamaschi',  nome: 'Bergamaschi Giardini',   tag: 'Top3' },
-  { id: 'fisio-leone',  nome: 'Fisio Leone',            tag: 'Top3' },
-  { id: 'osteria-anna', nome: 'Osteria Da Anna',        tag: 'Top3 + ADS' }
+  { id: 'hs-agency', nome: 'HS Agency', mia: true }
 ];
 
 /* L'elenco in uso. E' sempre lo stesso array, che si svuota e si riempie:
@@ -4607,6 +4601,13 @@ async function pullTasks() {
      cliente esiste. Con modifiche non salvate comanda l'elenco del telefono. */
   const clienti = validClienti(data.clienti);
   if (!tstore.dirty) applicaClienti(clienti);
+  /* Un telefono con modifiche ma senza un elenco suo (non ha mai letto il
+     file) prende quello del file: senno' il suo Salva lo cancellerebbe, e di
+     fabbrica nel codice resta solo l'agenzia. */
+  else if (!tstore.clienti && clienti) {
+    tstore.clienti = clienti; applicaClienti(clienti); saveLocal();
+    render(); paintDrawer();
+  }
   const remote = Array.isArray(data.tasks) ? data.tasks.map(validTask).filter(Boolean) : [];
   const piano  = wkDi(data);
   const dieta  = validDieta(data.dieta);

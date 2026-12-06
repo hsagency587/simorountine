@@ -4,7 +4,8 @@
    L'editor dei clienti e delle mie attivita'.
 
    Sta in un file suo, come l'editor della routine: se qui si rompe qualcosa,
-   l'app parte lo stesso coi clienti di fabbrica scritti in app.js.
+   l'app parte lo stesso coi clienti che ha gia' (nel codice di fabbrica c'e'
+   solo l'agenzia: i nomi dei clienti stanno nel file delle task).
 
    Due elenchi: My companies e Clients. Di ognuno si scrive il nome e la
    targhetta (il tipo di lavoro: Top3, Sito...), se ne aggiunge uno nuovo in
