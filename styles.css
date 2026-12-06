@@ -1616,6 +1616,18 @@ body.trascina .blk:not(.posa){opacity:.35}
 .sesgiorni{gap:4px}
 .gd{width:28px;height:30px}
 
+/* ---------- Day / Week nella schermata ---------- */
+.vista{flex:0 0 auto;display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vista button{min-height:28px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--muted);background:transparent}
+.vista button + button{border-left:1px solid var(--line)}
+.vista button[aria-pressed="true"]{background:var(--accent);color:var(--bg)}
+/* Week: i 7 giorni in una cornice che prende lo schermo fra la testata e il fondo */
+body.settimana .daybar, body.settimana #list, body.settimana .redlines{display:none}
+body.settimana{overflow:hidden}
+body.settimana .foot{padding-bottom:calc(var(--s1) + env(safe-area-inset-bottom))}
+body.settimana .foot-row{margin-top:0}
+.settframe{display:block;width:100%;border:0;background:var(--bg)}
+
 /* ---------- l'editor della routine: la cornice a tutto schermo ---------- */
 
 #routineEd.rtfoglio{

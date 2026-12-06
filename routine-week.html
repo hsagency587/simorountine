@@ -292,7 +292,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .danger-zone{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .danger-zone p{margin:0;color:var(--muted);font-size:12.5px}
 
-/* Settimana o Modifica: il cambio in alto */
+/* Giorno o Settimana: il cambio in alto */
+.daytabs.on{display:flex}
+/* Dentro la schermata dell'app (routine-week.html?solo=settimana): solo la settimana, senza testata */
+body.incassata .top{display:none!important}
+body.incassata{padding-top:6px}
 .modo{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
 .modo button{border:0;background:var(--surface);padding:4px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
 .modo button + button{border-left:1px solid var(--line)}
@@ -356,7 +360,8 @@ body:not(.guarda) #week-wrap{display:none!important}
   .chip{white-space:nowrap;flex:none}
 }
 @media (max-width:559px){
-  .daytabs{display:flex;padding-bottom:6px}
+  .daytabs{padding-bottom:6px}
+  .board:not(.single) .board-head,.board:not(.single) .board-body{grid-template-columns:var(--gut) repeat(7,minmax(96px,1fr))}
   .wboard .board-head,.wboard .board-body{grid-template-columns:var(--gut) repeat(7,minmax(96px,1fr))}
 }
 @media (max-width:420px){
@@ -370,8 +375,8 @@ body:not(.guarda) #week-wrap{display:none!important}
 
 <header class="top">
   <div class="modo" id="modo" role="group" aria-label="Vista">
-    <button type="button" data-modo="guarda">Settimana</button>
-    <button type="button" data-modo="modifica">Modifica</button>
+    <button type="button" data-vista="giorno">Giorno</button>
+    <button type="button" data-vista="settimana">Settimana</button>
   </div>
   <h1 id="titolo">Routine settimanale</h1>
   <span class="sub" id="sub">Trascina su un giorno per creare un'attività</span>
@@ -697,8 +702,13 @@ body:not(.guarda) #week-wrap{display:none!important}
 
   /* ---------- Griglia ---------- */
   var board = $("board"), head = $("board-head"), body = $("board-body"), wrap = $("board-wrap");
-  var mq = window.matchMedia("(max-width: 559px)");
-  var single = mq.matches, activeDay = todayIdx(), rng = { s:6, e:23 };
+  /* Giorno o Settimana, tutte e due modificabili. La scelta resta nel telefono;
+     la prima volta decide la larghezza: telefono chiuso un giorno, Fold aperto la settimana. */
+  var VISTA_KEY = "routine-vista-editor";
+  var vistaEd = null;
+  try { vistaEd = localStorage.getItem(VISTA_KEY); } catch (e) {}
+  if (vistaEd !== "giorno" && vistaEd !== "settimana") vistaEd = window.innerWidth < 560 ? "giorno" : "settimana";
+  var single = vistaEd === "giorno", activeDay = todayIdx(), rng = { s:6, e:23 };
   var ptr = null, editingId = null;
 
   function range(){
@@ -781,6 +791,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     rng = range();
     board.style.setProperty("--rows", rng.e - rng.s);
     board.classList.toggle("single", single);
+    $("daytabs").classList.toggle("on", single);
     var today = todayIdx();
     var perDay = [0,0,0,0,0,0,0];
     state.tasks.forEach(function(t){ perDay[t.day] += t.end - t.start; });
@@ -854,7 +865,6 @@ body:not(.guarda) #week-wrap{display:none!important}
     var b = e.target.closest("button"); if (!b) return;
     activeDay = +b.dataset.day; render();
   });
-  mq.addEventListener("change", function(){ single = mq.matches; render(); });
   /* sette colonne strette (Fold aperto): i nomi dei giorni corti */
   function stretto(){ return window.innerWidth < 1000; }
   var resizeTimer = null;
@@ -1563,25 +1573,22 @@ body:not(.guarda) #week-wrap{display:none!important}
      Le sessioni qui non si toccano. Un tocco su una task la apre nella finestra
      dell'app (giorno e sessione si cambiano da li'); un tocco su una sessione
      di lavoro, o sul suo +, sceglie una task da mettere li' o ne scrive una nuova. */
-  var MODO_KEY = "routine-modo";
-  var modo = "guarda";
-  try { if (localStorage.getItem(MODO_KEY) === "modifica") modo = "modifica"; } catch (e) {}
-  if (!P || !P.giorni) modo = "modifica";
+  /* Questa vista vive nella schermata dell'app (routine-week.html?solo=settimana),
+     non nell'editor: l'editor modifica e basta, a giorni o a settimana. */
+  var SOLO = /[?&]solo=settimana/.test(location.search) && !!(P && P.giorni);
+  var modo = SOLO ? "guarda" : "modifica";
   var wboard = $("wboard"), wHead = $("w-head"), wBody = $("w-body"), wWrap = $("week-wrap");
   var wRng = { s:6, e:23 };
 
-  function setModo(m, primo){
-    modo = m;
-    if (!primo) { try { localStorage.setItem(MODO_KEY, m); } catch (e) {} }
-    document.body.classList.toggle("guarda", m === "guarda");
-    [].forEach.call($("modo").querySelectorAll("button"), function(b){ b.setAttribute("aria-pressed", b.dataset.modo === m ? "true" : "false"); });
-    $("titolo").textContent = m === "guarda" ? "Settimana" : "Routine settimanale";
-    if (m === "guarda") { if (!$("backdrop").hidden) closeDrawers(); renderWeek(); scrollWeek(); }
-    else render();
+  function paintVista(){
+    [].forEach.call($("modo").querySelectorAll("button"), function(b){ b.setAttribute("aria-pressed", b.dataset.vista === vistaEd ? "true" : "false"); });
   }
   $("modo").addEventListener("click", function(e){
-    var b = e.target.closest("button"); if (!b || b.dataset.modo === modo) return;
-    setModo(b.dataset.modo);
+    var b = e.target.closest("button"); if (!b || b.dataset.vista === vistaEd) return;
+    vistaEd = b.dataset.vista;
+    try { localStorage.setItem(VISTA_KEY, vistaEd); } catch (err) {}
+    single = vistaEd === "giorno";
+    paintVista(); render();
   });
 
   function wItem(cls, text, title){
@@ -1697,7 +1704,12 @@ body:not(.guarda) #week-wrap{display:none!important}
     if ((e.key === "Enter" || e.key === " ") && e.target.matches("li.ts")) { e.preventDefault(); P.apriTask(e.target.dataset.id); }
   });
   /* l'app avvisa quando una task cambia: la settimana si ridisegna */
-  try { if (P && P.ascolta) P.ascolta(function(){ renderWeek(); }); } catch (e) {}
+  if (SOLO && P.ascolta) {
+    var ascolto = function(){ renderWeek(); };
+    try { P.ascolta(ascolto); } catch (e) {}
+    /* tolta la cornice, l'app smette di chiamarla */
+    window.addEventListener("pagehide", function(){ try { P.ascolta(ascolto, false); } catch (e) {} });
+  }
 
   /* ---------- Avvio ---------- */
   render();
@@ -1714,11 +1726,14 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (f) {
       activeDay = (f.day + 6) % 7;
       render();
-      if (f.sid && byId(f.sid)) { modo = "modifica"; openEditor(f.sid, false); }
+      if (f.sid && byId(f.sid)) openEditor(f.sid, false);
     }
   } catch (e) {}
-  setModo(modo, true);
-  setInterval(renderWeek, 60000);
+  if (SOLO) {
+    document.body.classList.add("guarda", "incassata");
+    renderWeek(); scrollWeek();
+    setInterval(renderWeek, 60000);
+  } else paintVista();
 })();
 </script>
 </body>

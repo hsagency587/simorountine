@@ -997,7 +997,7 @@ const $ = id => document.getElementById(id);
 let view = today();
 let viewKey = dayKey(view);
 let rows = [];                    /* [{ t, el, evs }] per gli aggiornamenti mirati */
-let rtAscolta = null;             /* la vista Settimana dell'editor aperta: si ridisegna con l'app */
+const rtAscolta = new Set();      /* le viste Settimana aperte: si ridisegnano con l'app */
 
 function el(tag, cls, txt) {
   const n = document.createElement(tag);
@@ -1317,7 +1317,8 @@ function render() {
   paintAdesso();
   const aperta = $('sessione');
   if (aperta && aperta.open) paintSessione();
-  if (rtAscolta) { try { rtAscolta(); } catch (e) { rtAscolta = null; } }
+  for (const fn of rtAscolta) { try { fn(); } catch (e) { rtAscolta.delete(fn); } }
+  misuraSett();
 }
 
 /* La riga dell'ora: solo su oggi, e la sessione in cui si e' adesso prende il
@@ -5049,8 +5050,56 @@ window.RoutineWeek = {
   },
   apriTask: id => { if (findTask(id)) openEditor(id); },
   aggiungi: (k, g) => { if (canSchedule(k)) openPesca(g, k); },
-  ascolta: fn => { rtAscolta = typeof fn === 'function' ? fn : null; }
+  ascolta: (fn, on) => {
+    if (typeof fn !== 'function') return;
+    if (on === false) rtAscolta.delete(fn); else rtAscolta.add(fn);
+  }
 };
+
+/* --- Day o Week nella schermata. Day e' la giornata di sempre; Week mostra i
+   prossimi 7 giorni in una cornice (routine-week.html?solo=settimana): la
+   routine li' non si modifica, le task si aggiungono e si aprono con le
+   finestre di qui. La scelta resta nel telefono. */
+const VISTA_KEY = 'gwork-vista-v1';
+let vista = 'day';
+try { if (localStorage.getItem(VISTA_KEY) === 'week') vista = 'week'; } catch (e) { /* si resta sul giorno */ }
+
+function misuraSett() {
+  const f = document.getElementById('settFrame');
+  if (!f) return;
+  const foot = document.querySelector('.foot');
+  const h = window.innerHeight - $('top').offsetHeight - (foot ? foot.offsetHeight : 0);
+  f.style.height = Math.max(240, h) + 'px';
+}
+
+function paintVista() {
+  document.body.classList.toggle('settimana', vista === 'week');
+  for (const b of $('vista').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', b.dataset.v === vista ? 'true' : 'false');
+  }
+  let f = document.getElementById('settFrame');
+  if (vista === 'week') {
+    if (!f) {
+      f = document.createElement('iframe');
+      f.id = 'settFrame';
+      f.className = 'settframe';
+      f.title = 'Week';
+      f.src = 'routine-week.html?solo=settimana';
+      $('list').after(f);
+    }
+    misuraSett();
+  } else if (f) f.remove();       /* tolta la cornice, smette di ascoltare */
+}
+
+$('vista').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b || b.dataset.v === vista) return;
+  vista = b.dataset.v;
+  try { localStorage.setItem(VISTA_KEY, vista); } catch (e) { /* vale fino alla chiusura */ }
+  paintVista();
+});
+window.addEventListener('resize', misuraSett);
+paintVista();
 
 /* --- trascinare una task dal Task Menu dentro una sessione. Sul telefono si
    tiene premuta la riga: il menu' si sposta, restano la giornata e le sessioni
