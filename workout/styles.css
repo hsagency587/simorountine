@@ -1153,7 +1153,7 @@ body.vland .vslot{width:auto;height:auto}
 .ed-tab .ed-campo{display:block;margin:0}
 .ed-tab .ed-campo > .ed-eti{display:none}
 .ed-tab-capo{background:var(--surface-2);border-bottom:1px solid var(--line)}
-.ed-tab-capo .campo{width:100%;background:transparent;border:0;border-radius:0;min-height:0;padding:8px var(--s2);
+.ed-tab-capo .campo{width:100%;background:transparent;border:0;border-radius:0;min-height:0;height:auto;padding:6px 8px;
   font-size:16px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
 .ed-tab .ed-es-lista{margin:0}
 .ed-tab .ed-es-lista .ed-es{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:transparent;box-shadow:none}
@@ -1162,22 +1162,41 @@ body.vland .vslot{width:auto;height:auto}
 .ed-tab .ed-es-lista .ed-es.sel{box-shadow:inset 3px 0 0 var(--blu)}
 .ed-tab .ed-es-lista .ed-es.trascina{background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.35)}
 .ed-tab .ed-es-riga{flex-wrap:nowrap;gap:0;padding:0;align-items:stretch}
-.ed-tab .ed-es-riga .campo{background:transparent;border:0;border-radius:0;min-height:44px;padding:10px var(--s2);font-size:18px}
+.ed-tab .ed-es-riga .campo{background:transparent;border:0;border-radius:0;min-height:38px;height:auto;padding:6px 8px;font-size:17px}
 .ed-tab .ed-es-riga .campo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
 .ed-tab .ed-es-nome,.ed-tab .ed-tend-w.nome{flex:1 1 auto;min-width:0}
 .ed-tab .ed-es-nome{color:var(--text)}
 .ed-tab .ed-es-qta{flex:0 0 32%;min-width:0;max-width:none;border-left:1px solid var(--line) !important;color:var(--accent)}
 .ed-tab .ed-maniglia{align-self:center;padding:0 2px 0 4px;color:var(--muted)}
 .ed-tab .ed-es-tasti{align-items:center;gap:0;padding:0 2px;border-left:1px solid var(--line)}
-.ed-tab .ed-tasto{min-width:30px;min-height:30px;padding:0 4px;border:0;background:none;font-size:14px}
+.ed-tab .ed-tasto{min-width:28px;min-height:28px;padding:0 3px;border:0;background:none;font-size:14px}
 .ed-tab .ed-tasto.ed-x{color:var(--muted)}
 .ed-tab .ed-tasto.ed-x.sicuro{color:#fff;background:var(--danger);border-radius:6px;padding:0 8px}
-.ed-tab .ed-es-grp-riga{padding:0 var(--s2) 4px 28px}
+.ed-tab .ed-es-grp-riga{padding:0 6px 3px 26px}
 .ed-tab .ed-es-grp{margin:0;font-size:11px}
-.ed-tab .ed-lati{min-height:26px;font-size:12px;margin:0}
+.ed-tab .ed-lati{min-height:22px;padding:0 8px;font-size:11px;margin:0}
 .ed-tab .ed-es > :not(.ed-es-riga):not(.ed-es-grp-riga){margin-left:var(--s2);margin-right:var(--s2)}
-.ed-tab .ed-in-gruppo{margin:0;border:0;border-top:1px dashed var(--line);border-radius:0;width:100%;min-height:36px;font-size:14px;color:var(--muted);background:none}
+.ed-tab .ed-in-gruppo{margin:0;border:0;border-top:1px dashed var(--line);border-radius:0;width:100%;min-height:30px;font-size:14px;color:var(--muted);background:none}
 .ed-tab-rec{border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center}
 .ed-tab-rec::before{content:'RECOVERY';font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding-right:var(--s2)}
 .ed-tab-rec .ed-campo{flex:0 0 32%}
-.ed-tab-rec .campo{width:100%;background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;min-height:40px;padding:8px var(--s2);font-size:18px;color:var(--accent)}
+.ed-tab-rec .campo{width:100%;background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;min-height:36px;height:auto;padding:6px 8px;font-size:17px;color:var(--accent)}
+
+/* la Settimana nell'editor: la tabella SCHEDULING. Giorno e +/- a sinistra,
+   i workout del giorno uno accanto all'altro, ognuno nella sua cella */
+.ed-tab-titolo{background:var(--surface-2);border-bottom:1px solid var(--line);padding:6px 8px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.ed-tab-sett .ed-giorno{display:grid;grid-template-columns:128px minmax(0,1fr);gap:0;padding:0;align-items:stretch;border-bottom:0;border-top:1px solid var(--line)}
+.ed-tab-sett .ed-giorno:nth-child(2){border-top:0}
+.ed-tab-sett .ed-giorno-testa{min-height:38px;gap:2px;padding:0 0 0 8px;border-right:1px solid var(--line);overflow:hidden}
+.ed-tab-sett .ed-giorno-nome{font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ed-tab-sett .ed-giorno-data{display:block;font-size:11px;letter-spacing:0;text-transform:none}
+.ed-tab-sett .ed-conta{gap:0}
+.ed-tab-sett .ed-piumeno{min-width:28px;min-height:30px;font-size:17px;border:0;background:none}
+.ed-tab-sett .ed-conta-num{min-width:14px;font-size:15px}
+.ed-tab-sett .ed-giorno-campi{display:flex;gap:0;min-width:0}
+.ed-tab-sett .ed-giorno-campi > *{flex:1 1 0;min-width:0}
+.ed-tab-sett .ed-giorno-campi > * + *{border-left:1px solid var(--line)}
+.ed-tab-sett .ed-giorno-campi .campo{background:transparent;border:0;border-radius:0;min-height:38px;height:auto;padding:6px 8px;font-size:16px;color:var(--text)}
+.ed-tab-sett .ed-giorno-campi .campo.every{color:var(--accent)}
+.ed-tab-sett .ed-giorno-campi .campo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+.ed-tab-sett .ed-riposo{min-height:38px;padding:0 8px;font-size:14px}

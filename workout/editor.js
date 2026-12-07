@@ -504,13 +504,19 @@ function edPagSettimana(box, ctx, si) {
      i giorni prima dell'inizio e dopo la fine restano al piano di sempre, e
      qui si vedono spenti, con la data, invece dei campi. */
   const lunSett = f.base ? null : piuGiorni(lunedi(daChiave(f.prep.dal)), 7 * si);
+  /* la settimana si scrive nella sua tabella, come SCHEDULING nella scheda:
+     una riga per giorno, i workout del giorno uno accanto all'altro */
+  const tabella = el('div', 'ed-tab ed-tab-sett');
+  tabella.appendChild(el('div', 'ed-tab-titolo', 'SCHEDULING'));
+  box.appendChild(tabella);
   SETTIMANA.forEach((g, pos) => {
     const n = w.conti[g] || 0;
     const kGiorno = lunSett ? chiaveData(piuGiorni(lunSett, pos)) : null;
     const fuori = kGiorno && (kGiorno < f.prep.dal || kGiorno > f.prep.al);
     const riga = el('div', 'ed-giorno' + (n ? '' : ' riposo') + (fuori ? ' fuori' : ''));
     const testa = el('div', 'ed-giorno-testa');
-    const nomeG = el('span', 'ed-giorno-nome', GIORNI_ED[g]);
+    const nomeG = el('span', 'ed-giorno-nome', GIORNI_ED[g].slice(0, 3));
+    nomeG.title = GIORNI_ED[g];
     if (kGiorno) nomeG.appendChild(el('span', 'ed-giorno-data', ' ' + dataCorta(kGiorno)));
     testa.appendChild(nomeG);
     if (fuori) return;             /* fuori dal periodo: non si vede proprio */
@@ -564,7 +570,7 @@ function edPagSettimana(box, ctx, si) {
       campi.appendChild(edTendina(inp, voci, v => { inp.value = v; inp.blur(); salva(); }, { simili: true, nuova: 'New workout' }));
     }
     riga.appendChild(campi);
-    box.appendChild(riga);
+    tabella.appendChild(riga);
   });
 
   if (!f.base && f.settimane.length > 1) {
@@ -1373,18 +1379,22 @@ function edPagMattina(box, ctx, listaId) {
   l.appendChild(c);
   l.appendChild(el('span', null, 'Show it in the app'));
   box.appendChild(l);
-  edCampo(box, 'Name', L.valore, { max: 40, ph: L.ph }, (val) => {
-    L.scrivi(validMattina(val));
-    edCambio(true);
-    edPagina();
-  });
-
   edQuando(box, L.quando);
   edSettimanaLista(box, f, L.chiave);
 
   if (!f.schede[L.chiave]) f.schede[L.chiave] = { es: [], rec: '' };
-  box.appendChild(el('p', 'ed-sez-pag', 'EXERCISES'));
-  edEsercizi(box, ctx, L.chiave, f.schede[L.chiave]);
+  /* gli esercizi nella loro tabella, come nella scheda: il nome della lista
+     nella riga grigia in alto */
+  const tabella = el('div', 'ed-tab');
+  const capo = el('div', 'ed-tab-capo');
+  tabella.appendChild(capo);
+  const inNome = edCampo(capo, 'Name', L.valore, { max: 40, ph: L.ph }, (val) => {
+    L.scrivi(validMattina(val));
+    edCambio(true);
+    edPagina();
+  });
+  inNome.setAttribute('aria-label', 'List name');
+  edEsercizi(box, ctx, L.chiave, f.schede[L.chiave], { lista: tabella });
   edGruppiBottone(box, ctx, L.chiave);
 
   if (a) {
