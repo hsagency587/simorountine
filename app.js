@@ -4348,6 +4348,7 @@ const dlgImp = $('impostazioni');
 function openImpostazioni() {
   $('sviluppo').open = false;        /* si riapre sempre chiusa */
   $('tokenCopia').textContent = 'Copy';
+  $('chiaveCopia').textContent = 'Copy';
   $('tokenInput').value = token;
   $('chiaveInput').value = chiave;
   const s = $('tokenStato');
@@ -4387,27 +4388,32 @@ $('tokenAnnulla').addEventListener('click', () => dlgImp.close());
 /* Il token si copia, per incollarlo su un altro telefono: quello scritto nel
    campo, anche se non ancora salvato. Se il browser non concede gli appunti,
    il campo si mostra e si seleziona, e si copia a mano. */
-$('tokenCopia').addEventListener('click', async () => {
-  const inp = $('tokenInput');
-  const b = $('tokenCopia');
-  const v = inp.value.trim();
-  if (!v) { b.textContent = 'Empty'; return; }
-  try {
-    await navigator.clipboard.writeText(v);
-    b.textContent = 'Copied';
-  } catch (e) {
-    /* la via vecchia: il testo selezionato e il comando copia */
-    inp.type = 'text';
-    inp.focus();
-    inp.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e2) { /* niente */ }
-    b.textContent = ok ? 'Copied' : 'Select & copy';
-  }
-  setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500);
-});
-/* chiudendo, il token torna nascosto */
-dlgImp.addEventListener('close', () => { $('tokenInput').type = 'password'; });
+/* Copiare token e Data key: il campo e il suo bottone */
+function copiaCampo(idInput, idBtn) {
+  $(idBtn).addEventListener('click', async () => {
+    const inp = $(idInput);
+    const b = $(idBtn);
+    const v = inp.value.trim();
+    if (!v) { b.textContent = 'Empty'; return; }
+    try {
+      await navigator.clipboard.writeText(v);
+      b.textContent = 'Copied';
+    } catch (e) {
+      /* la via vecchia: il testo selezionato e il comando copia */
+      inp.type = 'text';
+      inp.focus();
+      inp.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { /* niente */ }
+      b.textContent = ok ? 'Copied' : 'Select & copy';
+    }
+    setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500);
+  });
+}
+copiaCampo('tokenInput', 'tokenCopia');
+copiaCampo('chiaveInput', 'chiaveCopia');
+/* chiudendo, token e chiave tornano nascosti */
+dlgImp.addEventListener('close', () => { $('tokenInput').type = 'password'; $('chiaveInput').type = 'password'; });
 
 /* Il tema: scuro com'era, o chiaro su fondo bianco. Si cambia al tocco, senza
    Save: e' una preferenza di questo schermo, non un dato del file. Lo segue

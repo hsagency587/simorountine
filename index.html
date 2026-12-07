@@ -286,7 +286,10 @@
       <p class="nota" id="tokenStato"></p>
 
       <label class="commento-lab" for="chiaveInput">Data key</label>
-      <input class="campo" id="chiaveInput" type="password" autocomplete="off" placeholder="the same as the DATA_KEY secret">
+      <div class="campo-riga">
+        <input class="campo" id="chiaveInput" type="password" autocomplete="off" placeholder="the same as the DATA_KEY secret">
+        <button type="button" class="schbtn" id="chiaveCopia">Copy</button>
+      </div>
       <p class="nota">The same word that sits in the repository's <b>DATA_KEY</b> secret. It opens calendar and tasks when they travel encrypted. Left empty, everything stays in the clear.</p>
       <p class="nota" id="chiaveStato"></p>
       </div>
