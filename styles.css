@@ -1735,3 +1735,11 @@ body.settimana .foot-row{margin-top:0}
 
 /* il numero della versione, in fondo */
 .ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}
+
+/* La dieta in modifica: la stessa tabella dei pasti, la colonna "What" e' la
+   casella da scrivere */
+.tab-d-mod .tabc-campo{padding:0;display:flex}
+.tab-d-mod .tabc-campo .wcampo{flex:1 1 auto;width:100%;min-width:0;height:auto;min-height:44px;border:0;border-radius:0;background:transparent;padding:10px var(--s2);font-size:inherit;color:var(--text)}
+.tab-d-mod .tabc-campo .wcampo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+.tab-d-mod .ddur{display:block;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.tab-d-mod .tabc.eti{white-space:normal}

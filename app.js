@@ -3167,24 +3167,30 @@ function paintD() {
     }
     box.appendChild(tab);
   } else {
+    /* in modifica la stessa tabella: la colonna "What" e' la casella */
+    const tab = el('div', 'tab tab-d tab-d-mod');
+    tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
     for (const t of PASTI) {
       const i = r.findIndex(v => v.pasto === t.pasto);
       const tappa = i >= 0 ? r[i] : t;
       const ora = tappa.t.split('|')[0].trim();
       const dur = i >= 0 ? durataTappa(k, i) : '';
-      const tit = el('p', 'wcapo', t.nome || t.pasto);
-      tit.appendChild(el('span', 'dora', '  ' + ora + (dur ? ' \u00b7 ' + dur : '')));
-      box.appendChild(tit);
-      const row = el('div', 'wrow');
+      const riga = tabRiga([{ t: t.nome || t.pasto.split(' ')[0], cls: 'eti' }, { t: ora, cls: 'ora' }]);
+      /* quanto dura il pasto, come prima nel titolo: piccolo sotto il nome */
+      if (dur) riga.children[0].appendChild(el('span', 'ddur', dur));
+      const c = el('div', 'tabc tabc-campo');
       const inp = el('input', 'wcampo');
       inp.type = 'text';
       inp.maxLength = 120;
       inp.dataset.pasto = t.id;
       inp.value = tstore.dieta[t.id] || '';
       inp.placeholder = 'What you eat';
-      row.appendChild(inp);
-      box.appendChild(row);
+      inp.setAttribute('aria-label', (t.nome || t.pasto) + ': what you eat');
+      c.appendChild(inp);
+      riga.appendChild(c);
+      tab.appendChild(riga);
     }
+    box.appendChild(tab);
   }
 
   /* Gli integratori: sotto i pasti e sopra le info, con lo stesso editor dei

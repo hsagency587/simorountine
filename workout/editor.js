@@ -707,7 +707,11 @@ let edTolto = null;
 
 /* Le righe di una scheda da scrivere: nome, quantita', descrizione, frecce,
    croce. Il ▾ apre sotto la riga la descrizione e il video. */
-function edEsercizi(box, ctx, nomeScheda, sc) {
+function edEsercizi(box, ctx, nomeScheda, sc, opt) {
+  /* opt.lista: dove vanno le righe (la tabella del workout); opt.dopo: cosa
+     aggiungere nella tabella sotto le righe (il recupero). I bottoni restano
+     fuori, sotto la tabella. */
+  const lista = (opt && opt.lista) || box;
   /* i nomi di tutti gli esercizi gia' scritti: la tendina sotto il campo */
   let nomiLib = null;
   const nomiTutti = () => nomiLib || (nomiLib = edLibreria().map(x => x.nome));
@@ -726,7 +730,8 @@ function edEsercizi(box, ctx, nomeScheda, sc) {
     setTimeout(() => bar.remove(), 10000 - (Date.now() - t.t));
   }
   const cont = el('div', 'ed-es-lista');
-  box.appendChild(cont);
+  lista.appendChild(cont);
+  if (lista !== box) box.appendChild(lista);
   sc.es.forEach((r, i) => {
     const chiave = ctx + '|' + nomeScheda + '|' + i;
     const aperto = edAperti.has(chiave);
@@ -863,6 +868,7 @@ function edEsercizi(box, ctx, nomeScheda, sc) {
       piu.setAttribute('aria-label', 'Add an exercise in ' + g.join(' › '));
     }
   });
+  if (opt && opt.dopo) opt.dopo(lista);
 
   edBottone(box, '+ Exercise', 'ed-aggiungi', () => {
     sc.es.push(['', '', [], '', '']);
@@ -1623,9 +1629,14 @@ function edPagWorkout(box, ctx, nome) {
   edDove(box, ctx);
   edTitolo(box, nome, edUsato(f, nome));
 
+  /* il workout si scrive nella sua tabella, come si legge nella scheda: il
+     nome nella riga grigia in alto, gli esercizi, il recupero in fondo */
+  const tabella = el('div', 'ed-tab');
+  const capo = el('div', 'ed-tab-capo');
+  tabella.appendChild(capo);
   const errore = el('p', 'nota err');
   errore.hidden = true;
-  edCampo(box, 'Name', nome, { max: 60 }, (val, inp) => {
+  const inNome = edCampo(capo, 'Name', nome, { max: 60 }, (val, inp) => {
     const nuovo = val.slice(0, 60).trim();
     if (nuovo === nome) return;
     const msg = !nuovo ? 'A workout needs a name.'
@@ -1637,14 +1648,20 @@ function edPagWorkout(box, ctx, nome) {
     edCambio(true);
     edPagina();
   });
+  inNome.setAttribute('aria-label', 'Workout name');
   box.appendChild(errore);
-  edCampo(box, 'Recovery', sc.rec, { max: 60, ph: 'e.g. 1’' }, (val) => {
-    sc.rec = val.slice(0, 60).trim();
-    edCambio(false);
+  edEsercizi(box, ctx, nome, sc, {
+    lista: tabella,
+    dopo: t => {
+      const rr = el('div', 'ed-tab-rec');
+      const inRec = edCampo(rr, 'Recovery', sc.rec, { max: 60, ph: 'e.g. 1’' }, (val) => {
+        sc.rec = val.slice(0, 60).trim();
+        edCambio(false);
+      });
+      inRec.setAttribute('aria-label', 'Recovery');
+      t.appendChild(rr);
+    }
   });
-
-  box.appendChild(el('p', 'ed-sez-pag', 'EXERCISES'));
-  edEsercizi(box, ctx, nome, sc);
   edGruppiBottone(box, ctx, nome);
 
   const az = el('div', 'ed-azioni');
