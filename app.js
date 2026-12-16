@@ -1146,7 +1146,7 @@ let renderedDay = null;           /* il giorno "oggi" dell'ultimo disegno */
 /* La giornata e' un calendario: ogni sessione e' un blocco alto quanto dura.
    Con 64 pixel per ora, mezz'ora tiene il nome e la casella; quello che non
    ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
-const ORA_PX = 64;
+const ORA_PX = 80;
 let grigliaDa = 360;              /* da che ora parte la griglia disegnata (minuti) */
 const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 
@@ -1155,7 +1155,7 @@ const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
    px; sotto, righe da 21 px: eventi, task da fare (A, B, C), task fatte,
    «+ aggiungi…», il pasto o il workout, la nota. Quello che non ci sta diventa
    «+N altre», e un tocco apre la sessione. */
-const TESTA_PX = 22, RIGA_PX = 21;
+const TESTA_PX = 26, RIGA_PX = 26;
 
 /* le task di un blocco: da fare per rank e, a parita', la messa prima; poi le fatte */
 const perRankCreata = (a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)
@@ -2293,14 +2293,16 @@ const RAPPORTI_KEY = 'gwork-rapporti-v1';
 const LOGAGG_KEY   = 'gwork-logagg-v1';
 const OV_KEY       = 'gwork-overrides-v1';
 const VOCE_KEY     = 'gwork-voce-v1';         /* i dettati, giorno per giorno (logs.voce[]) */
+const SVEGLIE_KEY  = 'gwork-sveglie-v1';      /* l'ora vera della sveglia, giorno per giorno (logs.sveglia) */
 let rapporti  = readStore(RAPPORTI_KEY);
+let sveglie   = readStore(SVEGLIE_KEY);
 let dettati   = readStore(VOCE_KEY);
 let logAgg    = readStore(LOGAGG_KEY);
 let cambiDate = readStore(OV_KEY);
 let salvaAuto = null;             /* il salvataggio automatico, acceso all'avvio */
 
 const regStore = () => ({ checks: checks, records: records, diario: diario, archivio: archivio,
-                          mancate: mancate, rapporti: rapporti, voce: dettati, agg: logAgg });
+                          mancate: mancate, rapporti: rapporti, voce: dettati, sveglie: sveglie, agg: logAgg });
 const deposito = GWFile.Deposito();
 const logMensile = new GWFile.Mensile({
   prefisso: 'logs/', radice: 'giorni', deposito: deposito,
@@ -2310,6 +2312,7 @@ const logMensile = new GWFile.Mensile({
     writeStore(CHECKS_KEY, checks); writeStore(RECORDS_KEY, records); writeStore(DIARIO_KEY, diario);
     writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate);
     writeStore(RAPPORTI_KEY, rapporti); writeStore(LOGAGG_KEY, logAgg); writeStore(VOCE_KEY, dettati);
+    writeStore(SVEGLIE_KEY, sveglie);
     daRidisegnare = true;
   },
   prima: () => assicuraBackup(),
@@ -6799,6 +6802,7 @@ function paintGiornoStorico(box, k) {
   const dia = diario[k] || {};
   box.appendChild(el('p', 'stdv', 'Voto: ' + (typeof dia.voto === 'number' ? dia.voto.toFixed(1).replace('.', ',') : '–')));
   if (dia.commento) box.appendChild(el('p', 'stdiario', dia.commento));
+  if (sveglie[k]) box.appendChild(el('p', 'stdv', 'Sveglia: ' + sveglie[k]));
   const r = routineFor(k), c = dayChecks(k);
   const sp = el('ul', 'stsp-l');
   for (const t of r) if (!t.linea) sp.appendChild(el('li', c[t.id] ? 'si' : 'no', (c[t.id] ? '✓ ' : '○ ') + nomeVisto(t, k)));
@@ -6815,6 +6819,8 @@ function paintGiornoStorico(box, k) {
   for (const rp of rapporti[k] || []) {
     const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
     box.appendChild(el('p', 'campo-lab', 'Rapporto' + (t ? ' · ' + nomeTappa(t) : '') + ' · ' + fmtTime.format(new Date(rp.ora))));
+    /* il rapporto del workout: la scheda del giorno e quello che e' cambiato (voce-sezioni.js) */
+    if (rp.workout && typeof nodoRapportoWorkout === 'function') { box.appendChild(nodoRapportoWorkout(rp)); continue; }
     const tab = el('div', 'tab raptab-t');
     for (const x of GWRegistro.confronto(rp)) {
       const rr = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' }, { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' }]);

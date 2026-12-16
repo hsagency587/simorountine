@@ -115,11 +115,14 @@
        routine → [{id, dow, nome, da, a, cat}], categorie → [{id, nome}],
        idee → [{id, titolo, minuti_fa}], pasti(k) → [{id, nome, testo, solo_oggi}],
        esercizi(k) → [{scheda_id, slot, nome, esercizi: [{id, nome, q}]}] } */
-  function contesto(fonte, frase) {
+  function contesto(fonte, frase, ambito) {
     const oggi = fonte.oggi;
+    const tipo = ambito && AMBITI[ambito.tipo] ? ambito.tipo : null;
+    if (tipo === 'idee' || tipo === 'storie') return contestoSezione(fonte, tipo, ambito);
     const giorni = giorniNominati(frase, oggi);
+    if (tipo === 'workout' && ambito.giorno && nelProgramma(ambito.giorno, oggi) && giorni.indexOf(ambito.giorno) < 0) giorni.push(ambito.giorno);
     /* di corpo anche se nomina un esercizio dei giorni detti */
-    const corpo = parlaDiCorpo(frase) || giorni.some(k => (fonte.esercizi(k) || []).some(s =>
+    const corpo = tipo === 'workout' || parlaDiCorpo(frase) || giorni.some(k => (fonte.esercizi(k) || []).some(s =>
       (s.esercizi || []).some(e => somiglianza(e.nome, frase) >= 0.5)));
     const desc = k => {
       const d = daChiave(k);
@@ -150,6 +153,30 @@
       routine: (fonte.routine || []).map(s => s.id + ' · ' + GIORNI[s.dow] + ' · ' + ora(s.da) + '-' + ora(s.a) + ' · ' + s.nome + (s.cat ? ' · ' + s.cat : '')),
       idee: (fonte.idee || []).slice(0, 5).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
     };
+    if (tipo) {
+      out.microfono = DESCR_AMBITO[tipo];
+      /* al microfono di una sezione serve solo la sua parte */
+      delete out.routine; delete out.categorie; delete out.idee;
+      if (tipo === 'workout') {
+        delete out.raccolta; delete out.clienti;
+        for (const g of out.giorni) { delete g.task; delete g.pasti; }
+        if (ambito.giorno && ambito.scheda_id) out.workout_aperto = { giorno: ambito.giorno, scheda_id: ambito.scheda_id };
+      }
+    }
+    return out;
+  }
+
+  /* Idee e Storie: il loro microfono non ha bisogno della giornata. */
+  function contestoSezione(fonte, tipo, ambito) {
+    const d = daChiave(fonte.oggi);
+    const out = { adesso: { data: fonte.oggi, ora: fonte.ora, giorno: GIORNI[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()] },
+                  microfono: DESCR_AMBITO[tipo] };
+    if (tipo === 'idee') {
+      out.idee = (fonte.idee || []).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa');
+      if (ambito.idea) out.aperta = { id: ambito.idea.id, titolo: ambito.idea.titolo, testo: String(ambito.idea.testo || '').slice(0, 6000) };
+    } else if (ambito.storia) {
+      out.aperta = { id: ambito.storia.id, titolo: ambito.storia.titolo, testo: String(ambito.storia.testo || '').slice(0, 12000) };
+    }
     return out;
   }
 
@@ -158,7 +185,22 @@
   const TIPI = ['aggiungi_task', 'togli_tappa_giorno', 'metti_tappa_giorno', 'cambia_routine',
                 'aggiungi_sessione_routine', 'togli_sessione_routine', 'cambia_esercizio', 'cambia_dieta',
                 'sposta_task', 'completa_task', 'togli_task', 'rapporto', 'idea', 'aggiorna_idea',
-                'storia', 'domanda'];
+                'storia', 'domanda', 'rapporto_workout', 'aggiorna_storia'];
+
+  /* I microfoni delle sezioni: ognuno fa solo le sue azioni. Quello centrale
+     (nessun ambito) le fa tutte. */
+  const AMBITI = {
+    raccolta: ['aggiungi_task', 'sposta_task', 'completa_task', 'togli_task', 'domanda'],
+    idee: ['idea', 'aggiorna_idea', 'domanda'],
+    storie: ['storia', 'aggiorna_storia', 'domanda'],
+    workout: ['rapporto_workout', 'cambia_esercizio', 'domanda']
+  };
+  const DESCR_AMBITO = {
+    raccolta: 'il microfono della Raccolta: solo task (nuove, spostate, fatte, tolte). Senza giorno detto, la task va nella raccolta.',
+    idee: 'il microfono delle Idee: solo idee nuove o da aggiornare.',
+    storie: 'il microfono delle Storie: solo storie nuove o da cambiare.',
+    workout: 'il microfono del Workout: solo il rapporto del workout e i cambi degli esercizi.'
+  };
 
   const STRUMENTO = {
     name: 'azioni',
@@ -201,7 +243,9 @@
               tag: { type: 'array', items: { type: 'string' } },
               punti: { type: 'array', items: { type: 'string' } },
               idea_id: { type: 'string' },
-              aggiunta_ordinata: { type: 'string' }
+              aggiunta_ordinata: { type: 'string' },
+              seguita: { type: 'boolean', description: 'per rapporto_workout: true se ha fatto la scheda com\'era' },
+              storia_id: { type: 'string' }
             },
             required: ['tipo']
           }
@@ -243,7 +287,15 @@
     'Idee e storie:',
     '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; progetto se e\' chiaro; tag al massimo 5; punti = le cose concrete da fare che contiene, se ci sono.',
     '- Aggiungi a un\'idea che c\'e\' (aggiorna_idea) solo se la frase la nomina, oppure se l\'idea e\' di meno di 20 minuti fa e parla della stessa cosa. Nel dubbio crea un\'idea nuova.',
-    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).'
+    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).',
+    '- Cambiare una storia che c\'e\' (aggiorna_storia, storia_id dal contesto): «aggiungi…», «continua…» → aggiunta_ordinata = il testo da mettere in fondo, pulito. «correggi…», «cambia… in…», «togli…» → testo = la storia intera gia\' corretta, uguale in tutto il resto.',
+    '',
+    'Rapporto del workout:',
+    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: oggi, salvo che dica ieri.',
+    '- Il rapporto del workout non cambia la scheda: cambia_esercizio solo se chiede di cambiare un esercizio.',
+    '',
+    'Microfoni delle sezioni:',
+    '- Se il contesto ha «microfono», la frase arriva da quel microfono: fai solo le azioni di quella sezione. «aperta» (idea o storia) e\' quella che Simone ha davanti: «aggiungi», «cambia», «correggi» senza nome valgono per quella. Se la frase chiede altro, una «domanda» che dica di usare il microfono centrale.'
   ].join('\n');
 
   /* --------------------------------------------------------- i controlli --- */
@@ -258,8 +310,10 @@
     const no = (a, m) => scartate.push({ azione: a, motivo: m });
     const giornoOk = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && nelProgramma(k, ctx.oggi);
     const blocco = (k, id) => (ctx.blocchi(k) || []).find(b => b.id === id) || null;
+    const permesse = ctx.ambito && AMBITI[ctx.ambito] ? AMBITI[ctx.ambito] : null;
     for (const a of Array.isArray(azioni) ? azioni : []) {
       if (!a || TIPI.indexOf(a.tipo) < 0) { no(a, 'azione sconosciuta'); continue; }
+      if (permesse && permesse.indexOf(a.tipo) < 0) { no(a, 'non è di questo microfono: usa quello centrale'); continue; }
       const g = a.giorno;
       switch (a.tipo) {
         case 'aggiungi_task':
@@ -346,6 +400,15 @@
           break;
         case 'domanda':
           if (!String(a.testo || '').trim()) { no(a, 'domanda vuota'); continue; }
+          break;
+        case 'rapporto_workout':
+          if (!giornoOk(g || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
+          if (!ctx.schede[a.scheda_id]) { no(a, 'scheda che non c\'e\''); continue; }
+          if (a.seguita !== true && !String(a.testo || '').trim()) { no(a, 'niente da scrivere nel rapporto'); continue; }
+          break;
+        case 'aggiorna_storia':
+          if (!ctx.storie || !ctx.storie.has(a.storia_id)) { no(a, 'storia che non c\'e\''); continue; }
+          if (!String(a.aggiunta_ordinata || '').trim() && !String(a.testo || '').trim()) { no(a, 'niente da cambiare'); continue; }
           break;
       }
       buone.push(a);
@@ -483,7 +546,7 @@
   /* un id che comincia dalla data locale, cosi' il mese si legge dall'id */
   const nuovoId = (k, p) => (p || '') + k + '-' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
 
-  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
+  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, AMBITI, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
                    norma, minuti, ora, sposta, nelProgramma, giorniNominati, parlaDiCorpo, somiglianza,
                    scegliRaccolta, contesto, controlla, trascrivi, capisci, leggiFoto, controllaAudio,
                    estensione, audio, foto, nuovoId, chiave };

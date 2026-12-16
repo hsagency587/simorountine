@@ -107,3 +107,66 @@ test('Anthropic: gli header per il browser e lo strumento obbligato; Groq: whisp
   const rete = await V.trascrivi({ chiave: 'g', audio: new Blob(['a']), fetch: async () => { throw new Error('giu'); } });
   assert.deepEqual(rete, { ok: false, errore: 'rete' });
 });
+
+/* ---- i microfoni delle sezioni ---- */
+
+const fonteSez = {
+  oggi: OGGI, ora: '15:10',
+  blocchi: k => [{ id: 'w', nome: 'Workout', da: 420, a: 480, slot: 0 }],
+  taskDi: () => [{ id: 't1', nome: 'Loom', tappa_id: 'w' }], raccolta: () => [{ id: 'r1', nome: 'Fattura' }],
+  clienti: [], categorie: [{ id: 'c1', nome: 'Lavoro' }], routine: [{ id: 'w', nome: 'Workout' }],
+  idee: [{ id: 'i1', titolo: 'Video 60s', minuti_fa: 10 }],
+  pasti: k => [{ id: 'cena', nome: 'Cena', testo: 'Pollo' }],
+  esercizi: k => [{ scheda_id: 'Fascia 1', nome: 'Fascia 1', esercizi: [{ id: 'e0', nome: 'Squat', q: '4x8' }] }]
+};
+
+test('contesto dei microfoni: ognuno riceve solo la sua parte', () => {
+  const w = V.contesto(fonteSez, 'fatta tutta', { tipo: 'workout', giorno: '2026-12-15', scheda_id: 'Fascia 1' });
+  assert.ok(w.microfono.includes('Workout'));
+  assert.deepEqual(w.workout_aperto, { giorno: '2026-12-15', scheda_id: 'Fascia 1' });
+  assert.ok(w.giorni.some(g => g.data === '2026-12-15'), 'il giorno del blocco aperto entra');
+  assert.ok(w.giorni.every(g => !('task' in g) && !('pasti' in g)));
+  assert.ok(!('raccolta' in w) && !('routine' in w));
+  const s = V.contesto(fonteSez, 'aggiungi che pioveva', { tipo: 'storie', storia: { id: 's1', titolo: 'Parco', testo: 'Faceva freddo.' } });
+  assert.deepEqual(s.aperta, { id: 's1', titolo: 'Parco', testo: 'Faceva freddo.' });
+  assert.ok(!('giorni' in s) && !('raccolta' in s));
+  const i = V.contesto(fonteSez, 'nuova idea', { tipo: 'idee', idea: null });
+  assert.ok(i.idee[0].startsWith('i1'));
+  assert.ok(!('aperta' in i));
+  const r = V.contesto(fonteSez, 'metti la fattura domani', { tipo: 'raccolta' });
+  assert.ok(r.raccolta.length && !('idee' in r) && !('routine' in r));
+  const c = V.contesto(fonteSez, 'metti la fattura domani');
+  assert.ok(!('microfono' in c) && 'routine' in c, 'il centrale come prima');
+});
+
+test('controlli dei microfoni: fuori dalla sezione si scarta; rapporto_workout e aggiorna_storia', () => {
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => [{ id: 'w', da: 420, a: 480, task: true }],
+    task: new Set(['t1']), sess: new Set(['w']), categorie: new Set(), clienti: new Set(),
+    idee: new Set(['i1']), pasti: new Set(['cena']), schede: { 'Fascia 1': new Set(['e0']) },
+    storie: new Set(['s1'])
+  };
+  const tutte = [
+    { tipo: 'aggiungi_task', nome: 'Fattura' },
+    { tipo: 'idea', titolo: 'T', testo_ordinato: 'T' },
+    { tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Fascia 1', seguita: true },
+    { tipo: 'aggiorna_storia', storia_id: 's1', aggiunta_ordinata: 'Pioveva.' }
+  ];
+  const tipi = amb => V.controlla(tutte, Object.assign({}, ctx, { ambito: amb })).buone.map(a => a.tipo);
+  assert.deepEqual(tipi('raccolta'), ['aggiungi_task']);
+  assert.deepEqual(tipi('idee'), ['idea']);
+  assert.deepEqual(tipi('workout'), ['rapporto_workout']);
+  assert.deepEqual(tipi('storie'), ['aggiorna_storia']);
+  assert.equal(tipi(null).length, 4, 'il centrale fa tutto');
+  const no = V.controlla([
+    { tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Fascia 9', seguita: true },
+    { tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Fascia 1', seguita: false },
+    { tipo: 'rapporto_workout', giorno: '2027-05-01', scheda_id: 'Fascia 1', seguita: true },
+    { tipo: 'aggiorna_storia', storia_id: 'zz', testo: 'X' },
+    { tipo: 'aggiorna_storia', storia_id: 's1' }
+  ], ctx);
+  assert.equal(no.buone.length, 0);
+  assert.equal(no.scartate.length, 5);
+  assert.ok(V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Fascia 1', seguita: false, testo: 'solo 3 serie' }], ctx).buone.length === 1);
+});

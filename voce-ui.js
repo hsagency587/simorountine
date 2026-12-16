@@ -76,7 +76,7 @@ function eserciziScheda(nome, k, slot) {
   return conCambi.filter(e => e.nome);
 }
 
-function ctxControlli(oggi) {
+function ctxControlli(oggi, ambito) {
   const schede = {};
   const tutte = tstore.wk && tstore.wk.schede ? tstore.wk.schede : {};
   for (const n of Object.keys(tutte)) schede[n] = new Set(eserciziScheda(n, null).map(e => e.id));
@@ -89,7 +89,9 @@ function ctxControlli(oggi) {
     clienti: new Set(CLIENTI.map(c => c.id)),
     idee: new Set((typeof ideeVive === 'function' ? ideeVive() : []).map(i => i.id)),
     pasti: new Set(PASTI.map(p => p.id)),
-    schede: schede
+    schede: schede,
+    ambito: ambito ? ambito.tipo : null,
+    storie: new Set(typeof storieDati !== 'undefined' ? storieDati.indice.filter(v => !v.tolto).map(v => v.id) : [])
   };
 }
 
@@ -104,7 +106,7 @@ function promptTrascrizione() {
 /* ----------------------------------------- le copie per Annulla (foto) --- */
 
 function Foto() {
-  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, idea: {}, storia: {} };
+  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, idea: {}, storia: {}, storiaTesto: {} };
 }
 const copia = v => v == null ? null : JSON.parse(JSON.stringify(v));
 function fotoTask(f, id) {
@@ -175,6 +177,7 @@ function rimettiFoto(f) {
   }
   for (const id of Object.keys(f.idea)) if (typeof rimettiIdea === 'function') rimettiIdea(id, f.idea[id]);
   for (const id of Object.keys(f.storia)) if (typeof rimettiStoria === 'function') rimettiStoria(id, f.storia[id]);
+  for (const id of Object.keys(f.storiaTesto || {})) if (typeof rimettiTestoStoria === 'function') rimettiTestoStoria(id, f.storiaTesto[id]);
   if (Object.keys(f.scheda).length) wkCambio();
   touch();
   render(); paintDrawer();
@@ -370,6 +373,8 @@ function eseguiAzione(a, f, frase) {
       return { dice: 'storia: ' + (a.titolo || 'senza titolo') };
     }
   }
+  /* le azioni dei microfoni delle sezioni (voce-sezioni.js) */
+  if (typeof eseguiAzioneSezione === 'function') { const e = eseguiAzioneSezione(a, f, frase); if (e) return e; }
   return { errore: 'azione non eseguita' };
 }
 
@@ -452,10 +457,12 @@ async function eseguiFrase(frase, origine) {
   const chiaveA = leggiLS(ANTH_KEY);
   if (!chiaveA) return { stato: 'errore', errore: 'chiavi' };
   const oggi = dayKey(today());
-  const ctx = GWVoce.contesto(fonteVoce(), frase);
+  /* il microfono di una sezione (Raccolta, Idee, Storie, Workout) fa solo le sue azioni */
+  const ambito = typeof ambitoDa === 'function' ? ambitoDa(origine) : null;
+  const ctx = GWVoce.contesto(fonteVoce(), frase, ambito);
   const r = await GWVoce.capisci({ chiave: chiaveA, modello: modelloScelto(), contesto: ctx, frase: frase });
   if (!r.ok) return { stato: 'errore', errore: r.errore };
-  const ctl = GWVoce.controlla(r.azioni, ctxControlli(oggi));
+  const ctl = GWVoce.controlla(r.azioni, ctxControlli(oggi, ambito));
   const domande = ctl.buone.filter(a => a.tipo === 'domanda');
   const fare = ctl.buone.filter(a => a.tipo !== 'domanda');
   const f = Foto();
@@ -483,7 +490,7 @@ async function eseguiFrase(frase, origine) {
   }
   const no = ctl.scartate.length ? ' · ' + ctl.scartate.length + ' non fatta: ' + ctl.scartate.map(s => s.motivo).join('; ') : '';
   if (domande.length && !esiti.length) {
-    mostraUndo(domande.map(d => d.testo).join(' '), null, { lab: 'Rispondi', fai: () => avviaMic() }, 15000);
+    mostraUndo(domande.map(d => d.testo).join(' '), null, { lab: 'Rispondi', fai: () => avviaMic(origine) }, 15000);
     return { stato: 'domanda' };
   }
   if (!esiti.length) {
@@ -659,10 +666,13 @@ function paintMic() {
     t.textContent = lavorando ? '…' : '';
     m.setAttribute('aria-label', 'Detta un comando');
   }
+  if (typeof paintMicSezioni === 'function') paintMicSezioni();
 }
 
-async function avviaMic() {
+/* origine: 'mic' (il microfono centrale) o quella di un microfono di sezione */
+async function avviaMic(origine) {
   if (reg) { fermaMic(); return; }
+  if (typeof origine !== 'string') origine = 'mic';
   if (!navigator.mediaDevices || !window.MediaRecorder) { mostraUndo('Questo browser non registra l\'audio.', null, null, 6000); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -670,7 +680,7 @@ async function avviaMic() {
   const tipi = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const tipo = tipi.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
-  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null };
+  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null, origine: origine };
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) reg && reg.pezzi.push(ev.data); };
   rec.onstop = () => {
     const r = reg;
@@ -680,7 +690,7 @@ async function avviaMic() {
     if (r.lock) r.lock.release().catch(() => {});
     paintMic();
     const blob = new Blob(r.pezzi, { type: rec.mimeType || tipo || 'audio/webm' });
-    if (blob.size > 0) nuovoAudio(blob, 'mic');
+    if (blob.size > 0) nuovoAudio(blob, r.origine || 'mic');
   };
   rec.start(1000);
   reg.timer = setInterval(paintMic, 500);
@@ -699,7 +709,7 @@ function creaMic() {
   m.className = 'mic';
   m.setAttribute('popover', 'manual');
   m.innerHTML = '<span class="micico" aria-hidden="true">🎙</span><span class="mict"></span>';
-  m.addEventListener('click', avviaMic);
+  m.addEventListener('click', () => avviaMic('mic'));
   document.body.appendChild(m);
   if (typeof m.showPopover === 'function') { try { m.showPopover(); } catch (e) { /* niente */ } }
   paintMic();

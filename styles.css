@@ -2048,3 +2048,61 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 /* il blocco toccato dalla voce si illumina per un secondo */
 .luce{animation:luce 1s ease-out}
 @keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* ---------- microfoni delle sezioni, rapporto del workout, sveglia, blocchi leggibili ---------- */
+
+/* i colori dei blocchi piu' tenui: il fondo e' la tinta della categoria
+   sciolta nello sfondo; il bordino a sinistra resta a tinta piena */
+.k0,.k1,.k2,.k3,.k4,.k5,.k6,.k7,.k8{--kb:color-mix(in srgb, var(--kd) 15%, var(--bg))}
+:root[data-theme="light"] .k1,:root[data-theme="light"] .k2,:root[data-theme="light"] .k3,
+:root[data-theme="light"] .k4,:root[data-theme="light"] .k5,:root[data-theme="light"] .k6,
+:root[data-theme="light"] .k7,:root[data-theme="light"] .k8{--kb:color-mix(in srgb, var(--kd) 13%, var(--bg))}
+.k0{--kb:var(--bg-2, color-mix(in srgb, var(--text) 5%, var(--bg)))}
+
+/* le task: piu' grandi, con la scritta normale (non tinta) */
+.blk .ttl{font-size:14px}
+.blk .row{height:28px}
+.cx{height:26px;font-size:13px}
+.tr{height:26px;font-size:15px;gap:8px}
+.tnome{color:var(--text);font-weight:500}
+.tr.fatta .tnome{opacity:.55}
+.tpal{width:16px;height:16px}
+.tcli{font-size:12.5px}
+.tq{font-size:14px;color:var(--text)}
+.tfr{height:26px;font-size:15px}
+.tadd .taddb{font-size:14px}
+.tcampo{height:24px;font-size:15px}
+.blk .bi{font-size:13px}
+
+/* il microfono piccolo: stessa icona di quello centrale */
+.micpic{flex:0 0 auto;width:36px;height:36px;padding:0;border:0;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--accent);color:var(--bg);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.micpicico{font-size:17px;line-height:1}
+.micpic.registra{background:var(--danger);color:#fff;animation:micpulsa 1.2s ease-in-out infinite}
+.micpic.lavora{opacity:.6}
+.micpic:disabled{opacity:.35}
+.micpic[hidden]{display:none}
+.rigamic{display:flex;align-items:center;gap:8px}
+.rigamic .nuovarapida{flex:1 1 auto;min-width:0}
+.sttesta .micpic{margin-left:2px}
+#wMic{margin-left:6px;width:32px;height:32px}
+
+/* il rapporto del workout */
+.wkrap #sesRapTab,.wkrap #sesRapNota,.wkrap #sesMic,.wkrap #sesRapPunti{display:none}
+.rapwk-box{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.rapwk-testa{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rapwk{display:flex;flex-direction:column;gap:6px}
+.rapwk-esito{margin:0;font-weight:700}
+.rapwk-esito.si{color:var(--ok, #3fb950)}
+.rapwk-nota{margin:0;white-space:pre-wrap}
+.rapwk-scheda .tabr{grid-template-columns:minmax(0,1fr) auto}
+.rapwk-scheda .tabc.ora{padding:6px 12px;min-width:3.5em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.rapwk-scheda .diversa{font-weight:600}
+.rapwk-box{margin-top:4px}
+
+/* la sveglia: l'ora vera accanto a quella fissa */
+.sveglia-vera{flex:0 0 auto;width:100px;height:22px;margin-left:6px;padding:0 4px;
+  border:1px solid color-mix(in srgb, currentColor 45%, transparent);border-radius:4px;
+  background:transparent;color:inherit;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.sveglia-vera:disabled{opacity:.5}
