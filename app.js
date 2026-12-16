@@ -5878,6 +5878,8 @@ dlgSes.addEventListener('close', () => {
   /* l'evento arriva dopo: se nel frattempo si e' riaperta (telefono chiuso) resta */
   if (!dlgSes.open && !nelPannello()) { sesId = null; sesScelta = false; }
   for (const r of rows) r.el.classList.remove('scelto');
+  /* il microfono del rapporto, se stava registrando, si ferma (voce-ui.js) */
+  if (typeof paintMic === 'function') paintMic();
 });
 dlgSes.addEventListener('click', ev => {
   if (ev.target === dlgSes && !nelPannello()) { salvaNota(sesId, $('sesNota').value); chiudiSessione(); }

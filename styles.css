@@ -1919,6 +1919,8 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 
 /* --- la Raccolta: «Nuova task…» in cima --- */
 .nuovarapida{display:block;width:calc(100% - 2 * var(--s3));margin:0 var(--s3) var(--s2);min-height:40px}
+.rigamic{display:flex;align-items:center;gap:8px;margin:0 var(--s3) var(--s2)}
+.rigamic .nuovarapida{flex:1 1 auto;min-width:0;width:auto;margin:0}
 
 /* --- la Dieta --- */
 .dfisso{display:block;font-size:11.5px;color:var(--muted)}
@@ -2097,8 +2099,10 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 
 /* ---------- i microfoni delle sezioni, la sveglia ---------- */
 
-/* il microfono piccolo: stessa icona di quello centrale */
-.micpic{flex:0 0 auto;width:36px;height:36px;padding:0;border:0;border-radius:50%;
+/* Il microfono piccolo: la stessa icona di quello centrale, un cerchio col
+   bordo colorato, mai una scritta accanto. 36 px in una testata, 40 px accanto
+   a un campo; sempre l'ultimo a destra della sua riga. */
+.micpic{flex:0 0 auto;width:36px;height:36px;padding:0;border-radius:50%;
   display:inline-flex;align-items:center;justify-content:center;
   background:none;color:var(--accent);border:2px solid var(--accent)}
 .micpicico{width:18px;height:18px;display:block}

@@ -1,13 +1,14 @@
 /* G Work — i microfoni delle sezioni, il rapporto del workout, l'ora vera
    della sveglia.
-   - Un microfono piccolo nella Raccolta, nelle Idee, nelle Storie, nel
-     pannello Workout e nel rapporto del blocco del workout. Ognuno manda il
-     dettato con la sua «origine»: il modello fa solo le azioni di quella
-     sezione (GWVoce.AMBITI). Il microfono centrale resta per tutto.
-   - Il rapporto del workout: nel blocco del workout, linguetta Rapporto. Si
-     stampa la scheda del giorno (con i cambi di quel giorno); si dice se e'
-     stata seguita o cosa e' cambiato. Va nel registro del giorno come gli
-     altri rapporti, quindi nello Storico.
+   - Un microfono piccolo nella Raccolta, nelle Idee, nelle Storie e nel
+     pannello Workout. Ognuno manda il dettato con la sua «origine»: il
+     modello fa solo le azioni di quella sezione (GWVoce.AMBITI). Il microfono
+     centrale resta per tutto.
+   - Il rapporto del workout: nel blocco del workout, linguetta Rapporto, con
+     lo stesso modulo della sessione (paintRapporto in app.js). Si vede la
+     scheda del giorno (con i cambi di quel giorno); si dice se e' stata
+     seguita o cosa e' cambiato. Va nel registro del giorno come gli altri
+     rapporti, quindi nello Storico.
    - La sveglia: accanto all'ora fissa, un campo con l'ora vera (logs.sveglia).
    Script normale caricato dopo voce-ui.js: usa le sue funzioni (avviaMic,
    eseguiFrase, eserciziScheda, blocchiDi, copia...) e quelle di app.js. */
@@ -42,38 +43,40 @@ function ambitoDa(origine) {
 
 /* --------------------------------------------------- i microfoni piccoli --- */
 
-/* Un microfono piccolo: origine() dice da dove detta, al momento del tocco. */
-function micPiccolo(origine, etichetta) {
+/* Un microfono piccolo: origine() dice da dove detta, al momento del tocco.
+   posto: il nome del suo posto (uno per sezione), per ritrovarlo se la
+   sezione si ridisegna mentre registra. */
+function micPiccolo(origine, etichetta, posto) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'micpic';
-  b.setAttribute('aria-label', etichetta);
   b.title = etichetta;
+  b.dataset.posto = posto;
   b.innerHTML = '<span class="micpicico" aria-hidden="true">' + MIC_SVG + '</span>';
   b.addEventListener('click', ev => {
     ev.stopPropagation();
-    if (reg) { fermaMic(); return; }
-    const o = origine();
-    b.dataset.origine = o;
-    avviaMic(o);
+    if (reg) { if (mioMic(b)) fermaMic(); return; }
+    avviaMic(origine(), null, b);
   });
   b._origine = origine;
+  b._chiave = origine;       /* se cambia mentre registra (un'altra idea, un'altra storia), si ferma */
+  b._etichetta = etichetta;
   paintUnMic(b);
   return b;
 }
 
 function paintUnMic(b) {
-  const o = b._origine ? b._origine() : '';
-  b.dataset.origine = o;
-  const mio = !!(reg && reg.origine === o);
+  if (fermaSeCambiato(b)) return;
+  const mio = mioMic(b);
   b.classList.toggle('registra', mio);
-  b.classList.toggle('lavora', !reg && lavorando);
+  b.classList.toggle('lavora', !reg && occupato());
   b.disabled = !!(reg && !mio);
+  b.setAttribute('aria-label', mio ? 'Ferma la registrazione' : b._etichetta || '');
 }
 
-/* chiamata da paintMic() di voce-ui.js */
+/* chiamata da paintMic() di voce-ui.js; il microfono del rapporto ha il suo disegno */
 function paintMicSezioni() {
-  for (const b of document.querySelectorAll('.micpic')) paintUnMic(b);
+  for (const b of document.querySelectorAll('.micpic')) if (b.id !== 'sesMic') paintUnMic(b);
 }
 
 /* --- la Raccolta: accanto a «Nuova task…» --- */
@@ -84,15 +87,16 @@ function paintMicSezioni() {
   riga.className = 'rigamic';
   campo.parentNode.insertBefore(riga, campo);
   riga.appendChild(campo);
-  riga.appendChild(micPiccolo(() => 'raccolta', 'Detta le task'));
+  riga.appendChild(micPiccolo(() => 'raccolta', 'Detta le task', 'raccolta'));
 })();
 
 /* --- Idee e Storie: in testa alla sezione (o accanto a «← Idee») --- */
-function mettiMicSezione(box, origine, etichetta) {
+function mettiMicSezione(box, origine, etichetta, posto) {
   if (!box || box.querySelector('.micpic')) return;
   const testa = box.querySelector('.sttesta');
-  const m = micPiccolo(origine, etichetta);
-  if (testa) { const h = testa.querySelector('.sttit'); h.after(m); return; }
+  const m = micPiccolo(origine, etichetta, posto);
+  /* sempre l'ultimo a destra della sua riga */
+  if (testa) { testa.appendChild(m); return; }
   const primo = box.firstElementChild;
   if (!primo) return;
   const riga = el('div', 'sttesta');
@@ -104,14 +108,14 @@ if (typeof paintIdee === 'function') {
   const prima = paintIdee;
   paintIdee = function () {
     prima.apply(this, arguments);
-    mettiMicSezione($('ideeVista'), () => 'idee' + (ideaAperta ? ':' + ideaAperta : ''), 'Detta un\'idea, o cambia quella aperta');
+    mettiMicSezione($('ideeVista'), () => 'idee' + (ideaAperta ? ':' + ideaAperta : ''), 'Detta un\'idea, o cambia quella aperta', 'idee');
   };
 }
 if (typeof paintStorie === 'function') {
   const prima = paintStorie;
   paintStorie = function () {
     prima.apply(this, arguments);
-    mettiMicSezione($('storieVista'), () => 'storie' + (storiaAperta ? ':' + storiaAperta : ''), 'Detta una storia, o cambia quella aperta');
+    mettiMicSezione($('storieVista'), () => 'storie' + (storiaAperta ? ':' + storiaAperta : ''), 'Detta una storia, o cambia quella aperta', 'storie');
   };
 }
 
@@ -123,7 +127,7 @@ if (typeof paintStorie === 'function') {
     const k = dayKey(today());
     const b = blocchiDi(k).find(x => x.slot != null);
     return 'workout:' + k + ':' + (b ? b.slot : '');
-  }, 'Detta il rapporto del workout o un cambio degli esercizi');
+  }, 'Detta il rapporto del workout o un cambio degli esercizi', 'workout');
   m.id = 'wMic';
   tab.after(m);
   const vecchia = setTab;

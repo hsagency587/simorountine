@@ -600,7 +600,11 @@ async function eseguiFrase(frase, origine, opz) {
 /* -------------------------------------------- l'audio in attesa e i giri --- */
 
 let attesa = [];            /* gli audio in IndexedDB (senza i byte), per disegnare */
-let lavorando = false;
+let lavorando = false;      /* la coda dell'audio sta lavorando un dettato */
+let scritti = 0;            /* i rapporti scritti a mano che il modello sta leggendo */
+/* «Lavoro…» sui microfoni: la coda dell'audio o un rapporto scritto. I due
+   non si toccano: uno scritto che finisce non spegne la coda. */
+const occupato = () => lavorando || scritti > 0;
 
 async function rileggiAttesa() {
   try { attesa = (await GWVoce.audio.tutti()).map(x => ({ id: x.id, byte: x.byte, stato: x.stato, errore: x.errore, testo: x.testo, quando: x.quando, origine: x.origine })); }
@@ -748,29 +752,49 @@ function statoVoce() {
 const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
   + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
 
-let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream } */
+let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream, origine, sessione, bottone, posto, chiave } */
+
+/* Il microfono che sta registrando e' questo bottone? Uno solo diventa rosso:
+   quello toccato. Un bottone ridisegnato nello stesso posto (Idee, Storie)
+   prende il posto del vecchio. */
+function mioMic(b) {
+  if (!reg || !b) return false;
+  if (reg.bottone === b) return true;
+  if (reg.posto && b.dataset.posto === reg.posto && !(reg.bottone && reg.bottone.isConnected)) { reg.bottone = b; return true; }
+  return false;
+}
+/* Si ferma da se' se quello che il microfono aveva davanti e' cambiato
+   (un'altra idea, un'altra storia, un'altra sessione, la finestra chiusa).
+   L'audio parte lo stesso, con l'origine presa all'inizio. */
+function fermaSeCambiato(b) {
+  if (!mioMic(b) || !b._chiave) return false;
+  if (reg.chiave === b._chiave()) return false;
+  fermaMic();
+  return true;
+}
+const tempoReg = () => { const s = Math.floor((Date.now() - reg.inizio) / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
 
 function paintMic() {
   paintMicSessione();
   const m = $('mic');
   if (!m) return;
   m.classList.toggle('registra', !!reg);
-  m.classList.toggle('lavora', !reg && lavorando);
+  m.classList.toggle('lavora', !reg && occupato());
   const t = m.querySelector('.mict');
   if (reg) {
-    const s = Math.floor((Date.now() - reg.inizio) / 1000);
-    t.textContent = Math.floor(s / 60) + ':' + pad(s % 60);
+    t.textContent = tempoReg();
     m.setAttribute('aria-label', 'Ferma la registrazione');
   } else {
-    t.textContent = lavorando ? '…' : '';
+    t.textContent = occupato() ? '…' : '';
     m.setAttribute('aria-label', 'Detta un comando');
   }
   if (typeof paintMicSezioni === 'function') paintMicSezioni();
 }
 
 /* origine: 'mic' (il microfono centrale), 'sessione' (il rapporto della sessione)
-   o quella di un microfono di sezione; sessione: la sessione aperta, per il rapporto */
-async function avviaMic(origine, sessione) {
+   o quella di un microfono di sezione; sessione: la sessione aperta, per il
+   rapporto; bottone: il microfono toccato (solo quello diventa rosso) */
+async function avviaMic(origine, sessione, bottone) {
   if (reg) { fermaMic(); return; }
   if (typeof origine !== 'string') origine = 'mic';
   if (!navigator.mediaDevices || !window.MediaRecorder) { mostraUndo('Questo browser non registra l\'audio.', null, null, 6000); return; }
@@ -780,7 +804,9 @@ async function avviaMic(origine, sessione) {
   const tipi = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const tipo = tipi.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
-  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null, origine: origine, sessione: sessione || null };
+  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null, origine: origine, sessione: sessione || null,
+          bottone: bottone || null, posto: bottone ? bottone.dataset.posto || '' : '',
+          chiave: bottone && bottone._chiave ? bottone._chiave() : '' };
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) reg && reg.pezzi.push(ev.data); };
   rec.onstop = () => {
     const r = reg;
