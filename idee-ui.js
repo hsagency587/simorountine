@@ -269,7 +269,8 @@ function ideaInTask(id, bottone) {
 function ideaDiventaTask(id, dove) {
   const i = ideaDi(id);
   if (!i) return null;
-  const x = nuovaTask(String(i.titolo).slice(0, 120), dove ? dove.k : null, dove ? dove.g : null);
+  /* il titolo resta com'e': «3 video per il sito» non diventa «video per il sito» con q 3 */
+  const x = nuovaTask(String(i.titolo).slice(0, 120), dove ? dove.k : null, dove ? dove.g : null, true);
   if (!x) return null;
   x.desc = String(i.testo_ordinato || '').slice(0, 4000);
   const prima = copia(i);

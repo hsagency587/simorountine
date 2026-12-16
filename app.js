@@ -1305,8 +1305,9 @@ function centraCampo(inp) {
 }
 
 /* Una task nuova dal testo: nome e numero letti dalla stessa regola (5.4). */
-function nuovaTask(testo, k, g) {
-  const q = GWQuantita.leggi(testo);
+function nuovaTask(testo, k, g, intero) {
+  /* intero: il titolo resta com'e' (un'idea che diventa task), senza leggere il numero */
+  const q = intero ? { nome: String(testo || '').trim(), q: null } : GWQuantita.leggi(testo);
   if (!q.nome) return null;
   const x = { id: newId(), creata: new Date().toISOString(), nome: q.nome, desc: '', rank: 'B',
               cliente: null, giorno: k || null, gws: k != null && g != null ? [g] : null };

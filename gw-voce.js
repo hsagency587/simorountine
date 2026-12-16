@@ -201,7 +201,7 @@
   };
   const DESCR_AMBITO = {
     raccolta: 'il microfono della Raccolta: solo task (nuove, spostate, fatte, tolte). Senza giorno detto, la task va nella raccolta.',
-    idee: 'il microfono delle Idee: solo idee nuove, da aggiornare, da trasformare in task o da chiudere.',
+    idee: 'il microfono delle Idee: solo idee nuove, da aggiornare, da trasformare in task (la task va nella Raccolta) o da chiudere.',
     storie: 'il microfono delle Storie: solo storie nuove o da cambiare.',
     workout: 'il microfono del Workout: solo il rapporto del workout e i cambi degli esercizi.'
   };
@@ -243,8 +243,6 @@
               fatto: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, q: { type: 'integer' }, task_id: { type: 'string', description: 'la task del blocco o della raccolta che corrisponde' } }, required: ['nome'] } },
               titolo: { type: 'string' },
               testo_ordinato: { type: 'string' },
-              progetto: { type: 'string' },
-              tag: { type: 'array', items: { type: 'string' } },
               punti: { type: 'array', items: { type: 'string' } },
               idea_id: { type: 'string' },
               aggiunta_ordinata: { type: 'string' },
@@ -288,13 +286,14 @@
     '- «ho fatto i due follow up ma 40 outreach», «nella sessione ho fatto…», «rapporto: …» → una sola azione rapporto.',
     '- fatto = un elemento per ogni cosa fatta: nome, q = il numero fatto davvero (se lo dice), task_id = la task che corrisponde. Cerca prima fra le task del blocco, poi nella raccolta: se nomina una task della raccolta, metti il suo task_id (verra\' portata nel blocco). Se non corrisponde a nessuna task, niente task_id (diventa una task nuova, gia\' fatta). Il nome senza il numero.',
     '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
-    '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Niente frasi lunghe, niente commenti tuoi.',
+    '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Niente frasi lunghe, niente commenti tuoi. Niente ripetizioni: una cosa, una riga.',
+    '- Se il blocco del rapporto e\' «(senza task)» (una routine, un pasto): metti solo punti, con fatto vuoto. Li\' non si creano task.',
     '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri.',
     '- Con rapporto_della_sessione nel contesto, la frase e\' il rapporto di quella sessione: rispondi con l\'azione rapporto, salvo che chieda chiaramente altro.',
     '- Non aggiungere completa_task o togli_task per le cose del rapporto: le fa gia\' il rapporto.',
     '',
     'Idee e storie:',
-    '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; progetto se e\' chiaro; tag al massimo 5; punti = le cose concrete da fare che contiene, se ci sono.',
+    '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; punti = le cose concrete da fare che contiene, se ci sono.',
     '- Aggiungi a un\'idea che c\'e\' (aggiorna_idea) solo se la frase la nomina, oppure se l\'idea e\' di meno di 20 minuti fa e parla della stessa cosa. Nel dubbio crea un\'idea nuova.',
     '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).',
     '- «l\'idea X diventa una task», «fai una task dall\'idea X» → idea_task con idea_id (giorno e tappa_id se dice dove; se no va nella raccolta).',
@@ -302,7 +301,7 @@
     '- Cambiare una storia che c\'e\' (aggiorna_storia, storia_id dal contesto): «aggiungi…», «continua…» → aggiunta_ordinata = il testo da mettere in fondo, pulito. «correggi…», «cambia… in…», «togli…» → testo = la storia intera gia\' corretta, uguale in tutto il resto.',
     '',
     'Rapporto del workout:',
-    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: oggi, salvo che dica ieri.',
+    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: oggi, salvo che dica ieri. Se dice piu\' cose, mettile anche in punti (al massimo 4 righe corte).',
     '- Il rapporto del workout non cambia la scheda: cambia_esercizio solo se chiede di cambiare un esercizio.',
     '',
     'Microfoni delle sezioni:',
@@ -314,7 +313,8 @@
   /* Ogni azione si ricontrolla: gli id devono esistere, i giorni stare fra ieri
      e fra 60 giorni. ctx = { oggi, blocchi(k) → [{id, task}], task: Set id,
      sess: Set id, categorie: Set id, clienti: Set id, idee: Set id,
-     pasti: Set id, schede: { scheda_id: Set esercizio_id } }.
+     pasti: Set id, schede: { scheda_id: Set esercizio_id }, ambito?,
+     sessione?: { giorno, tappa_id } (il rapporto della sessione aperta) }.
      Torna { buone: [], scartate: [{ azione, motivo }] }. */
   function controlla(azioni, ctx) {
     const buone = [], scartate = [];
@@ -394,18 +394,29 @@
           if (typeof a.testo !== 'string') { no(a, 'manca il pasto'); continue; }
           if (g != null && !giornoOk(g)) { no(a, 'giorno fuori dal programma'); continue; }
           break;
-        case 'rapporto':
-          if (!giornoOk(g || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
-          if (!Array.isArray(a.fatto) || !a.fatto.length) { no(a, 'niente di fatto'); continue; }
-          if ((a.tappe_id || []).some(id => !blocco(g || ctx.oggi, id))) { no(a, 'blocco che non c\'e\''); continue; }
+        case 'rapporto': {
+          /* dettato o scritto dentro una sessione aperta: senza giorno e
+             senza blocco valgono quelli della sessione, non oggi */
+          const ses = ctx.sessione && ctx.sessione.giorno && ctx.sessione.tappa_id ? ctx.sessione : null;
+          if (ses && !a.giorno) a.giorno = ses.giorno;
+          if (ses && !(Array.isArray(a.tappe_id) && a.tappe_id.length)) a.tappe_id = [ses.tappa_id];
+          const k = a.giorno || ctx.oggi;
+          if (!giornoOk(k)) { no(a, 'giorno fuori dal programma'); continue; }
+          if ((a.tappe_id || []).some(id => !blocco(k, id))) { no(a, 'blocco che non c\'e\''); continue; }
           /* una task_id inventata non si scarta l'azione: si toglie l'id e
              la cosa fatta diventa una task nuova */
-          a.fatto = a.fatto.filter(x => x && String(x.nome || '').trim())
+          a.fatto = (Array.isArray(a.fatto) ? a.fatto : []).filter(x => x && String(x.nome || '').trim())
             .map(x => (x.task_id && !ctx.task.has(x.task_id) ? Object.assign({}, x, { task_id: undefined }) : x));
-          if (!a.fatto.length) { no(a, 'niente di fatto'); continue; }
+          /* senza cose fatte il rapporto vale lo stesso se ha i punti
+             (un blocco senza task: una routine, un pasto) */
+          const punti = (Array.isArray(a.punti) ? a.punti : []).filter(x => String(x || '').trim());
+          if (!a.fatto.length && !punti.length) { no(a, 'niente di fatto'); continue; }
           break;
+        }
         case 'idea_task':
           if (!ctx.idee.has(a.idea_id)) { no(a, 'idea che non c\'e\''); continue; }
+          /* dal microfono delle Idee la task va sempre nella Raccolta */
+          if (ctx.ambito === 'idee') { delete a.giorno; delete a.tappa_id; break; }
           if (g != null || a.tappa_id != null) {
             if (!giornoOk(g)) { no(a, 'giorno fuori dal programma'); continue; }
             const b = blocco(g, a.tappa_id);
@@ -574,7 +585,7 @@
   /* un id che comincia dalla data locale, cosi' il mese si legge dall'id */
   const nuovoId = (k, p) => (p || '') + k + '-' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
 
-  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, AMBITI, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
+  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, AMBITI, DESCR_AMBITO, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
                    norma, minuti, ora, sposta, nelProgramma, giorniNominati, parlaDiCorpo, somiglianza,
                    scegliRaccolta, contesto, controlla, trascrivi, capisci, leggiFoto, controllaAudio,
                    estensione, audio, foto, nuovoId, chiave };

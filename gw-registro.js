@@ -136,26 +136,7 @@
     return p.slice(0, MAX_PUNTI);
   }
 
-  /* PROVVISORIO: serve ancora alla tabella vecchia, si toglie con lei */
-  function confronto(r) {
-    const righe = [];
-    const per = new Map();
-    for (const p of r.previsto || []) {
-      const k = norma(p.nome);
-      const x = { nome: p.nome, previsto: p.q, fatto: null };
-      per.set(k, x); righe.push(x);
-    }
-    for (const f of r.fatto || []) {
-      const k = norma(f.nome);
-      const x = per.get(k);
-      if (x) x.fatto = (x.fatto || 0) + (f.q || 1);
-      else { const n = { nome: f.nome, previsto: null, fatto: f.q || 1 }; per.set(k, n); righe.push(n); }
-    }
-    for (const x of righe) x.diverso = x.previsto !== x.fatto;
-    return righe;
-  }
-
-  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, confronto, norma, frasi, puntiDi, MAX_PUNTI };
+  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, norma, frasi, puntiDi, MAX_PUNTI };
   root.GWRegistro = GWRegistro;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWRegistro;
 })(typeof window !== 'undefined' ? window : globalThis);

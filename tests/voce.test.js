@@ -170,3 +170,72 @@ test('controlli dei microfoni: fuori dalla sezione si scarta; rapporto_workout e
   assert.equal(no.scartate.length, 5);
   assert.ok(V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Fascia 1', seguita: false, testo: 'solo 3 serie' }], ctx).buone.length === 1);
 });
+
+test('rapporto in un blocco senza task: bastano i punti; senza cose fatte e senza punti si scarta', () => {
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => k === OGGI ? [{ id: 's1', da: 540, a: 660, task: true }, { id: 'mr', da: 405, a: 450, task: false }] : [],
+    task: new Set(['t1']), sess: new Set(), categorie: new Set(), clienti: new Set(),
+    idee: new Set(), pasti: new Set(), schede: {}
+  };
+  const r = V.controlla([
+    { tipo: 'rapporto', giorno: OGGI, tappe_id: ['mr'], fatto: [], punti: ['Meditazione 10 minuti', 'Niente doccia fredda'] },
+    { tipo: 'rapporto', giorno: OGGI, tappe_id: ['mr'], punti: ['Stretching'] },
+    { tipo: 'rapporto', giorno: OGGI, tappe_id: ['mr'], fatto: [], punti: ['  ', ''] },
+    { tipo: 'rapporto', giorno: OGGI, tappe_id: ['mr'] }
+  ], ctx);
+  assert.equal(r.buone.length, 2, 'con i punti vale anche senza cose fatte');
+  assert.deepEqual(r.buone[1].fatto, [], 'fatto diventa una lista vuota, non manca');
+  assert.deepEqual(r.scartate.map(s => s.motivo), ['niente di fatto', 'niente di fatto']);
+});
+
+test('rapporto dalla sessione aperta: senza giorno e senza blocco valgono quelli della sessione, non oggi', () => {
+  const IERI = '2026-12-15';
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => k === IERI ? [{ id: 'cw', da: 840, a: 960, task: true }] : [{ id: 's1', da: 540, a: 660, task: true }],
+    task: new Set(), sess: new Set(), categorie: new Set(), clienti: new Set(),
+    idee: new Set(), pasti: new Set(), schede: {},
+    sessione: { giorno: IERI, tappa_id: 'cw' }
+  };
+  const r = V.controlla([{ tipo: 'rapporto', fatto: [{ nome: 'Preventivo' }] }], ctx);
+  assert.equal(r.buone.length, 1);
+  assert.equal(r.buone[0].giorno, IERI);
+  assert.deepEqual(r.buone[0].tappe_id, ['cw']);
+  /* il giorno e il blocco detti dal modello restano */
+  const d = V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['s1'], fatto: [{ nome: 'Outreach' }] }], ctx);
+  assert.equal(d.buone[0].giorno, OGGI);
+  assert.deepEqual(d.buone[0].tappe_id, ['s1']);
+  /* senza sessione resta com'era: niente giorno, vale oggi (lo decide l'app) */
+  const s = V.controlla([{ tipo: 'rapporto', fatto: [{ nome: 'Outreach' }] }], Object.assign({}, ctx, { sessione: null }));
+  assert.equal(s.buone[0].giorno, undefined);
+});
+
+test('idea → task dal microfono delle Idee: va sempre nella Raccolta; dal centrale resta il blocco', () => {
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => [{ id: 's1', da: 540, a: 660, task: true }],
+    task: new Set(), sess: new Set(), categorie: new Set(), clienti: new Set(),
+    idee: new Set(['i1']), pasti: new Set(), schede: {}
+  };
+  const az = () => [{ tipo: 'idea_task', idea_id: 'i1', giorno: OGGI, tappa_id: 's1' }];
+  const idee = V.controlla(az(), Object.assign({}, ctx, { ambito: 'idee' }));
+  assert.equal(idee.buone.length, 1);
+  assert.ok(!('giorno' in idee.buone[0]) && !('tappa_id' in idee.buone[0]), 'niente giorno e niente blocco');
+  /* anche con un blocco inventato: non si scarta, va nella Raccolta */
+  const inv = V.controlla([{ tipo: 'idea_task', idea_id: 'i1', giorno: OGGI, tappa_id: 'zz' }], Object.assign({}, ctx, { ambito: 'idee' }));
+  assert.equal(inv.buone.length, 1);
+  const centro = V.controlla(az(), ctx);
+  assert.equal(centro.buone[0].tappa_id, 's1');
+  assert.match(V.DESCR_AMBITO.idee, /la task va nella Raccolta/);
+});
+
+test('il modello non crea piu\' progetto e tag; le istruzioni chiedono punti senza ripetizioni', () => {
+  const campi = V.STRUMENTO.input_schema.properties.azioni.items.properties;
+  assert.ok(!('progetto' in campi) && !('tag' in campi));
+  assert.ok('punti' in campi);
+  assert.ok(!/progetto se|tag al massimo/.test(V.ISTRUZIONI));
+  assert.match(V.ISTRUZIONI, /Niente ripetizioni: una cosa, una riga\./);
+  assert.match(V.ISTRUZIONI, /al massimo 4 righe corte/);
+  assert.match(V.ISTRUZIONI, /«\(senza task\)»/);
+});

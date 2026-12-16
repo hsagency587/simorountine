@@ -91,6 +91,7 @@ function ctxControlli(oggi, ambito) {
     pasti: new Set(PASTI.map(p => p.id)),
     schede: schede,
     ambito: ambito ? ambito.tipo : null,
+    sessione: ambito && ambito.sessione ? ambito.sessione : null,
     storie: new Set(typeof storieDati !== 'undefined' ? storieDati.indice.filter(v => !v.tolto).map(v => v.id) : [])
   };
 }
@@ -353,7 +354,7 @@ function eseguiAzione(a, f, frase) {
       const ora = new Date().toISOString();
       const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid), ora: ora,
                   previsto: esito.previsto, fatto: esito.fatto, testo: frase, agg: ora, voce: true };
-      const punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, 8);
+      const punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
       if (punti.length) r.punti = punti;
       if (esito.tolte.length) r.tolte = esito.tolte;
       rapporti[k] = (rapporti[k] || []).concat([r]);
@@ -408,6 +409,8 @@ function eseguiAzione(a, f, frase) {
      Raccolta e il giorno le ricorda come mancate (riga grigia; domani sono fra
      le «rimaste ieri»).
    Un giorno chiuso alle spunte non cambia: resta solo il registro.
+   Un blocco senza task (una routine, un pasto) non ne prende: li' il rapporto
+   non crea, non sposta e non toglie niente; restano le cose fatte e i punti.
    Torna { previsto, fatto, tolte }. */
 function rapportoNelBlocco(k, bl, a, f) {
   const figli = childrenOf(k);
@@ -416,11 +419,12 @@ function rapportoNelBlocco(k, bl, a, f) {
   const previsto = GWRegistro.previsto(nel.map(o => o.x));
   const qDi = v => Number.isInteger(v) && v > 0 && v <= GWQuantita.MAX ? v : null;
   const fatto = [], tolte = [];
-  if (!isEditable(k)) {
+  /* la casa delle task nuove o portate dentro: il primo blocco con le task */
+  const casa = bl.find(b => routineFor(k)[b.i].gws != null) || null;
+  if (!isEditable(k) || !casa) {
     for (const v of a.fatto) fatto.push({ nome: String(v.nome).trim(), q: qDi(v.q) || 1 });
     return { previsto: previsto, fatto: fatto, tolte: tolte };
   }
-  const casa = bl[0];
   const g0 = routineFor(k)[casa.i].gws;
   const nominate = new Set();
   for (const v of a.fatto) {
