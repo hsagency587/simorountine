@@ -9,7 +9,7 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fonteDa, ctxDa, valuta, FILE_GIORNATA, FILE_FRASI } from '../strumenti/prova-voce.mjs';
+import { fonteDa, ctxDa, ctxFrase, valuta, FILE_GIORNATA, FILE_FRASI } from '../strumenti/prova-voce.mjs';
 
 const require = createRequire(import.meta.url);
 const V = require('../gw-voce.js');
@@ -79,9 +79,9 @@ async function finto(nome, o) {
   return f;
 }
 
-test('i file della prova: 40 frasi numerate, ogni tipo di azione c\'è almeno una volta', () => {
-  assert.equal(FRASI.length, 40);
-  assert.deepEqual(FRASI.map(f => f.n), Array.from({ length: 40 }, (_, i) => i + 1));
+test('i file della prova: 42 frasi numerate, ogni tipo di azione c\'è almeno una volta', () => {
+  assert.equal(FRASI.length, 42);
+  assert.deepEqual(FRASI.map(f => f.n), Array.from({ length: 42 }, (_, i) => i + 1));
   const tipi = new Set(FRASI.flatMap(f => f.atteso.map(a => a.tipo)));
   for (const t of V.TIPI) assert.ok(tipi.has(t), 'manca una frase per ' + t);
   assert.equal(giornata.raccolta.length, 40);
@@ -121,7 +121,7 @@ test('ogni atteso passa i controlli di gw-voce.js (gli id esistono)', () => {
   for (const f of FRASI) {
     for (const lista of [f.atteso, ...(f.oppure || [])]) {
       const azioni = lista.map(a => Object.assign({}, LIBERI[a.tipo] || {}, vero(a)));
-      const r = V.controlla(azioni, ctx);
+      const r = V.controlla(azioni, ctxFrase(ctx, f));
       assert.deepEqual(r.scartate, [], 'frase ' + f.n);
       assert.ok(valuta(f, r.buone, giornata.oggi).ok, 'frase ' + f.n);
     }
@@ -151,13 +151,13 @@ test('il confronto: maiuscole, accenti, ore, ~, null, liste, tipi in più, esatt
   assert.ok(!valuta(o, [{ tipo: 'metti_tappa_giorno' }]).ok);
 });
 
-test('lo script con il fetch finto giusto: 40 su 40 per tutti e due i modelli, la chiave mai scritta', async () => {
+test('lo script con il fetch finto giusto: 42 su 42 per tutti e due i modelli, la chiave mai scritta', async () => {
   const uscita = path.join(cartella, 'giusto.md');
   const r = await lancia(['--stdin', '--fetch-finto', await finto('giusto.mjs'), '--uscita', uscita], CHIAVE + '\n');
   assert.equal(r.code, 0, r.err);
   const md = await readFile(uscita, 'utf8');
-  assert.match(md, /\| sonnet \(`claude-sonnet-5-5`\) \| 40 \/ 40 \|/);
-  assert.match(md, /\| haiku \(`claude-haiku-5-5`\) \| 40 \/ 40 \|/);
+  assert.match(md, /\| sonnet \(`claude-sonnet-5-5`\) \| 42 \/ 42 \|/);
+  assert.match(md, /\| haiku \(`claude-haiku-5-5`\) \| 42 \/ 42 \|/);
   assert.match(md, /## Sbagliate — sonnet \(0\)/);
   assert.ok(!md.includes(CHIAVE) && !r.out.includes(CHIAVE) && !r.err.includes(CHIAVE));
 });
@@ -167,7 +167,7 @@ test('lo script con una risposta sbagliata: la conta e la scrive nel rapporto', 
   const r = await lancia(['--stdin', '--modelli', 'haiku', '--fetch-finto', await finto('sbagliato.mjs', { sbagliata: 12 }), '--uscita', uscita], CHIAVE);
   assert.equal(r.code, 0, r.err);
   const md = await readFile(uscita, 'utf8');
-  assert.match(md, /\| haiku \(`claude-haiku-5-5`\) \| 39 \/ 40 \|/);
+  assert.match(md, /\| haiku \(`claude-haiku-5-5`\) \| 41 \/ 42 \|/);
   assert.ok(!md.includes('sonnet'));
   assert.match(md, /## Sbagliate — haiku \(1\)/);
   assert.ok(md.includes('### 12. «' + FRASI[11].frase + '»'));
@@ -199,7 +199,7 @@ test('lo script: 429 → aspetta e riprova una volta; --solo; chiave rifiutata; 
   assert.equal(mod.code, 1);
   assert.match(mod.err, /Modello sconosciuto/);
 
-  const fuori = await lancia(['--stdin', '--solo', '41', '--fetch-finto', await finto('giusto3.mjs'), '--uscita', uscita], CHIAVE);
+  const fuori = await lancia(['--stdin', '--solo', '43', '--fetch-finto', await finto('giusto3.mjs'), '--uscita', uscita], CHIAVE);
   assert.equal(fuori.code, 1);
-  assert.match(fuori.err, /numero 41/);
+  assert.match(fuori.err, /numero 43/);
 });

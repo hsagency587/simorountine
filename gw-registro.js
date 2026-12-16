@@ -28,6 +28,7 @@
     if (fatte.length || mancate.length) g.task = { fatte: fatte.slice(), mancate: mancate.slice() };
     if (s.rapporti[k] && s.rapporti[k].length) g.rapporti = s.rapporti[k].slice();
     if (s.voce && s.voce[k] && s.voce[k].length) g.voce = s.voce[k].slice();
+    if (s.sveglie && s.sveglie[k]) g.sveglia = String(s.sveglie[k]);
     if (!Object.keys(g).length && !s.agg[k]) return null;
     g.agg = s.agg[k] || new Date(0).toISOString();
     return g;
@@ -44,13 +45,14 @@
     set(s.mancate, g.task && g.task.mancate ? g.task.mancate.slice() : null);
     set(s.rapporti, g.rapporti ? g.rapporti.slice() : null);
     if (s.voce) set(s.voce, g.voce ? g.voce.slice() : null);
+    if (s.sveglie) { if (g.sveglia) s.sveglie[k] = String(g.sveglia); else delete s.sveglie[k]; }
     s.agg[k] = g.agg;
   }
 
   /* I giorni di un mese che hanno qualcosa (o un agg) */
   function mese(s, m) {
     const giorni = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.agg])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.sveglie, s.agg])
       for (const k of Object.keys(mappa || {})) if (k.slice(0, 7) === m) giorni.add(k);
     const out = {};
     for (const k of Array.from(giorni).sort()) {
@@ -63,7 +65,7 @@
   /* I mesi che hanno almeno un giorno */
   function mesi(s) {
     const set = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.sveglie])
       for (const k of Object.keys(mappa || {})) set.add(k.slice(0, 7));
     return Array.from(set).sort();
   }

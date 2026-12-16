@@ -1,5 +1,5 @@
 {
-  "nota": "Le 40 frasi della prova della voce (piano 6.1 punto 12). Prese dal dettato vero di Simone (G Work - Le funzioni che voglio.md, tabella del Checkpoint 2) e da sue varianti, con gli errori di Whisper («tasca» = task, «autrici»/«autrich» = Outreach / Loom, «follow app» = follow up). La giornata è quella di prova-voce-giornata.json: mercoledì 16 dicembre 2026 alle 15:10.",
+  "nota": "Le 42 frasi della prova della voce (piano 6.1 punto 12). Prese dal dettato vero di Simone (G Work - Le funzioni che voglio.md, tabella del Checkpoint 2) e da sue varianti, con gli errori di Whisper («tasca» = task, «autrici»/«autrich» = Outreach / Loom, «follow app» = follow up). La giornata è quella di prova-voce-giornata.json: mercoledì 16 dicembre 2026 alle 15:10.",
   "come_si_legge": [
     "atteso: le azioni giuste, solo con i campi che contano. Passa se ognuna ha una sua azione fra quelle che passano i controlli, e se non arrivano azioni di un tipo che non c'è nell'atteso.",
     "Le parole si confrontano senza maiuscole, accenti, spazi e segni. Una parola che comincia con ~ basta che ci sia dentro (\"~salmone\").",
@@ -351,6 +351,26 @@
       ],
       "esatte": true,
       "perche": "frase poco chiara: una domanda, non si fa niente a caso"
+    },
+    {
+      "n": 41,
+      "frase": "fatta la scheda, tutto uguale tranne lo squat che ne ho fatte solo tre serie",
+      "ambito": { "tipo": "workout", "giorno": "2026-12-16", "scheda_id": "Fascia 1" },
+      "atteso": [
+        { "tipo": "rapporto_workout", "scheda_id": "Fascia 1", "seguita": false, "testo": "~squat" }
+      ],
+      "esatte": true,
+      "perche": "il rapporto del workout dal suo microfono: cosa è cambiato rispetto alla scheda"
+    },
+    {
+      "n": 42,
+      "frase": "aggiungi alla fine che poi siamo tornati a casa a piedi sotto la pioggia",
+      "ambito": { "tipo": "storie", "storia": { "id": "s2026-12-16-a1b2c", "titolo": "Il pugile del parco", "testo": "Stamattina alle sei faceva un freddo cane. Al parco ho incontrato un signore anziano con due cani enormi." } },
+      "atteso": [
+        { "tipo": "aggiorna_storia", "storia_id": "s2026-12-16-a1b2c", "aggiunta_ordinata": "~piedi" }
+      ],
+      "esatte": true,
+      "perche": "il microfono delle Storie cambia la storia aperta, non ne crea una nuova"
     }
   ]
 }
