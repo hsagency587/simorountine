@@ -303,26 +303,6 @@ const SETTIMANA = [
   ]
 ];
 
-/* Quello che si e' riscritto a mano nell'editor della routine. Sta in
-   tstore.routine, che nasce dopo questa riga: finche' non c'e', la routine e'
-   quella di fabbrica e basta. Due livelli: il giorno della settimana, che si
-   ripete ogni settimana e sta nel file, e la data singola, che vale solo quel
-   giorno, vince sul giorno della settimana e sta solo nel telefono
-   (routineDate). Con soloGiorno si guarda il primo livello e basta: e' quello
-   che sta sotto una data. */
-function routineOv(k, soloGiorno) {
-  try {
-    const r = tstore.routine || {};
-    const g = (r.giorni || {})[new Date(k + 'T00:00:00').getDay()] || {};
-    const d = (!soloGiorno && routineDate[k]) || {};
-    /* campo per campo: la data cambia solo quello che ha scritto lei */
-    const out = {};
-    for (const id of Object.keys(g)) out[id] = Object.assign({}, g[id]);
-    for (const id of Object.keys(d)) out[id] = Object.assign(out[id] || {}, d[id]);
-    return out;
-  } catch (e) { return {}; }
-}
-
 /* i minuti dalla mezzanotte, scritti come negli orari della routine: 7:30 */
 const oraDa = m => Math.floor(m / 60) + ':' + pad(m % 60);
 
@@ -535,6 +515,7 @@ function tappeDaSettimana(w, wd) {
     visti.add(t.id);
     if (x.nota) t.nota = x.nota;
     if (x.linea) t.linea = true;
+    if (x.cambiata) t.soloOggi = true;          /* un cambio di quella data sola */
     /* la PM e' l'ultimo pasto della giornata: li' si legge quello che nella
        dieta sta alla voce dello snack del pomeriggio */
     if (x.pasto && PASTO_SCELTE.indexOf(x.pasto) >= 0) {
@@ -556,13 +537,30 @@ function tappeDaSettimana(w, wd) {
 
 /* La routine di un giorno: si calcola una volta per giorno della settimana, e
    si rifa' quando la settimana cambia. */
-let rtCache = { w: undefined, per: {} };
-function settimanaCambiata() { rtCache = { w: undefined, per: {} }; }
+let rtCache = { w: undefined, per: {}, date: {} };
+function settimanaCambiata() { rtCache = { w: undefined, per: {}, date: {} }; }
 function routineFor(k) {
   const w = settimana();
-  if (rtCache.w !== w) rtCache = { w: w, per: {} };
+  if (rtCache.w !== w) rtCache = { w: w, per: {}, date: {} };
   const wd = new Date(k + 'T00:00:00').getDay();
+  /* una data con i suoi cambi (overrides/): la sua routine, a parte */
+  const c = typeof cambiDate === 'object' ? cambiDate[k] : null;
+  if (c && c.sess && Object.keys(c.sess).length) {
+    const hit = rtCache.date[k];
+    if (hit && hit.agg === c.agg) return hit.l;
+    const l = tappeDaSettimana(GWDate.applicaCambi(w, c, wd), wd);
+    rtCache.date[k] = { agg: c.agg, l: l };
+    return l;
+  }
   return rtCache.per[wd] || (rtCache.per[wd] = tappeDaSettimana(w, wd));
+}
+
+/* Le sessioni tolte quel giorno solo: si disegnano tratteggiate */
+function saltateDi(k) {
+  const c = typeof cambiDate === 'object' ? cambiDate[k] : null;
+  if (!c || !c.sess) return [];
+  const wd = new Date(k + 'T00:00:00').getDay();
+  return settimana().sess.filter(x => x.day === wd && !x.linea && c.sess[x.id] && c.sess[x.id].via);
 }
 
 
@@ -659,6 +657,7 @@ function setDiario(k, voto, commento) {
   if (!isEditable(k)) return;
   diario[k] = { voto: voto, commento: commento };
   writeStore(DIARIO_KEY, diario);
+  segnaLog(k);
 }
 
 function setCheck(k, id, on) {
@@ -668,6 +667,7 @@ function setCheck(k, id, on) {
   else delete checks[k][id];      /* esistono solo le spunte attive */
   if (Object.keys(checks[k]).length === 0) delete checks[k];
   writeStore(CHECKS_KEY, checks);
+  segnaLog(k);
 }
 
 /* ------------------------------------------------------------ eventi ----- */
@@ -865,12 +865,16 @@ function refreshRecords() {
   if (!loaded) return;            /* prima della lettura non conosco ancora gli eventi */
   for (const k of windowKeys()) {
     const r = tally(k);
-    records[k] = {
+    const nuovo = {
       fatte:       r.done,
       totale:      r.total,
       percentuale: r.total ? Math.round(r.done / r.total * 100) : 0,
       completo:    r.total > 0 && r.done === r.total
     };
+    const prima = JSON.stringify(records[k] || null);
+    records[k] = nuovo;
+    /* nel registro solo un giorno che ha qualcosa, e solo se e' cambiato */
+    if (prima !== JSON.stringify(nuovo) && (r.done > 0 || prima !== 'null')) segnaLog(k);
   }
   writeStore(RECORDS_KEY, records);
 }
@@ -1145,10 +1149,16 @@ const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 
 /* Quello che si legge sotto il nome: il workout o il pasto del piano, e la
    nota scritta sulla sessione. */
-function infoDi(t) {
+function infoDi(t, k) {
   if (!t.pasto || !mostra.d) return '';
   const p = PASTI.find(v => v.pasto === t.pasto);
-  return p ? (tstore.dieta[p.id] || '') : '';
+  if (!p) return '';
+  return GWDate.pastoDel(cambiDate[k || viewKey], p.id, tstore.dieta[p.id] || '').testo;
+}
+/* il pasto di quel giorno e' cambiato solo quel giorno? */
+function pastoSoloOggi(t, k) {
+  const p = t.pasto && PASTI.find(v => v.pasto === t.pasto);
+  return !!p && GWDate.pastoDel(cambiDate[k || viewKey], p.id, '').soloOggi;
 }
 
 /* Il nome che si legge sulla sessione. Su un workout e' il nome della scheda
@@ -1702,6 +1712,7 @@ function goTo(d) {
   view = d;
   viewKey = dayKey(view);
   render();
+  caricaMese(monthKey(viewKey));  /* un mese lontano: i suoi cambi si leggono adesso */
 }
 
 /* E' scattata la mezzanotte con l'app aperta, o ripresa dallo sfondo? Basta
@@ -1834,6 +1845,94 @@ if (!tstore.schede || typeof tstore.schede !== 'object') tstore.schede = {};
 let archivio = readStore(ARCHIVIO_KEY);
 let mancate  = readStore(MANCATE_KEY);
 
+/* ---- Rilascio A: registro dei giorni e cambi di una data sola ----
+   I rapporti (previsto e fatto di un blocco) stanno nel telefono qui, e su
+   GitHub nel registro del mese (logs/). logAgg e' l'ora dell'ultima modifica
+   di ogni giorno. I cambi di una data sola stanno in cambiDate, e su GitHub
+   in overrides/. */
+const RAPPORTI_KEY = 'gwork-rapporti-v1';
+const LOGAGG_KEY   = 'gwork-logagg-v1';
+const OV_KEY       = 'gwork-overrides-v1';
+let rapporti  = readStore(RAPPORTI_KEY);
+let logAgg    = readStore(LOGAGG_KEY);
+let cambiDate = readStore(OV_KEY);
+let salvaAuto = null;             /* il salvataggio automatico, acceso all'avvio */
+
+const regStore = () => ({ checks: checks, records: records, diario: diario, archivio: archivio,
+                          mancate: mancate, rapporti: rapporti, agg: logAgg });
+const deposito = GWFile.Deposito();
+const logMensile = new GWFile.Mensile({
+  prefisso: 'logs/', radice: 'giorni', deposito: deposito,
+  locale: m => GWRegistro.mese(regStore(), m),
+  applica: (k, g) => {
+    GWRegistro.applica(regStore(), k, g);
+    writeStore(CHECKS_KEY, checks); writeStore(RECORDS_KEY, records); writeStore(DIARIO_KEY, diario);
+    writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate);
+    writeStore(RAPPORTI_KEY, rapporti); writeStore(LOGAGG_KEY, logAgg);
+    daRidisegnare = true;
+  },
+  prima: () => assicuraBackup(),
+  messaggio: m => 'registro ' + m
+});
+const ovMensile = new GWFile.Mensile({
+  prefisso: 'overrides/', radice: 'date', deposito: deposito,
+  locale: m => { const o = {}; for (const k of Object.keys(cambiDate)) if (k.slice(0, 7) === m) o[k] = cambiDate[k]; return o; },
+  applica: (k, g) => { cambiDate[k] = g; writeStore(OV_KEY, cambiDate); settimanaCambiata(); daRidisegnare = true; },
+  prima: () => assicuraBackup(),
+  messaggio: m => 'cambi di una data ' + m
+});
+let daRidisegnare = false;
+
+/* Un giorno del registro e' cambiato: prende l'ora e va in coda. */
+function segnaLog(k) {
+  logAgg[k] = new Date().toISOString();
+  writeStore(LOGAGG_KEY, logAgg);
+  logMensile.segna(k);
+  if (salvaAuto) salvaAuto.cambio();
+}
+
+/* Un cambio di una data sola (piano 3.3). cambi = { sess, workout, dieta, nota };
+   un campo vuoto si toglie; una data senza cambi resta con l'agg, cosi' la
+   cancellazione arriva anche alle altre copie. */
+function salvaCambiData(k, cambi) {
+  const c = Object.assign({}, cambiDate[k] || {}, cambi || {});
+  for (const f of ['sess', 'workout', 'dieta']) if (c[f] && !Object.keys(c[f]).length) delete c[f];
+  if (!c.nota) delete c.nota;
+  c.agg = new Date().toISOString();
+  cambiDate[k] = c;
+  writeStore(OV_KEY, cambiDate);
+  settimanaCambiata();
+  ovMensile.segna(k);
+  if (salvaAuto) salvaAuto.cambio();
+}
+
+/* La copia di sicurezza su GitHub: prima di scrivere per la prima volta i file
+   nuovi, il tasks.json di oggi (v55) si copia identico in backup/tasks-v55.json.
+   Una volta sola: se c'e' gia', non si riscrive. */
+const BACKUP_REMOTO_KEY = 'gwork-backupremoto-v1';
+let backupFatto = (() => { try { return localStorage.getItem(BACKUP_REMOTO_KEY) === '1'; } catch (e) { return false; } })();
+let backupInCorso = null;
+function assicuraBackup() {
+  if (backupFatto) return Promise.resolve(true);
+  if (!token) return Promise.resolve(false);
+  if (backupInCorso) return backupInCorso;
+  const fatto = () => { backupFatto = true; try { localStorage.setItem(BACKUP_REMOTO_KEY, '1'); } catch (e) {} return true; };
+  backupInCorso = (async () => {
+    const b = await GWFile.leggiGrezzo('backup/tasks-v55.json');
+    if (b.stato === 'ok') return fatto();
+    if (b.stato !== 'nessuno') return false;
+    const t = await GWFile.leggiGrezzo('tasks.json');
+    if (t.stato === 'nessuno') return fatto();
+    if (t.stato !== 'ok') return false;
+    const w = await GWFile.scriviGrezzo('backup/tasks-v55.json', t.contenuto, null,
+                                        'copia di sicurezza di tasks.json (v55), prima del Rilascio A');
+    if (w.stato === 'ok' || w.stato === 'conflitto') return fatto();
+    return false;
+  })();
+  backupInCorso.then(() => { backupInCorso = null; }, () => { backupInCorso = null; });
+  return backupInCorso;
+}
+
 let token = '';
 try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { /* niente token */ }
 let chiave = '';
@@ -1866,7 +1965,9 @@ const byMenu   = (a, b) => (a.evento ? 0 : 1) - (b.evento ? 0 : 1)
   || a.nome.localeCompare(b.nome);
 
 /* Si schedula da oggi in avanti, dentro la finestra. Ieri no. */
-const canSchedule = k => isEditable(k) && k >= dayKey(today());
+/* Le spunte vanno da ieri a fra 7 giorni (isEditable); le task si mettono
+   fino a fra 60 giorni (piano 3.7). */
+const canSchedule = k => GWDate.inProgramma(k, dayKey(today())) && k >= dayKey(today());
 
 /* Un file arrivato da fuori si prende con le pinze: solo campi noti, nella
    forma attesa. Quello che non torna si ripulisce, non si scarta. */
@@ -1896,6 +1997,9 @@ function validTask(x) {
     creata: typeof x.creata === 'string' ? x.creata : ''
   };
   if (evento) { out.evento = evento; out.ora = typeof x.ora === 'string' ? x.ora : ''; }
+  /* il numero letto dal nome («20 outreach») e l'ora dell'ultima modifica */
+  if (Number.isInteger(x.q) && x.q >= 1 && x.q <= GWQuantita.MAX) out.q = x.q;
+  if (typeof x.agg === 'string' && !isNaN(Date.parse(x.agg))) out.agg = x.agg;
   /* spuntata dal menu' senza giorno: quando, per sapere quando sparisce */
   if (!giorno && !evento && typeof x.fatta === 'string' && !isNaN(Date.parse(x.fatta))) out.fatta = x.fatta;
   return out;
@@ -2088,27 +2192,6 @@ function validRoutine(r) {
   return out;
 }
 
-/* Le modifiche di una data singola sono temporanee: stanno solo in questo
-   telefono e non vanno nel file. Restano finche' servono allo storico di quel
-   giorno, sessanta giorni, poi se ne vanno da sole. */
-const RDATE_KEY = 'gwork-routinedate-v1';
-let routineDate = (() => {
-  const out = {};
-  try {
-    const v = JSON.parse(localStorage.getItem(RDATE_KEY) || '{}') || {};
-    const limite = dayKey(shift(today(), -60));
-    for (const k of Object.keys(v)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < limite) continue;
-      const t = validTappeRt(v[k]);
-      if (Object.keys(t).length) out[k] = t;
-    }
-  } catch (e) { /* nessuna data cambiata */ }
-  return out;
-})();
-function salvaRoutineDate() {
-  try { localStorage.setItem(RDATE_KEY, JSON.stringify(routineDate)); } catch (e) {}
-}
-
 /* Anche quello che sta gia' nel telefono passa dal controllo, non solo quello
    che arriva dal file: cosi' un piano scritto da una versione precedente si
    converte all'apertura invece di restare a meta'. Sta qui e non piu' in alto
@@ -2197,9 +2280,99 @@ function sincronizzaLocale() {
 /* Ogni modifica passa di qui: si segna, e compare Salva. */
 function touch() {
   tstore.dirty = true;
+  stampa();
   saveLocal();
   paintSalva();
   paintSync();
+  if (salvaAuto) salvaAuto.cambio();
+}
+
+/* L'ora dell'ultima modifica (agg) di ogni task e di ogni sezione del file:
+   serve a unire due copie senza perdere niente (gw-unisci.js). Si capisce
+   cosa e' cambiato dall'impronta: un numero ricavato dal contenuto.
+   Con soloImpronte (dopo aver preso una copia da fuori) si rifanno solo le
+   impronte, senza dare l'ora di adesso a quello che e' arrivato. */
+const impronta = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const sezioniFile = () => ({ wk: WK.daFile(tstore.wkPub), dieta: tstore.dieta, limiti: tstore.limiti,
+                             schede: tstore.schede, routine: tstore.routine, clienti: tstore.clienti || null });
+function stampa(soloImpronte) {
+  const ora = new Date().toISOString();
+  const imp = (tstore.impronte && tstore.impronte.t) ? tstore.impronte : { t: {}, s: {} };
+  const nuove = { t: {}, s: {} };
+  if (!tstore.agg || typeof tstore.agg !== 'object') tstore.agg = {};
+  if (!Array.isArray(tstore.tolti)) tstore.tolti = [];
+  const vive = new Set();
+  for (const x of tstore.tasks) {
+    const c = Object.assign({}, x); delete c.agg;
+    const f = impronta(JSON.stringify(c));
+    nuove.t[x.id] = f;
+    vive.add(x.id);
+    if (!x.agg) x.agg = ora;
+    else if (!soloImpronte && imp.t[x.id] !== undefined && imp.t[x.id] !== f) x.agg = ora;
+  }
+  /* una task tornata (Annulla) non e' piu' tolta */
+  tstore.tolti = tstore.tolti.filter(x => !vive.has(x.id));
+  if (!soloImpronte) {
+    for (const id of Object.keys(imp.t)) {
+      if (!vive.has(id)) tstore.tolti.push({ id: id, tolto: true, agg: ora });
+    }
+  }
+  const sez = sezioniFile();
+  for (const k of Object.keys(sez)) {
+    const f = impronta(JSON.stringify(sez[k]));
+    nuove.s[k] = f;
+    /* una sezione senza ora (un file di prima) prende l'ora della migrazione */
+    if (!tstore.agg[k]) { tstore.agg[k] = ora; continue; }
+    if (soloImpronte) continue;
+    if (imp.s[k] !== f) tstore.agg[k] = ora;
+  }
+  tstore.impronte = nuove;
+}
+
+/* Le cancellazioni e le ore arrivate da fuori: solo la forma buona */
+const validTolti = v => (Array.isArray(v) ? v : [])
+  .filter(x => x && typeof x.id === 'string' && x.tolto === true && !isNaN(Date.parse(x.agg)))
+  .map(x => ({ id: x.id, tolto: true, agg: x.agg }));
+function validAgg(v) {
+  const out = {};
+  if (v && typeof v === 'object') for (const k of GWUnisci.SEZIONI) if (typeof v[k] === 'string' && !isNaN(Date.parse(v[k]))) out[k] = v[k];
+  return out;
+}
+
+/* Una sezione presa dalla copia di fuori, nella forma buona */
+function prendiSezione(data, sez) {
+  if (sez === 'wk') {
+    const piano = wkDi(data);
+    if (!wkDaPubblicare()) tstore.wk = WK.valida(piano);
+    tstore.wkPub = piano;
+    delete tstore.workout;
+  }
+  else if (sez === 'dieta')   tstore.dieta = validDieta(data.dieta);
+  else if (sez === 'limiti')  tstore.limiti = validLimiti(data.limiti);
+  else if (sez === 'schede')  tstore.schede = schedeDieta(data);
+  else if (sez === 'routine') { tstore.routine = validRoutine(data.routine); settimanaCambiata(); }
+  else if (sez === 'clienti') { tstore.clienti = validClienti(data.clienti); applicaClienti(tstore.clienti); }
+}
+
+/* La copia del telefono ha modifiche e online ce n'e' un'altra: si uniscono
+   (piano 3.5). Le task per id con l'agg piu' recente, le cancellazioni
+   restano 30 giorni, ogni sezione intera con l'agg piu' recente. */
+function uniscoDaFuori(data) {
+  const aggR = validAgg(data.agg), aggL = tstore.agg || {};
+  /* i clienti prima: una task tiene il suo cliente solo se il cliente esiste */
+  if (GWUnisci.piuNuovo(aggR.clienti, aggL.clienti) || (!tstore.clienti && data.clienti)) prendiSezione(data, 'clienti');
+  const remote = Array.isArray(data.tasks) ? data.tasks.map(validTask).filter(Boolean) : [];
+  const u = GWUnisci.unisciTasks({ tasks: tstore.tasks, tolti: tstore.tolti, agg: {} },
+                                 { tasks: remote, tolti: validTolti(data.tolti), agg: {} });
+  tstore.tasks = u.tasks;
+  tstore.tolti = u.tolti;
+  for (const sez of GWUnisci.SEZIONI) {
+    if (sez === 'clienti') continue;
+    if (GWUnisci.piuNuovo(aggR[sez], aggL[sez])) { prendiSezione(data, sez); tstore.agg[sez] = aggR[sez]; }
+  }
+  if (aggR.clienti && GWUnisci.piuNuovo(aggR.clienti, aggL.clienti)) tstore.agg.clienti = aggR.clienti;
+  migraInfo();
+  stampa(true);
 }
 
 /* A mezzanotte le task lasciate indietro tornano nel serbatoio: il giorno
@@ -2210,6 +2383,7 @@ function tidyTasks() {
   const t0 = dayKey(today());
   const win = windowKeys();
   let changed = false;
+  const toccati = new Set();
 
   tstore.tasks = tstore.tasks.filter(x => {
     /* un evento del calendario vive quanto la finestra, e
@@ -2228,6 +2402,7 @@ function tidyTasks() {
       const k = dayKey(new Date(x.fatta));
       if (!archivio[k]) archivio[k] = [];
       archivio[k].push({ nome: x.nome, rank: x.rank, gws: null });
+      toccati.add(k);
       changed = true;
       return false;
     }
@@ -2236,6 +2411,7 @@ function tidyTasks() {
       if (win.indexOf(x.giorno) >= 0) return true;
       if (!archivio[x.giorno]) archivio[x.giorno] = [];
       archivio[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
+      toccati.add(x.giorno);
       changed = true;
       return false;
     }
@@ -2245,6 +2421,7 @@ function tidyTasks() {
          Il giorno passato la ricorda con la riga grigia, non spuntabile. */
       if (!mancate[x.giorno]) mancate[x.giorno] = [];
       mancate[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
+      toccati.add(x.giorno);
       x.giorno = null; x.gws = null; delete x.fatta; changed = true;
     }
     return true;
@@ -2253,6 +2430,7 @@ function tidyTasks() {
   if (changed) {
     writeStore(ARCHIVIO_KEY, archivio);
     writeStore(MANCATE_KEY, mancate);
+    toccati.forEach(segnaLog);
     touch();
   }
 }
@@ -4489,67 +4667,12 @@ function ghHeaders() {
    doverlo aprire. Un file senza `enc` e' in chiaro e si legge com'e': cosi' il
    passaggio da chiaro a cifrato non rompe niente. */
 
-const ITER = 150000;
-
-const bytesB64 = u => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
-const b64Bytes = b => {
-  const bin = atob(String(b).replace(/\s/g, ''));
-  const u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return u;
-};
-
-async function derivaChiave(pass, salt) {
-  const base = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-
-/* Senza chiave il testo passa com'e': l'app resta quella di prima. */
-async function cifra(testo, fp) {
-  if (!chiave) return testo;
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv   = crypto.getRandomValues(new Uint8Array(12));
-  const k    = await derivaChiave(chiave, salt);
-  const ct   = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k,
-                                           new TextEncoder().encode(testo));
-  /* l'impronta la mette solo chi ne ha bisogno: al workflow serve per capire
-     se gli eventi sono cambiati, alle task no — e un'impronta in meno e' una
-     cosa in meno che si puo' leggere da fuori */
-  const p = { enc: 1, salt: bytesB64(salt), iv: bytesB64(iv), ct: bytesB64(new Uint8Array(ct)) };
-  if (fp) p.fp = fp;
-  return JSON.stringify(p, null, 2) + '\n';
-}
-
-/* Torna il testo in chiaro. Un file gia' in chiaro torna identico.
-   Se il pacchetto e' cifrato e la chiave manca o non e' quella, lancia. */
-async function decifra(testo) {
-  let p = null;
-  try { p = JSON.parse(testo); } catch (e) { return testo; }
-  if (!p || p.enc !== 1) return testo;
-  if (!chiave) throw new Error('key missing');
-  const k = await derivaChiave(chiave, b64Bytes(p.salt));
-  const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(p.iv) },
-                                          k, b64Bytes(p.ct));
-  return new TextDecoder().decode(buf);
-}
-
-/* base64 di testo UTF-8, in entrambe le direzioni: btoa da solo si rompe
-   sugli accenti. */
-function b64enc(s) {
-  const bytes = new TextEncoder().encode(s);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-function b64dec(b) {
-  const bin = atob(String(b).replace(/\s/g, ''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
+/* Il codice sta in gw-cifra.js (stesso formato, stessa chiave): qui solo i
+   nomi di sempre, con la chiave di questo telefono. */
+const cifra   = (testo, fp) => GWCifra.cifra(testo, chiave, fp);
+const decifra = testo => GWCifra.decifra(testo, chiave);
+const b64enc  = GWCifra.b64enc;
+const b64dec  = GWCifra.b64dec;
 
 /* Le ultime sha viste: una risposta dell'API rimasta in cache non deve
    sovrascrivere il telefono con una versione vecchia. */
@@ -4561,7 +4684,7 @@ function rememberSha(sha) {
 /* Due bottoni, uno stato: in alto nella pagina e in testa al menu'. */
 function paintSalva() {
   for (const b of [$('salva'), $('salvaMenu')]) {
-    b.hidden = !tstore.dirty;
+    b.hidden = true;                /* si salva da solo (piano 3.5) */
     b.disabled = salvando;
     b.classList.toggle('err', !!salvaErr);
     b.textContent = salvando ? 'Saving…' : salvaErr ? 'Save — ' + salvaErr : 'Save';
@@ -4569,6 +4692,13 @@ function paintSalva() {
   /* e il Save dell'editor dei workout, se e' aperto */
   const a = wkApp();
   if (a) a.paintSalva();
+}
+
+/* Lo stato del salvataggio automatico (gw-salva.js): verde, giallo, rosso */
+let statoSalva = { livello: 'verde', testo: '' };
+function paintStato(st) {
+  if (st) statoSalva = st;
+  if (typeof paintPallino === 'function') paintPallino();
 }
 
 function paintSync(msg, err) {
@@ -4638,9 +4768,15 @@ async function pullTasks() {
        si spegneva qui senza partire. */
     if (sameDati(data, tstore)) {
       rememberSha(j.sha); tstore.dirty = false; saveLocal(); paintSalva();
-      fine('in sync');
+      fine('allineato');
     } else {
-      fine('a different version is online: saving overwrites it');
+      /* le due copie si uniscono: niente si perde, poi si salva da solo */
+      uniscoDaFuori(data);
+      rememberSha(j.sha);
+      saveLocal();
+      tidyTasks(); render(); paintDrawer(); wkRicarica();
+      fine('unito con la copia online');
+      if (salvaAuto) salvaAuto.cambio();
     }
     importaEsercizi();
     return;
@@ -4656,13 +4792,17 @@ async function pullTasks() {
   tstore.schede = schede;
   tstore.routine = rout;
   tstore.clienti = clienti;
+  tstore.tolti = validTolti(data.tolti);
+  tstore.agg = validAgg(data.agg);
+  settimanaCambiata();
   migraInfo();                    /* un file di prima: le info passano nella scheda */
+  stampa(true);
   rememberSha(j.sha);
   tstore.dirty = false;
   saveLocal();
   tidyTasks(); render(); paintDrawer(); paintSalva();
   wkRicarica();
-  fine('in sync at ' + fmtTime.format(new Date()));
+  fine('aggiornato alle ' + fmtTime.format(new Date()));
   importaEsercizi();
 }
 
@@ -4699,6 +4839,13 @@ async function pushTasks(opts) {
   salvando = true; salvaErr = ''; salvaRetry = false;
   paintSalva();
 
+  /* la prima volta: la copia di sicurezza del file di prima (v55) */
+  if (!(await assicuraBackup())) {
+    salvando = false; salvaErr = 'copia di sicurezza non fatta'; salvaRetry = true; giriTasks++;
+    paintSalva(); paintSync(salvaErr, true);
+    return;
+  }
+
   /* la fotografia di cio' che parte: se nel frattempo si tocca qualcosa,
      dirty deve restare acceso anche a salvataggio riuscito */
   const sent = fotoDati(tstore);
@@ -4708,7 +4855,8 @@ async function pushTasks(opts) {
                                  dieta: tstore.dieta, limiti: tstore.limiti,
                                  schede: tstore.schede,
                                  routine: tstore.routine,
-                                 clienti: tstore.clienti || undefined }, null, 2) + '\n';
+                                 clienti: tstore.clienti || undefined,
+                                 agg: tstore.agg || {}, tolti: tstore.tolti || [] }, null, 2) + '\n';
   let corpo;
   try {
     corpo = await cifra(testo);
@@ -4726,6 +4874,7 @@ async function pushTasks(opts) {
   const body = JSON.stringify(payload);
 
   const salvato = () => {
+    giriTasks = 0;
     if (fotoDati(tstore) === sent) tstore.dirty = false;
     saveLocal(); paintSalva();
     paintSync('saved at ' + fmtTime.format(new Date()));
@@ -4742,7 +4891,7 @@ async function pushTasks(opts) {
       keepalive: !!opts.keepalive && body.length < 60000
     });
   } catch (e) {
-    salvando = false; salvaErr = 'no network'; salvaRetry = true; paintSalva(); return;
+    salvando = false; salvaErr = 'senza rete'; salvaRetry = true; giriTasks++; paintSalva(); return;
   }
   salvando = false;
 
@@ -4760,14 +4909,22 @@ async function pushTasks(opts) {
       }
       if (cur.ok) {
         const j = await cur.json();
-        rememberSha(j.sha);
         let data = null;
-        try { data = JSON.parse(await decifra(b64dec(j.content))); } catch (e) { /* si riprova comunque */ }
-        if (data && sameDati(data, tstore)) { salvato(); return; }
+        try { data = JSON.parse(await decifra(b64dec(j.content))); } catch (e) { /* sotto */ }
+        if (!data) {
+          /* senza poterla leggere non si scrive sopra la copia di fuori */
+          salvaErr = 'chiave dei dati?'; giriTasks++; paintSalva(); paintSync(salvaErr, true);
+          return;
+        }
+        rememberSha(j.sha);
+        if (sameDati(data, tstore)) { salvato(); return; }
+        /* le due copie si uniscono, poi si riprova una volta con la sha nuova */
+        uniscoDaFuori(data);
+        saveLocal(); render(); paintDrawer();
         return pushTasks(Object.assign({}, opts, { retry: true }));
       }
     } catch (e) { /* si cade nell'errore qui sotto */ }
-    salvaErr = 'conflict online'; paintSalva(); paintSync(salvaErr, true);
+    salvaErr = 'conflitto'; salvaRetry = true; giriTasks++; paintSalva(); paintSync('non salvato: conflitto', true);
     return;
   }
 
@@ -4777,6 +4934,7 @@ async function pushTasks(opts) {
              : r.status === 404 ? 'task branch missing'
              :                    'error ' + r.status;
     salvaRetry = r.status >= 500;   /* un guasto di GitHub passa; un token no */
+    giriTasks++;
     paintSalva(); paintSync(salvaErr, true);
     return;
   }
@@ -4800,6 +4958,7 @@ function salvagente() {
    mentre l'app resta aperta. Token rifiutato o senza permesso no: quelli li
    sistema la persona, riprovare sarebbe solo rumore. */
 let salvaRetry = false;
+let giriTasks = 0;
 function riprovaSalva() {
   if (!(tstore.dirty && salvaRetry && !salvando && token)) return;
   /* prima si guarda se nel telefono c'e' qualcosa di piu' fresco: non si manda
@@ -5312,6 +5471,63 @@ async function loadCalendar() {
   if (first || !cal || cal.generatedAt !== before) render();
 }
 
+/* ---- Rilascio A: i file nuovi, il salvataggio automatico, la migrazione ---- */
+GWFile.configura({ intestazioni: ghHeaders, chiave: () => chiave });
+
+/* un salvatore per ogni file: le task, i cambi di una data, il registro */
+const mensileSalvatore = m => ({
+  salva: () => { if (!token) { m.ultimoErrore = 'token mancante'; return Promise.resolve(); } return m.salva(); },
+  inCoda: () => m.inCoda(),
+  giri: () => m.giri(),
+  errore: () => m.errore()
+});
+salvaAuto = new GWSalva.Salva({
+  salvatori: [
+    { salva: () => pushTasks({ keepalive: document.visibilityState === 'hidden' }),
+      inCoda: () => tstore.dirty ? 1 : 0, giri: () => giriTasks, errore: () => salvaErr },
+    mensileSalvatore(ovMensile),
+    mensileSalvatore(logMensile)
+  ],
+  onStato: st => paintStato(st)
+});
+salvaAuto.aggancia(window, document);
+
+/* I mesi: questo, quello prima e, se domani cambia mese, quello dopo (3.2) */
+const mesiLetti = {};
+function caricaMese(m) {
+  if (mesiLetti[m]) return mesiLetti[m];
+  const p = Promise.all([logMensile.carica(m), ovMensile.carica(m)]).then(r => {
+    if (r.some(x => x === 'rete' || x === 'errore')) delete mesiLetti[m];
+    if (daRidisegnare) { daRidisegnare = false; refreshRecords(); render(); }
+    return r;
+  });
+  mesiLetti[m] = p;
+  return p;
+}
+function caricaMesi() {
+  for (const k of Object.keys(mesiLetti)) delete mesiLetti[k];   /* si rileggono */
+  const l = GWDate.mesiAvvio(dayKey(today()));
+  if (l.indexOf(monthKey(viewKey)) < 0) l.push(monthKey(viewKey));
+  return Promise.all(l.map(caricaMese));
+}
+
+deposito.apri().then(() => {
+  /* la migrazione del registro, una volta sola (piano 3.4) */
+  const s = regStore();
+  const prima = GWRegistro.conta(s);
+  const giorni = GWRegistro.migra(localStorage, s, new Date().toISOString());
+  if (giorni) {
+    writeStore(LOGAGG_KEY, logAgg);
+    giorni.forEach(k => logMensile.segna(k));
+    try {
+      localStorage.setItem('gwork-migrazione-v1', JSON.stringify({ quando: new Date().toISOString(),
+        prima: prima, dopo: GWRegistro.conta(regStore()), giorni: giorni.length }));
+    } catch (e) { /* solo un promemoria */ }
+  }
+  caricaMesi().then(() => { if (salvaAuto.inCoda()) salvaAuto.cambio(); });
+  salvaAuto.dipingi();
+});
+
 render();
 vaiAdesso();                      /* la giornata si apre sull'ora di adesso */
 /* L'app dei workout parte con la Routine, nascosta nella tendina: cosi' i
@@ -5340,7 +5556,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { sincronizzaLocale(); salvagente(); }
   else {
     sincronizzaLocale();
-    checkDay(); loadCalendar(); loadBeat(); pullTasks(); riprovaSalva();
+    checkDay(); loadCalendar(); loadBeat(); pullTasks(); riprovaSalva(); caricaMesi();
   }
 });
 window.addEventListener('pagehide', () => { sincronizzaLocale(); salvagente(); });
@@ -5353,7 +5569,7 @@ window.addEventListener('storage', ev => {
 
 /* La rete che va e viene: appena torna si rilegge tutto e si riprova il
    salvataggio rimasto in sospeso; appena manca la riga in alto lo dice. */
-window.addEventListener('online', () => { loadCalendar(); loadBeat(); pullTasks(); riprovaSalva(); });
+window.addEventListener('online', () => { loadCalendar(); loadBeat(); pullTasks(); riprovaSalva(); caricaMesi(); });
 window.addEventListener('offline', paintFresh);
 
 if ('serviceWorker' in navigator) {

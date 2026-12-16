@@ -107,7 +107,17 @@
           const c = t.openCursor();
           c.onsuccess = () => {
             const cur = c.result;
-            if (cur) { mem[cur.key] = cur.value; cur.continue(); } else ok();
+            if (cur) {
+              /* quello scritto in memoria prima dell'apertura vince, ma una
+                 coda (un oggetto di mesi) si unisce: niente mese si perde */
+              const k = cur.key, v = cur.value;
+              if (!(k in mem)) mem[k] = v;
+              else if (mem[k] && v && typeof mem[k] === 'object' && typeof v === 'object') {
+                mem[k] = Object.assign({}, v, mem[k]);
+                scrivi(k, mem[k]);
+              }
+              cur.continue();
+            } else ok();
           };
           c.onerror = () => ok();
         } catch (e) { ok(); }
@@ -139,7 +149,7 @@
     this.letto = {};        /* mese → true se letto (anche se non c'era) */
     this.lettura = {};      /* mese → promessa in corso */
     this.ver = {};          /* mese → numero dei cambi, per non perderne durante un invio */
-    this.errore = '';
+    this.ultimoErrore = '';
     this.chiave = false;
     this.salvando = null;
     const dep = opt.deposito;
@@ -186,6 +196,8 @@
     this.mettiCoda(c);
   };
 
+  Mensile.prototype.errore = function () { return this.ultimoErrore; };
+
   Mensile.prototype.inCoda = function () { return Object.keys(this.coda()).length; };
   Mensile.prototype.giri = function () {
     const c = this.coda();
@@ -210,7 +222,7 @@
     const giro = (stato) => {
       const c = Object.assign({}, self.coda());
       if (c[mese]) { c[mese] = { giri: (c[mese].giri || 0) + 1 }; self.mettiCoda(c); }
-      self.errore = stato;
+      self.ultimoErrore = stato;
       return stato;
     };
     if (this.opt.prima) {
@@ -228,7 +240,7 @@
       const r = await scrivi(this.percorso(mese), dati, this.sha[mese], this.opt.messaggio ? this.opt.messaggio(mese) : null);
       if (r.stato === 'ok') {
         this.sha[mese] = r.sha || this.sha[mese];
-        this.errore = '';
+        this.ultimoErrore = '';
         if ((this.ver[mese] || 0) === ver) {
           const c = Object.assign({}, this.coda());
           delete c[mese];
