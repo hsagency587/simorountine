@@ -153,14 +153,70 @@ with sync_playwright() as p:
     controlla(st['nuova'], 'la cosa nuova diventa una task del blocco, spuntata')
     controlla(st['loomFuori'] and st['loomMancata'], 'la task non nominata esce dal blocco e il giorno la ricorda come mancata')
     controlla(len(st['punti']) == 5 and st['tolte'] == ['Loom'], 'il rapporto ha i 5 punti e dice cosa e\' stato tolto')
-    vista = pg.evaluate('''(() => ({ punti: [...document.querySelectorAll('#sesRapPunti li')].map(x => x.textContent),
-      tq: [...document.querySelectorAll('.tq.tqfatto')].map(x => x.textContent) }))()''')
-    controlla(len(vista['punti']) == 6 and vista['punti'][0] == '2 follow up fatti', 'la linguetta Rapporto mostra i punti: ' + ' | '.join(vista['punti']))
+    vista = pg.evaluate('''(() => { const g = id => document.getElementById(id);
+      return { punti: [...document.querySelectorAll('#sesRapPunti li')].map(x => x.textContent),
+               tolte: g('sesRapTolte').hidden ? '' : g('sesRapTolte').textContent,
+               vecchi: ['sesRapTab', 'sesRapNota', 'sesRapVecchi', 'sesRapWk'].filter(id => g(id)),
+               scheda: !g('sesRapScheda').hidden, segna: g('sesRapTesto').placeholder,
+               salva: !g('sesRapSalva').hidden, mic: !g('sesMic').hidden,
+               ordine: [...g('sesRapScrivi').children].map(x => x.id),
+               pag: Math.round(g('sesPagR').getBoundingClientRect().height),
+               finestra: Math.round(g('sessione').getBoundingClientRect().height),
+               linguette: [...document.querySelectorAll('#sessione .sestabs .chip')].map(x => x.offsetHeight) }; })()''')
+    controlla(len(vista['punti']) == 5 and vista['punti'][0] == '2 follow up fatti', 'la linguetta Rapporto mostra i 5 punti: ' + ' | '.join(vista['punti']))
+    controlla(vista['tolte'] == 'Tornate nella Raccolta: Loom', 'le task tolte stanno in una riga sola: ' + repr(vista['tolte']))
+    controlla(not vista['vecchi'] and not vista['scheda'], 'niente tabella Previsto/Fatto, nota, rapporti vecchi; niente scheda fuori dal workout: ' + json.dumps(vista['vecchi']))
+    controlla(vista['segna'] == 'Cosa hai fatto?' and vista['mic'] and not vista['salva'] and vista['ordine'] == ['sesRapTesto', 'sesRapSalva', 'sesMic'],
+              'in fondo il campo «Cosa hai fatto?» e a destra il microfono: ' + json.dumps(vista['ordine']))
+    controlla(vista['pag'] <= 174 and vista['finestra'] <= 349, 'il rapporto fatto (5 punti + tolte) occupa %d px, la finestra %d (prima 683)' % (vista['pag'], vista['finestra']))
+    controlla(all(h == 32 for h in vista['linguette']), 'le linguette Task / Rapporto sono alte 32 px: ' + json.dumps(vista['linguette']))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-fatto-412.png'))
+    # scrivere: «Salva» prende il posto del microfono; il campo cresce fino a 3 righe
+    pg.fill('#sesRapTesto', 'una riga')
+    v1 = pg.evaluate('({ salva: !document.getElementById("sesRapSalva").hidden, mic: !document.getElementById("sesMic").hidden, h: document.getElementById("sesRapTesto").offsetHeight, s: document.getElementById("sesRapSalva").offsetHeight })')
+    pg.fill('#sesRapTesto', 'riga uno\nriga due\nriga tre\nriga quattro\nriga cinque')
+    h5 = pg.evaluate('document.getElementById("sesRapTesto").offsetHeight')
+    pg.fill('#sesRapTesto', '')
+    v0 = pg.evaluate('({ salva: !document.getElementById("sesRapSalva").hidden, mic: !document.getElementById("sesMic").hidden, h: document.getElementById("sesRapTesto").offsetHeight })')
+    controlla(v1 == {'salva': True, 'mic': False, 'h': 40, 's': 40} and v0 == {'salva': False, 'mic': True, 'h': 40},
+              'con del testo «Salva» (40 px) al posto del microfono; svuotato torna il microfono: ' + json.dumps([v1, v0]))
+    controlla(h5 == 80, 'il campo cresce da solo fino a 3 righe (80 px) e non oltre: %d' % h5)
+    # la linguetta Task: righe da 40 px con la linea; il numero fatto accanto ai bottoni; la task tolta
+    pg.click('#sessione .sestabs .chip >> nth=0')
+    pg.wait_for_timeout(200)
+    ses = pg.evaluate('''o => { const r = document.querySelector('#sesLista .tr[data-task="' + o.ids.out + '"]');
+      const s = getComputedStyle(r), tq = r.querySelector('.tq.tqfatto'), qb = r.querySelector('.qbox'), p = r.querySelector('.tpal').getBoundingClientRect();
+      const m = document.querySelector('#sesLista .tr.trs.mancata');
+      const mis = e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+      return { alto: r.offsetHeight, linea: [s.borderLeftWidth, s.borderLeftStyle], fatto: tq ? tq.textContent : '', grassetto: tq && tq.querySelector('b') ? tq.querySelector('b').textContent : '',
+               prima: !!tq && !!qb && tq.getBoundingClientRect().right <= qb.getBoundingClientRect().left + 1, previsto: r.querySelector('.qn').textContent,
+               spunta: [Math.round(p.width), Math.round(p.height)], meno: mis(r.querySelector('.qb')), num: mis(r.querySelector('.qn')), more: mis(r.querySelector('.more')),
+               mancata: m ? m.innerText.replace(/\\s+/g, ' ').trim() : '', mancataLinea: m ? getComputedStyle(m).borderLeftStyle : '',
+               vecchia: !!document.querySelector('#sesLista .ev.task.mancata'), colore: document.getElementById('sesLista').className }; }''', info)
+    controlla(ses['alto'] >= 40 and ses['linea'] == ['3px', 'solid'], 'nella sessione le task sono righe da 40 px con la linea verticale: ' + json.dumps([ses['alto'], ses['linea']]))
+    controlla(ses['fatto'] == '40/' and ses['grassetto'] == '40' and ses['prima'] and ses['previsto'] == '20', 'il numero fatto si legge accanto ai bottoni: «40/» [− 20 +]')
+    controlla(ses['spunta'][0] >= 40 and ses['spunta'][1] >= 40 and ses['meno'] == [34, 32] and ses['num'][1] == 32 and ses['more'] == [36, 36],
+              'i tocchi nella sessione: spunta %s, − %s, ⋯ %s' % (ses['spunta'], ses['meno'], ses['more']))
+    controlla(ses['mancata'] == 'Loom nella Raccolta' and ses['mancataLinea'] == 'dashed' and not ses['vecchia'],
+              'la task tornata nella Raccolta e\' una riga come le altre, tratteggiata: ' + repr(ses['mancata']))
+    pg.screenshot(path=os.path.join(FOTO, 'c-sessione-task-412.png'))
+    # cambiare il previsto a mano toglie il numero dettato (errore 4)
+    pg.click('#sesLista .tr[data-task="%s"] .qb >> nth=1' % info['ids']['out'])
+    pg.wait_for_timeout(200)
+    q = pg.evaluate('o => { const x = findTask(o.ids.out); return [x.q, x.qFatto === undefined, !!document.querySelector(\'#sesLista .tr[data-task="\' + o.ids.out + \'"] .tq.tqfatto\')]; }', info)
+    controlla(q == [21, True, False], '«+» sul previsto: 21, e il numero fatto dettato sparisce: ' + json.dumps(q))
+    pg.evaluate('o => { const x = findTask(o.ids.out); x.q = 20; x.qFatto = 40; touch(); render(); }', info)
     pg.evaluate('document.getElementById("sessione").close()')
     pg.wait_for_timeout(300)
-    vista = pg.evaluate('[...document.querySelectorAll(".tq.tqfatto")].map(x => x.textContent)')
-    controlla('40/20' in vista, 'nel blocco Outreach mostra 40/20: ' + ', '.join(vista))
+    vista = pg.evaluate('''[...document.querySelectorAll("#list .tq.tqfatto")].map(x => [x.textContent, x.querySelector('b') ? x.querySelector('b').textContent : ''])''')
+    controlla(['40/20', '40'] in vista, 'nel blocco Outreach mostra 40/20, col fatto in evidenza: ' + json.dumps(vista))
+    blocco = pg.evaluate('''(() => { const m = document.querySelector('#list .tr.mancata'); const b = document.querySelector('#list .blog');
+      const bb = b.getBoundingClientRect(); const z = getComputedStyle(b, '::before');
+      return { mancata: m ? m.innerText.replace(/\\s+/g, ' ').trim() : '', linea: m ? getComputedStyle(m).borderLeftStyle : '', pallini: document.querySelectorAll('#list .tpal.spenta').length,
+               rapporto: b.textContent, tocco: Math.round(bb.height + 4 + 10), bordo: getComputedStyle(b).borderTopWidth }; })()''')
+    controlla(blocco['mancata'] == 'Loom nella Raccolta' and blocco['linea'] == 'dashed' and blocco['pallini'] == 0,
+              'nel blocco la task tolta: linea tratteggiata, a destra «nella Raccolta»: ' + json.dumps(blocco))
+    controlla(blocco['rapporto'] == 'Rapporto' and blocco['bordo'] == '1px' and blocco['tocco'] >= 30, 'l\'etichetta «Rapporto» e\' un riquadro tenue, con %d px da toccare' % blocco['tocco'])
     pg.evaluate('() => { const t = document.querySelector(".tq.tqfatto"); if (t) t.scrollIntoView({ block: "center" }); }')
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(FOTO, 'c-blocco-dopo-412.png'))
@@ -168,21 +224,18 @@ with sync_playwright() as p:
     # --- 4. lo Storico mostra il rapporto breve ---
     pg.click('#bStorico')
     pg.wait_for_timeout(500)
-    pg.evaluate('k => { if (typeof apriGiornoStorico === "function") apriGiornoStorico(k); }', OGGI)
-    pg.wait_for_timeout(300)
-    stp = pg.evaluate('[...document.querySelectorAll("#storicoVista .rappunti li")].map(x => x.textContent)')
-    if not stp:
-        # il giorno si apre col tocco sulla sua riga
-        pg.evaluate('k => { const r = [...document.querySelectorAll("#storicoVista [data-k], #storicoVista li")].find(x => (x.dataset.k || "") === k); if (r) r.click(); }', OGGI)
-        pg.wait_for_timeout(300)
-        stp = pg.evaluate('[...document.querySelectorAll("#storicoVista .rappunti li")].map(x => x.textContent)')
-    controlla('40 outreach (previsti 20)' in stp, 'lo Storico mostra il rapporto a punti: ' + ' | '.join(stp))
+    stp = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]');
+      return g ? { punti: [...g.querySelectorAll('.rappunti li')].map(x => x.textContent), nomi: [...g.querySelectorAll('.strappn')].map(x => x.textContent),
+                   aperto: g.classList.contains('on'), testo: g.innerText } : null; }''', OGGI)
+    controlla(bool(stp) and not stp['aperto'] and '40 outreach (previsti 20)' in stp['punti'] and len(stp['punti']) == 5 and stp['nomi'] == [info['nome']],
+              'lo Storico mostra il rapporto a punti gia\' nella lista, sotto il nome del blocco: ' + json.dumps(stp and [stp['nomi'], stp['punti']]))
+    controlla(bool(stp) and 'Tornate' not in stp['testo'] and '«' not in stp['testo'], 'nello Storico niente frase citata e niente «Tornate nella Raccolta»')
     pg.screenshot(path=os.path.join(FOTO, 'c-storico-412.png'))
     pg.click('#bOggi')
     pg.wait_for_timeout(300)
 
     # --- 5. Annulla rimette tutto ---
-    pg.evaluate('(() => { const l = ultimiDettati(1); annullaDettato(l[0].k, l[0].v.id); })()')
+    pg.evaluate('(() => { const k = dayKey(today()); const l = dettati[k]; annullaDettato(k, l[l.length - 1].id); })()')
     pg.wait_for_timeout(300)
     st = pg.evaluate('''o => {
       const k = o.k, c = dayChecks(k), T = id => findTask(id);
@@ -203,6 +256,41 @@ with sync_playwright() as p:
               'il rapporto scritto passa dal modello e cambia il blocco')
     pg.evaluate('document.getElementById("sessione").close()')
     pg.wait_for_timeout(200)
+
+    # --- 6b. il rapporto in un blocco senza task: non crea task, restano le cose fatte e i punti (errore 2) ---
+    senza = pg.evaluate('(() => { const k = dayKey(today()); const b = blocchiDi(k).find(b => !b.task && b.slot == null); return b ? { sid: b.id, tid: b.tid, nome: b.nome } : null; })()')
+    controlla(senza is not None, 'oggi c\'e\' un blocco senza task: ' + json.dumps(senza))
+    if senza:
+        prima = pg.evaluate('tstore.tasks.length')
+        man0 = pg.evaluate('(mancate[dayKey(today())] || []).length')
+        ia.piano['meditazione'] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [senza['sid']],
+                                    'fatto': [{'nome': 'Meditazione', 'q': 10}], 'punti': ['Meditazione 10 minuti', 'Niente telefono']}]
+        pg.evaluate('t => eseguiFrase(t, "mic")', 'nella routine ho fatto la meditazione')
+        pg.wait_for_timeout(300)
+        st = pg.evaluate('''o => { const r = (rapporti[dayKey(today())] || []).slice(-1)[0] || {};
+          return { task: tstore.tasks.length, tappe: r.tappe, fatto: r.fatto, punti: r.punti, tolte: r.tolte || [], mancate: (mancate[dayKey(today())] || []).length }; }''', senza)
+        controlla(st['task'] == prima and st['tappe'] == [senza['tid']] and st['fatto'] == [{'nome': 'Meditazione', 'q': 10}]
+                  and st['punti'] == ['Meditazione 10 minuti', 'Niente telefono'] and not st['tolte'] and st['mancate'] == man0,
+                  'in un blocco senza task il rapporto non crea e non toglie task; restano cose fatte e punti: ' + json.dumps(st))
+        ia.piano['solo punti'] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [senza['sid']], 'fatto': [], 'punti': ['Stretching']}]
+        r = pg.evaluate('t => eseguiFrase(t, "mic")', 'solo punti: stretching')
+        pg.wait_for_timeout(300)
+        controlla(r['stato'] == 'ok' and pg.evaluate('(rapporti[dayKey(today())] || []).slice(-1)[0].punti') == ['Stretching'], 'bastano i punti, senza cose fatte')
+        # scritto a mano dentro quella sessione: vale per quella sessione
+        del ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE']
+        ia.piano['venti pagine'] = [{'tipo': 'rapporto', 'fatto': [], 'punti': ['Lettura 20 pagine']}]     # senza giorno e senza blocco: valgono quelli della sessione
+        pg.evaluate('id => openSessione(id, "rapporto")', senza['tid'])
+        pg.wait_for_timeout(300)
+        pg.fill('#sesRapTesto', 'ho letto venti pagine')
+        pg.press('#sesRapTesto', 'Enter')
+        pg.wait_for_timeout(1200)
+        pu = pg.evaluate('[...document.querySelectorAll("#sesRapPunti li")].map(x => x.textContent)')
+        controlla(pu == ['Meditazione 10 minuti', 'Niente telefono', 'Stretching', 'Lettura 20 pagine'] and pg.evaluate('tstore.tasks.length') == prima,
+                  'scritto nella sessione senza task: il rapporto va su quella sessione (giorno e blocco della sessione), niente task nuove: ' + json.dumps(pu))
+        controlla(pg.evaluate('document.querySelectorAll("#sesRapPunti li.nuovo").length') == 2, 'fra un rapporto e l\'altro una linea sottile')
+        pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-senza-task-412.png'))
+        pg.evaluate('document.getElementById("sessione").close()')
+        pg.wait_for_timeout(200)
 
     # --- 7. Idee: niente filtri, → Task dell'idea intera, ✓ Chiudi ---
     pg.evaluate('''creaIdea({ titolo: 'Sito personale', testo_ordinato: 'Un sito con i miei lavori.', progetto: 'Personale', tag: ['sito'],
@@ -235,6 +323,19 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     controlla(pg.evaluate('ideeVive().length') == 0, 'a voce: «chiudi l\'idea» la cancella')
 
+    # un'idea col numero in testa al titolo diventa una task con lo stesso nome (errore 13)
+    idn = pg.evaluate('''creaIdea({ titolo: '3 video per il sito', testo_ordinato: 'Tre video brevi.' }, 'tre video').id''')
+    r13 = pg.evaluate('id => { const r = ideaDiventaTask(id, null); return r ? [r.x.nome, r.x.q === undefined, r.x.giorno] : null; }', idn)
+    controlla(r13 == ['3 video per il sito', True, None], 'Idea → Task: «3 video per il sito» resta il nome intero, senza numero staccato: ' + json.dumps(r13))
+    # dal microfono delle Idee la task va sempre nella Raccolta (errore 11)
+    idb = pg.evaluate('''creaIdea({ titolo: 'Newsletter', testo_ordinato: 'Una al mese.' }, 'newsletter').id''')
+    ia.piano['newsletter diventa'] = [{'tipo': 'idea_task', 'idea_id': idb, 'giorno': OGGI, 'tappa_id': info['sid']}]
+    pg.evaluate('t => eseguiFrase(t, "idee")', 'la newsletter diventa una task nel blocco di oggi')
+    pg.wait_for_timeout(300)
+    r11 = pg.evaluate('(() => { const x = tstore.tasks.find(t => t.nome === "Newsletter"); return x ? [x.giorno, x.gws] : null; })()')
+    controlla(r11 == [None, None], 'microfono delle Idee: idea → task va nella Raccolta, non in un blocco: ' + json.dumps(r11))
+    controlla(any('la task va nella Raccolta' in m for m in ia.messaggi), 'e il modello lo sa («la task va nella Raccolta»)')
+
     # --- 9. Storie: niente filtri ---
     pg.click('#bStorie')
     pg.wait_for_timeout(400)
@@ -246,6 +347,15 @@ with sync_playwright() as p:
     pg.click('#bOggi')
     pg.wait_for_timeout(500)
     pg.screenshot(path=os.path.join(FOTO, 'c-giornata-884.png'))
+    # nel pannello a destra il campo del rapporto e «Segna fatto» stanno in fondo
+    pg.evaluate('id => openSessione(id, "rapporto")', info['tid'])
+    pg.wait_for_timeout(400)
+    pan = pg.evaluate('''(() => { const g = id => document.getElementById(id); const r = e => e.getBoundingClientRect();
+      return { pannello: document.body.classList.contains('conpannello'), punti: Math.round(r(g('sesRapPunti')).top), campo: Math.round(r(g('sesRapTesto')).bottom),
+               fatto: Math.round(r(g('sesFatto')).bottom), fondo: Math.round(r(g('sessione')).bottom), mic: Math.round(r(g('sesMic')).width) }; })()''')
+    controlla(pan['pannello'] and pan['fondo'] - pan['fatto'] <= 24 and pan['fatto'] - pan['campo'] <= 80 and pan['campo'] - pan['punti'] > 300,
+              'a 884 px: i punti in alto, il campo col microfono e «Segna fatto» in fondo al pannello: ' + json.dumps(pan))
+    pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-884.png'))
 
     controlla(not errori, 'nessun errore nella pagina' + ('' if not errori else ': ' + ' | '.join(errori[:3])))
     b.close()

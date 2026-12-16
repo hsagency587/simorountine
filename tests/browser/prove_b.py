@@ -214,7 +214,8 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(FOTO, 'b-storico-cerca-412.png'))
     pg.fill('#storicoVista .cercaidee', '')
     pg.wait_for_timeout(200)
-    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .dettato").length') >= 3, 'lo Storico elenca gli ultimi dettati')
+    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .dettato, #storicoVista .stdettati, #storicoVista .stdet").length') == 0,
+              'nello Storico niente «Ultimi dettati» e niente pannello del giorno')
     pg.click('#bOggi')
 
     # --- 5. idea dettata, ritrovata dopo il riavvio; filtri; → Task ---

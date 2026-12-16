@@ -82,7 +82,11 @@ with sync_playwright() as p:
     controlla(pg.evaluate('!!document.querySelector(".blk .tcampo")'), 'il campo resta aperto per la prossima')
     pg.keyboard.press('Escape')
 
-    # --- una spunta col pallino scrive su logs/ ---
+    # --- una spunta (un tocco a sinistra della riga: il pallino non c'e' piu') scrive su logs/ ---
+    pal = pg.evaluate('''id => { const r = document.querySelector('.tr[data-task="' + id + '"]'); const p = r.querySelector('.tpal'); const s = getComputedStyle(p), b = p.getBoundingClientRect();
+      return { fondo: s.backgroundColor, bordo: s.borderTopWidth, w: b.width, h: b.height, linea: getComputedStyle(r).borderLeftWidth + ' ' + getComputedStyle(r).borderLeftStyle }; }''', nuove[0]['id'])
+    controlla(pal['fondo'] == 'rgba(0, 0, 0, 0)' and pal['bordo'] == '0px' and pal['linea'] == '3px solid' and pal['w'] >= 40 and pal['h'] >= 32,
+              'la task ha la linea verticale, niente pallino; la zona della spunta e\' %d x %d px' % (pal['w'], pal['h']))
     pg.click('.tr[data-task="%s"] .tpal' % nuove[0]['id'])
     pg.wait_for_timeout(300)
     controlla(pg.evaluate('!document.getElementById("undo").hidden') and 'Fatta' in pg.inner_text('#undo'), 'arriva il banner «Fatta: …»')
@@ -171,9 +175,14 @@ with sync_playwright() as p:
     pg.evaluate('(() => { const d = document.getElementById("sessione"); if (d.open) d.close(); })()')
 
     # --- Storico ---
+    controlla(pg.evaluate('(() => { apriStorico(); const n = document.querySelectorAll(".stg").length; const t = (document.querySelector(".stsettimane .nota") || {}).textContent; chiudiStorico(); return [n, t]; })()')
+              == [0, 'Nessun rapporto in questo mese.'], 'lo Storico elenca solo i giorni con un rapporto o la sveglia: senza, «Nessun rapporto in questo mese.»')
+    pg.evaluate('(() => { const k = dayKey(today()); sveglie[k] = "06:40"; writeStore(SVEGLIE_KEY, sveglie); segnaLog(k); })()')
     pg.click('#bStorico')
     pg.wait_for_timeout(300)
-    controlla(pg.evaluate('document.body.classList.contains("vistastorico") && document.querySelectorAll(".stg").length > 0'), 'lo Storico si apre dalla barra, con i giorni')
+    controlla(pg.evaluate('document.body.classList.contains("vistastorico") && document.querySelectorAll(".stg").length') == 1, 'lo Storico si apre dalla barra, col giorno che ha la sveglia')
+    nav = pg.evaluate('[...document.querySelectorAll("#storicoVista .stcima .nav")].map(b => [b.offsetWidth, b.offsetHeight])')
+    controlla(nav == [[36, 36], [36, 36]], '‹ › dello Storico sono da 36 x 36 px: ' + str(nav))
     pg.screenshot(path=os.path.join(FOTO, 'storico-412.png'))
     pg.click('#bOggi')
 
