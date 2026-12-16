@@ -14,7 +14,7 @@
                        || (Array.isArray(o) && !o.length);
 
   /* Il giorno k come va nel file, o null se non c'e' niente da scrivere.
-     s = { checks, records, diario, archivio, mancate, rapporti, agg } */
+     s = { checks, records, diario, archivio, mancate, rapporti, voce, agg } */
   function giorno(s, k) {
     const g = {};
     if (!vuoto(s.checks[k])) g.fatte = Object.assign({}, s.checks[k]);
@@ -27,6 +27,7 @@
     const fatte = s.archivio[k] || [], mancate = s.mancate[k] || [];
     if (fatte.length || mancate.length) g.task = { fatte: fatte.slice(), mancate: mancate.slice() };
     if (s.rapporti[k] && s.rapporti[k].length) g.rapporti = s.rapporti[k].slice();
+    if (s.voce && s.voce[k] && s.voce[k].length) g.voce = s.voce[k].slice();
     if (!Object.keys(g).length && !s.agg[k]) return null;
     g.agg = s.agg[k] || new Date(0).toISOString();
     return g;
@@ -42,13 +43,14 @@
     set(s.archivio, g.task && g.task.fatte ? g.task.fatte.slice() : null);
     set(s.mancate, g.task && g.task.mancate ? g.task.mancate.slice() : null);
     set(s.rapporti, g.rapporti ? g.rapporti.slice() : null);
+    if (s.voce) set(s.voce, g.voce ? g.voce.slice() : null);
     s.agg[k] = g.agg;
   }
 
   /* I giorni di un mese che hanno qualcosa (o un agg) */
   function mese(s, m) {
     const giorni = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.agg])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.agg])
       for (const k of Object.keys(mappa || {})) if (k.slice(0, 7) === m) giorni.add(k);
     const out = {};
     for (const k of Array.from(giorni).sort()) {
@@ -61,7 +63,7 @@
   /* I mesi che hanno almeno un giorno */
   function mesi(s) {
     const set = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce])
       for (const k of Object.keys(mappa || {})) set.add(k.slice(0, 7));
     return Array.from(set).sort();
   }

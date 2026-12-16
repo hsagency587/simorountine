@@ -997,6 +997,9 @@ function download(name, text, type) {
 /* ------------------------------------------------------------- pagina --- */
 
 const $ = id => document.getElementById(id);
+/* Le viste della barra in basso che prendono il posto della giornata */
+const VISTE_B = ['vistastorico', 'vistaidee', 'vistastorie'];
+const inVistaB = () => VISTE_B.some(c => document.body.classList.contains(c));
 
 let view = today();
 let viewKey = dayKey(view);
@@ -1193,7 +1196,11 @@ function pastoSoloOggi(t, k) {
    giornata e il piano dicono la stessa cosa. Se quel giorno il piano non ha
    niente, o il piano e' spento, resta il nome della sessione. */
 function schedaDi(t, k) {
-  return t.slot != null && mostra.w ? (workoutDi(k || viewKey, t.slot) || '') : '';
+  if (t.slot == null || !mostra.w) return '';
+  const n = workoutDi(k || viewKey, t.slot) || '';
+  const c = cambiDate[k || viewKey];
+  const w = c && c.workout && c.workout[t.slot];
+  return n && w && Array.isArray(w.cambi) && w.cambi.length ? n + ' ●' : n;
 }
 const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
@@ -1710,7 +1717,7 @@ function vaiAdesso(forza) {
 function paintOraBtn() {
   const b = $('oraBtn');
   if (!b) return;
-  const n = vista === 'day' && !document.body.classList.contains('vistastorico') ? $('list').querySelector('.adesso') : null;
+  const n = vista === 'day' && !inVistaB() ? $('list').querySelector('.adesso') : null;
   if (!n) { b.hidden = true; return; }
   const y = n.getBoundingClientRect().top - window.innerHeight / 2;
   const lontano = Math.abs(y) > window.innerHeight * 1.5;
@@ -2285,13 +2292,15 @@ let mancate  = readStore(MANCATE_KEY);
 const RAPPORTI_KEY = 'gwork-rapporti-v1';
 const LOGAGG_KEY   = 'gwork-logagg-v1';
 const OV_KEY       = 'gwork-overrides-v1';
+const VOCE_KEY     = 'gwork-voce-v1';         /* i dettati, giorno per giorno (logs.voce[]) */
 let rapporti  = readStore(RAPPORTI_KEY);
+let dettati   = readStore(VOCE_KEY);
 let logAgg    = readStore(LOGAGG_KEY);
 let cambiDate = readStore(OV_KEY);
 let salvaAuto = null;             /* il salvataggio automatico, acceso all'avvio */
 
 const regStore = () => ({ checks: checks, records: records, diario: diario, archivio: archivio,
-                          mancate: mancate, rapporti: rapporti, agg: logAgg });
+                          mancate: mancate, rapporti: rapporti, voce: dettati, agg: logAgg });
 const deposito = GWFile.Deposito();
 const logMensile = new GWFile.Mensile({
   prefisso: 'logs/', radice: 'giorni', deposito: deposito,
@@ -2300,7 +2309,7 @@ const logMensile = new GWFile.Mensile({
     GWRegistro.applica(regStore(), k, g);
     writeStore(CHECKS_KEY, checks); writeStore(RECORDS_KEY, records); writeStore(DIARIO_KEY, diario);
     writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate);
-    writeStore(RAPPORTI_KEY, rapporti); writeStore(LOGAGG_KEY, logAgg);
+    writeStore(RAPPORTI_KEY, rapporti); writeStore(LOGAGG_KEY, logAgg); writeStore(VOCE_KEY, dettati);
     daRidisegnare = true;
   },
   prima: () => assicuraBackup(),
@@ -3488,6 +3497,8 @@ window.ponteWk = {
   /* l'editor aperto: la tendina a tutto schermo */
   editor: on => { $('wdrawer').classList.toggle('ed-largo', !!on); if (on) $('wdrawer').querySelector('.wswitch').classList.remove('via'); },
   scorri: (y, fine) => wkScorri(y, fine),
+  /* i cambi del workout di una data sola (overrides.workout) */
+  cambiWk: k => (cambiDate[k] && cambiDate[k].workout) || null,
   gestoInizio: (x, y, ok) => gestoInizio(x, y, ok),
   gestoFine: (x, y) => gestoFine(x, y)
 };
@@ -4889,7 +4900,7 @@ dlgEd.addEventListener('click', ev => {
 /* Eliminare una task senza aprirla: dai tre puntini, o trascinandola in fondo
    allo schermo. Sparisce subito, e per qualche secondo una riga in basso la fa
    tornare: un dito storto non deve costare una task. */
-let undoTorna = null, undoTimer = null;
+let undoTorna = null, undoTimer = null, undoAltro = null;
 
 function nascondiUndo() {
   const b = $('undo');
@@ -4903,7 +4914,7 @@ function nascondiUndo() {
 
 /* Il banner per annullare: 7 secondi, sopra tutto, anche sopra le finestre
    aperte (popover; inCima() lo rimette su dopo ogni finestra). */
-function mostraUndo(testo, torna) {
+function mostraUndo(testo, torna, altro, durata) {
   let b = $('undo');
   if (!b) {
     b = el('div', 'undo');
@@ -4915,14 +4926,26 @@ function mostraUndo(testo, torna) {
     u.type = 'button';
     u.addEventListener('click', () => { const f = undoTorna; nascondiUndo(); if (f) f(); });
     b.appendChild(u);
+    /* un secondo tasto, quando serve: «Vedi», «Riprova» */
+    const v = el('button', 'undob undoaltro', '');
+    v.type = 'button';
+    v.hidden = true;
+    v.addEventListener('click', () => { const f = undoAltro; nascondiUndo(); if (f) f(); });
+    b.appendChild(v);
     document.body.appendChild(b);
   }
   b.querySelector('.undot').textContent = testo;
+  b.classList.toggle('lungo', String(testo).length > 48);
   b.hidden = false;
   undoTorna = torna;
+  b.querySelector('.undob').hidden = !torna;
+  const v = b.querySelector('.undoaltro');
+  undoAltro = altro ? altro.fai : null;
+  v.hidden = !altro;
+  if (altro) v.textContent = altro.lab;
   if (typeof b.showPopover === 'function') inCima();
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(nascondiUndo, 7000);
+  undoTimer = setTimeout(nascondiUndo, durata || 7000);
 }
 
 function eliminaTask(id) {
@@ -5584,8 +5607,7 @@ const NOMI_GIORNO = ['domenica', 'lunedi\'', 'martedi\'', 'mercoledi\'', 'gioved
 const sesAperta = () => dlgSes.open;
 /* Il pannello a destra c'e' sul telefono aperto, nella giornata. Nella
    Settimana e nello Storico si nasconde: la sessione si apre sopra. */
-const nelPannello = () => document.body.classList.contains('largo') && vista === 'day'
-                          && !document.body.classList.contains('vistastorico');
+const nelPannello = () => document.body.classList.contains('largo') && vista === 'day' && !inVistaB();
 
 function logRoutine(testo) {
   const r = tstore.routine;
@@ -5975,10 +5997,14 @@ function chiediCampi(titolo, campi, cb) {
     if (c.tipo === 'select') {
       x = el('select', 'campo');
       for (const o of c.opzioni) { const op = el('option', null, o.lab); op.value = o.k; x.appendChild(op); }
+    } else if (c.tipo === 'area') {
+      x = el('textarea', 'campo campoarea');
+      x.rows = c.righe || 6;
+      x.maxLength = c.max || 20000;
     } else {
       x = el('input', 'campo');
       x.type = c.tipo || 'text';
-      x.maxLength = 60;
+      x.maxLength = c.max || 60;
     }
     x.id = id;
     x.value = c.val || '';
@@ -6374,12 +6400,21 @@ function apri(d) {
   if (!d.open) d.showModal();
   inCima();
 }
+/* Il microfono e il banner stanno sopra tutto. Una finestra modale rende
+   inerte il resto della pagina: per restare toccabili si spostano dentro la
+   finestra in cima, e tornano nel body quando si chiude. */
 function inCima() {
-  const b = $('undo');
-  if (!b || b.hidden || typeof b.showPopover !== 'function') return;
-  try { b.hidePopover(); } catch (e) { /* non era aperto */ }
-  try { b.showPopover(); } catch (e) { /* niente */ }
+  const modali = document.querySelectorAll('dialog:modal');
+  const dove = modali.length ? modali[modali.length - 1] : document.body;
+  for (const id of ['mic', 'undo']) {
+    const x = $(id);
+    if (!x || x.hidden || typeof x.showPopover !== 'function') continue;
+    try { x.hidePopover(); } catch (e) { /* non era aperto */ }
+    if (x.parentNode !== dove) dove.appendChild(x);
+    try { x.showPopover(); } catch (e) { /* niente */ }
+  }
 }
+document.addEventListener('close', ev => { if (ev.target && ev.target.tagName === 'DIALOG') inCima(); }, true);
 
 /* Le Red lines: nella giornata una riga sola; intere nella Evening routine. */
 const RED_LINES = ['No porn', 'No masturbation', 'No alcohol or drugs', 'No scrolling',
@@ -6408,6 +6443,7 @@ function statoVoci() {
   if (statoSalva.livello !== 'verde' || statoSalva.testo) {
     voci.push({ liv: statoSalva.livello, t: statoSalva.testo || (statoSalva.livello === 'giallo' ? 'salvo…' : '') });
   }
+  if (typeof statoVoce === 'function') for (const v of statoVoce()) voci.push(v);
   return voci.filter(v => v.t);
 }
 function paintPallino() {
@@ -6455,7 +6491,7 @@ $('altroBtn').addEventListener('click', () => {
 
 /* --- la barra in basso --- */
 $('bOggi').addEventListener('click', () => {
-  chiudiStorico();
+  chiudiViste();
   if (vista !== 'day') { vista = 'day'; try { localStorage.setItem(VISTA_KEY, 'day'); } catch (e) { /* niente */ } paintVista(); }
   goTo(today());
   requestAnimationFrame(() => vaiAdesso(true));
@@ -6585,22 +6621,26 @@ let stMese = null, stGiorno = null;
 const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
                  'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-function apriStorico() {
-  document.body.classList.add('vistastorico');
+/* Una vista della barra (Storico, Idee, Storie) al posto della giornata */
+function apriVista(cls, btn) {
+  for (const v of VISTE_B) document.body.classList.toggle(v, v === cls);
   riponiPannello();
+  for (const b of ['bOggi', 'bIdee', 'bStorie', 'bStorico']) if ($(b)) $(b).classList.toggle('on', b === btn);
+  window.scrollTo(0, 0);
+}
+function chiudiViste() {
+  for (const v of VISTE_B) document.body.classList.remove(v);
+  riponiPannello();
+  for (const b of ['bIdee', 'bStorie', 'bStorico']) if ($(b)) $(b).classList.remove('on');
+  $('bOggi').classList.add('on');
+}
+function apriStorico() {
+  apriVista('vistastorico', 'bStorico');
   if (!stMese) stMese = monthKey(dayKey(today()));
   caricaMese(stMese);
   paintStorico();
-  $('bStorico').classList.add('on');
-  $('bOggi').classList.remove('on');
-  window.scrollTo(0, 0);
 }
-function chiudiStorico() {
-  document.body.classList.remove('vistastorico');
-  riponiPannello();
-  $('bStorico').classList.remove('on');
-  $('bOggi').classList.add('on');
-}
+const chiudiStorico = chiudiViste;
 function paintStorico() {
   const box = $('storicoVista');
   if (!box || !document.body.classList.contains('vistastorico')) return;
@@ -6620,12 +6660,41 @@ function paintStorico() {
   box.appendChild(testa);
   box.appendChild(el('p', 'nota stserie', 'Serie di oggi: ' + streak() + ' giorni'));
 
+  /* la ricerca nei rapporti degli ultimi 12 mesi (6.5) */
+  const cerca = el('input', 'campo cercaidee');
+  cerca.type = 'search';
+  cerca.placeholder = 'Cerca nei rapporti (12 mesi)…';
+  cerca.value = stCerca;
+  cerca.setAttribute('aria-label', 'Cerca nei rapporti');
+  cerca.addEventListener('input', () => {
+    stCerca = cerca.value;
+    caricaDodiciMesi();
+    paintRisultati(box.querySelector('.stris'));
+    box.querySelector('.stcorpo').hidden = !!stCerca.trim();
+  });
+  box.appendChild(cerca);
+  const ris = el('div', 'stris');
+  box.appendChild(ris);
+  paintRisultati(ris);
+
   const corpo = el('div', 'stcorpo');
+  corpo.hidden = !!stCerca.trim();
   const ul = el('ul', 'stlista');
   const giorni = storicoDays(stMese).concat(Object.keys(rapporti).filter(k => monthKey(k) === stMese))
     .filter((k, i, a) => a.indexOf(k) === i).sort().reverse();
   if (!giorni.length) ul.appendChild(el('li', 'nota', 'Nessun giorno registrato in questo mese.'));
+  let settPrima = null;
   for (const k of giorni) {
+    /* in cima a ogni settimana i suoi totali (6.5) */
+    const lun = GWStorico.lunedi(k);
+    if (lun !== settPrima) {
+      settPrima = lun;
+      const r = GWStorico.riga(GWStorico.settimana({ diario: diario, records: records, rapporti: rapporti, chiuso: isClosed }, k));
+      const li = el('li', 'stsett');
+      li.appendChild(el('b', '', r.titolo));
+      li.appendChild(el('span', '', r.testo));
+      ul.appendChild(li);
+    }
     const d = new Date(k + 'T00:00:00');
     const rec = records[k] || { fatte: 0, totale: 0 };
     const v = diario[k] && typeof diario[k].voto === 'number' ? diario[k].voto.toFixed(1).replace('.', ',') : '–';
@@ -6651,6 +6720,7 @@ function paintStorico() {
   else det.appendChild(el('p', 'nota', 'Tocca un giorno per vedere voto, diario, spunte e rapporti.'));
   corpo.appendChild(det);
   box.appendChild(corpo);
+  paintDettati(box);
   ul.addEventListener('click', ev => {
     const li = ev.target.closest('li[data-k]');
     if (!li) return;
@@ -6658,6 +6728,70 @@ function paintStorico() {
     paintStorico();
     if (!nelPannello() && stGiorno) { const x = $('storicoVista').querySelector('.stdet'); if (x) x.scrollIntoView({ block: 'start' }); }
   });
+}
+let stCerca = '';
+let dodiciMesi = null;
+/* i rapporti di 12 mesi: si leggono i file dei mesi che mancano */
+function caricaDodiciMesi() {
+  if (dodiciMesi) return dodiciMesi;
+  const l = [];
+  const d = new Date(today().getTime());
+  d.setDate(1);
+  for (let i = 0; i < 12; i++) { l.push(monthKey(dayKey(d))); d.setMonth(d.getMonth() - 1); }
+  dodiciMesi = Promise.all(l.map(caricaMese)).then(() => {
+    dodiciMesi = null;
+    const r = document.querySelector('#storicoVista .stris');
+    if (r) paintRisultati(r);
+  });
+  return dodiciMesi;
+}
+function paintRisultati(box) {
+  if (!box) return;
+  box.textContent = '';
+  const q = stCerca.trim();
+  if (!q) return;
+  const da = dayKey(shift(today(), -365));
+  const l = GWStorico.cerca(rapporti, q, da);
+  box.appendChild(el('p', 'nota', l.length ? l.length + (l.length === 1 ? ' rapporto trovato' : ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
+  const ul = el('ul', 'stlista');
+  for (const h of l.slice(0, 200)) {
+    const t = routineFor(h.k).find(x => (h.r.tappe || []).indexOf(x.id) >= 0);
+    const li = el('li', 'strisrow');
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(h.k + 'T00:00:00')) + (t ? ' · ' + nomeTappa(t) : '')));
+    const fr = el('span', 'ideariga');
+    for (const p of h.pezzi) fr.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
+    li.appendChild(fr);
+    li.addEventListener('click', () => { stCerca = ''; stMese = monthKey(h.k); stGiorno = h.k; caricaMese(stMese); paintStorico(); });
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+}
+/* gli ultimi 20 dettati, ognuno con Annulla finche' si puo' */
+function paintDettati(box) {
+  if (typeof ultimiDettati !== 'function') return;
+  const l = ultimiDettati(20);
+  if (!l.length) return;
+  const det = el('details', 'stdettati');
+  det.appendChild(el('summary', 'campo-lab', 'Ultimi dettati · ' + l.length));
+  const ul = el('ul', 'stlista');
+  for (const { k, v } of l) {
+    const li = el('li', 'dettato' + (v.annullato ? ' annullato' : ''));
+    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(k + 'T00:00:00')) + ' · ' + fmtTime.format(new Date(v.ora))
+      + ' · ' + (v.azioni || []).length + (v.azioni && v.azioni.length === 1 ? ' azione' : ' azioni') + (v.annullato ? ' · annullato' : '')));
+    li.appendChild(el('span', 'ideariga', '«' + v.testo + '»'));
+    if (v.domanda) li.appendChild(el('span', 'nota', 'Domanda: ' + v.domanda));
+    for (const sc of v.scartate || []) li.appendChild(el('span', 'nota', 'Non fatta: ' + sc.motivo));
+    if (!v.annullato && annullabile(v.id)) {
+      const b = el('button', 'btn piccolo', 'Annulla'); b.type = 'button';
+      b.addEventListener('click', () => { if (annullaDettato(k, v.id)) mostraUndo('Dettato annullato', null); });
+      li.appendChild(b);
+    }
+    ul.appendChild(li);
+  }
+  det.appendChild(ul);
+  box.appendChild(det);
 }
 function paintGiornoStorico(box, k) {
   const d = new Date(k + 'T00:00:00');

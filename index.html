@@ -88,6 +88,9 @@
   <ol class="list" id="list"></ol>
   <!-- lo Storico: una vista dentro l'app, dalla barra in basso -->
   <section class="storicovista" id="storicoVista" aria-label="Storico"></section>
+  <!-- Idee e Storie (Rilascio B): viste dalla barra in basso -->
+  <section class="storicovista ideevista" id="ideeVista" aria-label="Idee"></section>
+  <section class="storicovista storievista" id="storieVista" aria-label="Storie"></section>
 
   <!-- Le regole che non si toccano: una riga sola, si apre con un tocco.
        Intere stanno nella sessione Evening routine. -->
@@ -122,9 +125,10 @@
 <!-- la barra in basso (piano 5.2) -->
 <nav class="barra" id="barra" aria-label="Viste">
   <button type="button" class="bb" id="bOggi"><span aria-hidden="true">◉</span>Oggi</button>
-  <button type="button" class="bb presto" id="bIdee" disabled><span aria-hidden="true">✎</span>Idee<small>presto</small></button>
+  <button type="button" class="bb" id="bIdee"><span aria-hidden="true">✎</span>Idee</button>
+  <!-- il posto del microfono: il tasto vero (#mic) sta sopra le finestre -->
   <span class="bb bmic" aria-hidden="true"></span>
-  <button type="button" class="bb presto" id="bStorie" disabled><span aria-hidden="true">❡</span>Storie<small>presto</small></button>
+  <button type="button" class="bb" id="bStorie"><span aria-hidden="true">❡</span>Storie</button>
   <button type="button" class="bb" id="bStorico"><span aria-hidden="true">▦</span>Storico</button>
 </nav>
 
@@ -299,6 +303,27 @@
     </div>
     <p class="nota">Solo su questo telefono: ogni telefono tiene il suo.</p>
 
+    <!-- La voce: le chiavi di Groq e di Anthropic, solo per G Work, con un
+         tetto di spesa; il modello (Sonnet di base). Stanno solo nel telefono. -->
+    <details class="sviluppo" id="voceImp">
+      <summary class="sviluppo-tit">Voce</summary>
+      <div class="sviluppo-corpo">
+      <p class="nota" id="voceStato"></p>
+      <label class="commento-lab" for="groqInput">Chiave Groq (trascrizione)</label>
+      <input class="campo" id="groqInput" type="password" autocomplete="off" placeholder="gsk_…">
+      <label class="commento-lab" for="anthInput">Chiave Anthropic (comandi, foto delle storie)</label>
+      <input class="campo" id="anthInput" type="password" autocomplete="off" placeholder="sk-ant-…">
+      <p class="commento-lab">Modello</p>
+      <div class="chips" id="modelloScelta">
+        <button type="button" class="chip" data-mod="sonnet">Sonnet</button>
+        <button type="button" class="chip" data-mod="haiku">Haiku</button>
+      </div>
+      <label class="commento-lab" for="modelloInput">ID del modello</label>
+      <input class="campo" id="modelloInput" type="text" autocomplete="off" spellcheck="false">
+      <p class="nota">Chiavi fatte solo per G Work, con un tetto di spesa. Restano su questo telefono.</p>
+      </div>
+    </details>
+
     <!-- Token e chiave stanno chiusi in una tendina, come nell'app dei
          workout: servono una volta sola. -->
     <details class="sviluppo" id="sviluppo">
@@ -441,7 +466,15 @@
 <script src="gw-file.js"></script>
 <script src="gw-salva.js"></script>
 <script src="gw-registro.js"></script>
+<script src="gw-voce.js"></script>
+<script src="gw-idee.js"></script>
+<script src="gw-storie.js"></script>
+<script src="gw-storico.js"></script>
 <script src="app.js"></script>
+<!-- Rilascio B: Idee, Storie e la voce, dopo app.js (si appoggiano a quello) -->
+<script src="idee-ui.js"></script>
+<script src="storie-ui.js"></script>
+<script src="voce-ui.js"></script>
 <!-- l'editor della routine: dopo app.js, perche' si appoggia a quello -->
 <script src="routine-editor.js"></script>
 <script src="clienti-editor.js"></script>

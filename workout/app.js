@@ -541,9 +541,28 @@ function paintMorning(box, pi, k) {
 
 /* Quello che si fa oggi, senza aprire niente: le schede del giorno, solo se
    hanno degli esercizi scritti. */
+/* I cambi di quel giorno solo, detti a voce (overrides.workout): una copia
+   della scheda con l'esercizio nuovo, e «●» nel nome. */
+function conCambiDelGiorno(sc, k, slot) {
+  const cw = P && P.cambiWk ? P.cambiWk(k) : null;
+  const w = cw && cw[slot];
+  if (!w || !Array.isArray(w.cambi) || !w.cambi.length) return null;
+  const es = sc.es.map((r, i) => {
+    const c = w.cambi.find(x => x.esercizio === 'e' + i);
+    if (!c) return r;
+    const n = r.slice();
+    n[0] = c.con;
+    if (c.q) n[1] = c.q;
+    return n;
+  });
+  return Object.assign({}, sc, { es: es });
+}
+
 function paintOggi(box, pi, k, g, titolo) {
   let capo = false;
+  let slot = -1;
   for (const nome of workoutDelGiorno(pi, g)) {
+    slot++;
     if (!nome) continue;
     /* una lista Every day scritta nel giorno: compare qui col suo nome e i
        suoi esercizi, salvo se quel giorno c'e' gia' in alto per "Quando" */
@@ -556,10 +575,12 @@ function paintOggi(box, pi, k, g, titolo) {
       box.appendChild(righeScheda(tm, { es: scm.es, rec: '', tipi: scm.tipi }, pi.src, nome));
       continue;
     }
-    const sc = pi.schede[nome];
-    if (!sc || (!sc.es.length && !sc.rec)) continue;
+    const sc0 = pi.schede[nome];
+    if (!sc0 || (!sc0.es.length && !sc0.rec)) continue;
     if (!capo) { box.appendChild(el('p', 'grp', titolo || 'WORKOUT DI OGGI')); capo = true; }
-    const t = tabScheda(nome, sc);
+    const cambiata = conCambiDelGiorno(sc0, k, slot);
+    const sc = cambiata || sc0;
+    const t = tabScheda(cambiata ? nome + ' ● solo oggi' : nome, sc);
     t.classList.add('tab-oggi');
     box.appendChild(righeScheda(t, sc, pi.src, nome));
   }

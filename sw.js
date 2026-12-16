@@ -34,6 +34,13 @@ const SHELL = [
   'gw-file.js',
   'gw-salva.js',
   'gw-registro.js',
+  'gw-voce.js',
+  'gw-idee.js',
+  'gw-storie.js',
+  'gw-storico.js',
+  'idee-ui.js',
+  'storie-ui.js',
+  'voce-ui.js',
   'workout/index.html',
   'workout/dati.js',
   'workout/app.js',
@@ -64,8 +71,31 @@ self.addEventListener('activate', e => {
   );
 });
 
+/* La coda degli audio (gw-voce.js): un audio arrivato da «Condividi» di
+   Android si mette li', poi l'app si apre con ./?shared=1 e lo lavora. */
+try { importScripts('gw-voce.js'); } catch (e) { /* senza, Condividi non c'e' */ }
+
+async function condiviso(req) {
+  try {
+    const fd = await req.formData();
+    const files = fd.getAll('audio').filter(f => f && typeof f === 'object' && f.size);
+    const ora = new Date();
+    const k = self.GWVoce.chiave(ora);
+    for (const f of files) {
+      const ok = self.GWVoce.controllaAudio(f.size).ok;
+      await self.GWVoce.audio.metti({ id: self.GWVoce.nuovoId(k, 'a'), audio: f, tipo: f.type || 'audio/mp4',
+        byte: f.size, quando: ora.toISOString(), origine: 'condividi', stato: ok ? 'attesa' : 'grande' });
+    }
+  } catch (e) { /* l'app si apre lo stesso */ }
+  return Response.redirect('./?shared=1', 303);
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).searchParams.has('condividi') && self.GWVoce) {
+    e.respondWith(condiviso(req));
+    return;
+  }
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);

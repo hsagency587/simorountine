@@ -1912,7 +1912,7 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 
 /* --- lo Storico --- */
 .storicovista{display:none;padding:var(--s2) var(--s2) var(--s4)}
-body.vistastorico .storicovista{display:block}
+body.vistastorico #storicoVista{display:block}
 body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines, body.vistastorico .daybar, body.vistastorico .prog{display:none}
 .sttesta{display:flex;align-items:center;gap:var(--s2)}
 .sttit{flex:1 1 auto;margin:0;font-size:17px;text-align:center}
@@ -1960,3 +1960,91 @@ body.conpannello .statobox{max-width:calc(100vw - var(--pan) - 24px)}
 .drawer-foot{display:none}
 /* il blocco Workout: ⋯ apre la sessione (il tocco sul blocco apre la scheda) */
 .bses{flex:0 0 auto;width:26px;height:20px;border-radius:4px;font-size:15px;line-height:20px;opacity:.85}
+
+
+/* ========================================================== Rilascio B ===
+   Idee, Storie, Storico completo, il microfono, i dettati in attesa. */
+
+/* le viste della barra: ognuna la sua sezione */
+.storicovista{display:none}
+body.vistastorico #storicoVista, body.vistaidee #ideeVista, body.vistastorie #storieVista{display:block}
+body.vistaidee #list, body.vistaidee .rimaste, body.vistaidee .redlines, body.vistaidee .daybar, body.vistaidee .prog,
+body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, body.vistastorie .daybar, body.vistastorie .prog{display:none}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.chips.filtri{flex-wrap:nowrap;overflow-x:auto;margin:var(--s2) 0;scrollbar-width:none}
+.chips.filtri::-webkit-scrollbar{display:none}
+.chips.filtri .chip{flex:0 0 auto;min-height:32px;font-size:12.5px}
+.chip.tag{font-weight:500}
+.btn.piccolo{min-height:34px;padding:0 12px;font-size:12.5px}
+.btn.rosso{color:var(--danger)}
+.cercaidee{width:100%;margin-top:var(--s2)}
+.sttesta .btn.piccolo{flex:0 0 auto}
+
+/* l'elenco delle idee e delle storie */
+.idearow{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.idearow.on{background:var(--surface-2)}
+.ideasel{margin-top:3px;width:18px;height:18px;flex:0 0 auto}
+.ideatesto{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ideatit{font-size:14px}
+.ideameta{color:var(--muted);font-size:11.5px}
+.ideariga{font-size:12.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis}
+.ideacorpo{white-space:pre-wrap;font-size:14px;line-height:1.5;margin:var(--s2) 0}
+.ideachips{margin:4px 0}
+.ideachips .chip{min-height:30px;font-size:12px}
+.ideapunti{list-style:none;margin:0 0 var(--s2);padding:0}
+.ideapunto{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ideapunto .fatto{color:var(--accent);font-size:12px;white-space:nowrap}
+.ideabtn{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.campoarea{min-height:140px;resize:vertical;font:inherit;line-height:1.45}
+
+/* le storie */
+.storiaed{display:flex;flex-direction:column;gap:var(--s2)}
+.storiatit{font-size:16px;font-weight:700}
+.storiariga{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.storiatesto{min-height:46vh;resize:vertical;font:inherit;font-size:15px;line-height:1.55}
+.fascia{margin:0;padding:6px 10px;border-radius:6px;background:color-mix(in srgb, var(--accent) 18%, transparent);font-size:12.5px}
+.storiapagine{display:flex;align-items:center;gap:var(--s2);font-size:12.5px;color:var(--muted)}
+.storiapagine[hidden]{display:none}
+
+/* lo Storico completo */
+.stsett{display:flex;flex-direction:column;gap:2px;padding:10px 6px 6px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--text-2);background:color-mix(in srgb, var(--surface-2) 60%, transparent)}
+.stsett b{font-size:12.5px;color:var(--text)}
+.strisrow{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.stris mark{background:color-mix(in srgb, var(--accent) 40%, transparent);color:inherit;border-radius:2px}
+.stdettati{margin-top:var(--s4)}
+.dettato{display:flex;flex-direction:column;gap:3px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.dettato.annullato{opacity:.55}
+.dettato .btn{align-self:flex-start}
+
+/* il banner: con i testi lunghi della voce va a capo */
+.undo.lungo .undot{white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.undoaltro{text-decoration:underline}
+
+/* il microfono, al centro della barra e sopra le finestre (popover) */
+.mic{position:fixed;inset:auto;margin:0;padding:0;border:0;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + (var(--barra) - 46px) / 2);z-index:71;
+  width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);overflow:visible}
+.mic:not(:popover-open){display:none}
+.micico{font-size:20px;line-height:22px}
+.mict{font-size:10px;font-weight:700;line-height:11px;font-variant-numeric:tabular-nums}
+.mict:empty{display:none}
+.mic.registra{background:var(--danger);color:#fff;animation:micpulsa 1.2s ease-in-out infinite}
+.mic.lavora{opacity:.75}
+@keyframes micpulsa{50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--danger) 30%, transparent)}}
+body.trascina .mic{visibility:hidden}
+
+/* «1 dettato in attesa · Riprova» sopra la barra */
+.attesavoce{position:fixed;left:8px;right:8px;bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 6px);z-index:14;
+  display:flex;flex-direction:column;gap:4px}
+.attesavoce[hidden]{display:none}
+.attriga{display:flex;align-items:center;gap:var(--s2);padding:6px 6px 6px 12px;border-radius:10px;
+  background:var(--surface-2);border:1px solid var(--line);font-size:12.5px}
+.attriga span{flex:1 1 auto;min-width:0}
+body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
+
+/* il blocco toccato dalla voce si illumina per un secondo */
+.luce{animation:luce 1s ease-out}
+@keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}

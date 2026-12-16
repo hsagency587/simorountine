@@ -57,6 +57,20 @@
     return { stato: 'ok', dati: dati, sha: g.sha };
   }
 
+  /* I file di una cartella del ramo: [{ path, sha }] o null se non si legge. */
+  async function elenco(dir) {
+    let r;
+    try {
+      r = await cfg.fetch(cfg.api + dir + '?ref=' + cfg.ramo, { headers: cfg.intestazioni(), cache: 'no-store' });
+    } catch (e) { return null; }
+    if (r.status === 404) return [];
+    if (!r.ok) return null;
+    try {
+      const j = await r.json();
+      return Array.isArray(j) ? j.filter(x => x && x.type !== 'dir' && x.path).map(x => ({ path: x.path, sha: x.sha })) : null;
+    } catch (e) { return null; }
+  }
+
   /* ---------------------------------------------------------- scrittura --- */
 
   async function scriviGrezzo(path, contenutoB64, sha, messaggio) {
@@ -258,7 +272,7 @@
     return giro('conflitto');
   };
 
-  const GWFile = { configura, leggi, leggiGrezzo, scrivi, scriviGrezzo, Deposito, Mensile, cfg };
+  const GWFile = { configura, leggi, leggiGrezzo, elenco, scrivi, scriviGrezzo, Deposito, Mensile, cfg };
   root.GWFile = GWFile;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWFile;
 })(typeof window !== 'undefined' ? window : globalThis);

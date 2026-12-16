@@ -1,0 +1,1525 @@
+{
+  "nota": "Giornata finta per la prova della voce (strumenti/prova-voce.mjs). Stessa forma della «fonte» di contesto() in gw-voce.js: orari in minuti dalla mezzanotte, blocchi e nomi veri da SETTIMANA di app.js; task, clienti e idee inventati.",
+  "oggi": "2026-12-16",
+  "ora": "15:10",
+  "giorni": {
+    "2026-12-15": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "outreach",
+          "nome": "Outreach / Loom",
+          "da": 480,
+          "a": 690,
+          "task": true
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 690,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 840,
+          "a": 960,
+          "task": true
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 960,
+          "a": 1020,
+          "task": true
+        },
+        {
+          "id": "prospect",
+          "nome": "F.u. e Check Prospect",
+          "da": 1020,
+          "a": 1080,
+          "task": true
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1080,
+          "a": 1110,
+          "task": false
+        },
+        {
+          "id": "workout-2",
+          "nome": "Wing Chun",
+          "da": 1110,
+          "a": 1290,
+          "task": false
+        },
+        {
+          "id": "immondizia",
+          "nome": "immondizia",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1320,
+          "a": 1350,
+          "task": false
+        }
+      ],
+      "task": [
+        {
+          "id": "t001",
+          "nome": "Outreach",
+          "q": 20,
+          "blocco": "outreach",
+          "fatta": true
+        },
+        {
+          "id": "t002",
+          "nome": "Loom",
+          "q": 2,
+          "blocco": "outreach",
+          "fatta": true
+        },
+        {
+          "id": "t003",
+          "nome": "Follow up",
+          "q": 3,
+          "blocco": "prospect"
+        }
+      ],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Riso basmati 100 g, pollo 150 g, zucchine"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Patate 200 g, uova 3, spinaci"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 2",
+          "slot": 0,
+          "nome": "Fascia 2",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Stacco rumeno",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Trazioni",
+              "q": "4x6"
+            },
+            {
+              "id": "e2",
+              "nome": "Affondi",
+              "q": "3x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Dip alle parallele",
+              "q": "3x8"
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-16": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "outreach",
+          "nome": "Outreach / Loom",
+          "da": 480,
+          "a": 690,
+          "task": true
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 690,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 840,
+          "a": 960,
+          "task": true
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 960,
+          "a": 1020,
+          "task": true
+        },
+        {
+          "id": "prospect",
+          "nome": "F.u e Check Prospect",
+          "da": 1020,
+          "a": 1095,
+          "task": true
+        },
+        {
+          "id": "workout-2",
+          "nome": "Wing Chun",
+          "da": 1095,
+          "a": 1230,
+          "task": false
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1230,
+          "a": 1260,
+          "task": false
+        },
+        {
+          "id": "libero",
+          "nome": "Libero",
+          "da": 1260,
+          "a": 1290,
+          "task": true
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        }
+      ],
+      "task": [
+        {
+          "id": "t101",
+          "nome": "Outreach",
+          "q": 20,
+          "blocco": "outreach"
+        },
+        {
+          "id": "t102",
+          "nome": "Loom",
+          "q": 2,
+          "blocco": "outreach"
+        },
+        {
+          "id": "t103",
+          "nome": "Micro-audit Officina Bertolini",
+          "blocco": "asset",
+          "fatta": true
+        },
+        {
+          "id": "t104",
+          "nome": "Landing demo Studio Ferraris",
+          "blocco": "client-work"
+        },
+        {
+          "id": "t105",
+          "nome": "Sistema IA: agente per i prospect",
+          "blocco": "power-up"
+        },
+        {
+          "id": "t106",
+          "nome": "Follow up",
+          "q": 2,
+          "blocco": "prospect"
+        },
+        {
+          "id": "t107",
+          "nome": "Check prospect nuovi",
+          "q": 15,
+          "blocco": "prospect"
+        }
+      ],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Riso basmati 100 g, pollo 150 g, zucchine"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Pasta integrale 80 g, tonno, insalata"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 1",
+          "slot": 0,
+          "nome": "Fascia 1",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Squat",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Panca piana",
+              "q": "4x8"
+            },
+            {
+              "id": "e2",
+              "nome": "Rematore con bilanciere",
+              "q": "4x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Military press",
+              "q": "3x10"
+            },
+            {
+              "id": "e4",
+              "nome": "Plank",
+              "q": "3x45s"
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-17": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "outreach",
+          "nome": "Outreach / Loom",
+          "da": 480,
+          "a": 690,
+          "task": true
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 690,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 840,
+          "a": 960,
+          "task": true
+        },
+        {
+          "id": "prospect",
+          "nome": "F.u e Check Prospect",
+          "da": 960,
+          "a": 1020,
+          "task": true
+        },
+        {
+          "id": "workout-2",
+          "nome": "Wing chun",
+          "da": 1020,
+          "a": 1140,
+          "task": false
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1140,
+          "a": 1170,
+          "task": false
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 1170,
+          "a": 1260,
+          "task": true
+        },
+        {
+          "id": "libero",
+          "nome": "Libero",
+          "da": 1260,
+          "a": 1290,
+          "task": true
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        }
+      ],
+      "task": [
+        {
+          "id": "t201",
+          "nome": "Micro-audit Palestra Iron Lab",
+          "blocco": "asset"
+        },
+        {
+          "id": "t202",
+          "nome": "Call onboarding Studio Ferraris",
+          "blocco": "client-work"
+        }
+      ],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Farro 90 g, salmone 150 g, broccoli"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Pane integrale 80 g, bresaola, rucola"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 2",
+          "slot": 0,
+          "nome": "Fascia 2",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Stacco rumeno",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Trazioni",
+              "q": "4x6"
+            },
+            {
+              "id": "e2",
+              "nome": "Affondi",
+              "q": "3x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Dip alle parallele",
+              "q": "3x8"
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-19": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "content",
+          "nome": "Content",
+          "da": 480,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 840,
+          "a": 900,
+          "task": true
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 900,
+          "a": 975,
+          "task": true
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 975,
+          "a": 1095,
+          "task": true
+        },
+        {
+          "id": "libero",
+          "nome": "Libero",
+          "da": 1095,
+          "a": 1140,
+          "task": true
+        },
+        {
+          "id": "workout-2",
+          "nome": "Workout 2",
+          "da": 1140,
+          "a": 1200,
+          "task": false
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1200,
+          "a": 1230,
+          "task": false
+        },
+        {
+          "id": "pulizia",
+          "nome": "Pulizia",
+          "da": 1230,
+          "a": 1260,
+          "task": false
+        },
+        {
+          "id": "libero-2",
+          "nome": "Libero",
+          "da": 1260,
+          "a": 1290,
+          "task": true
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        }
+      ],
+      "task": [],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Riso basmati 100 g, pollo 150 g, zucchine"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Pizza margherita"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 2",
+          "slot": 0,
+          "nome": "Fascia 2",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Stacco rumeno",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Trazioni",
+              "q": "4x6"
+            },
+            {
+              "id": "e2",
+              "nome": "Affondi",
+              "q": "3x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Dip alle parallele",
+              "q": "3x8"
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-21": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine + colazione",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "outreach",
+          "nome": "Outreach / Loom",
+          "da": 480,
+          "a": 690,
+          "task": true
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 690,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 840,
+          "a": 960,
+          "task": true
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 960,
+          "a": 1020,
+          "task": true
+        },
+        {
+          "id": "prospect",
+          "nome": "F.u. e Check Prospect",
+          "da": 1020,
+          "a": 1095,
+          "task": true
+        },
+        {
+          "id": "libero",
+          "nome": "Libero",
+          "da": 1095,
+          "a": 1140,
+          "task": true
+        },
+        {
+          "id": "workout-2",
+          "nome": "Workout 2",
+          "da": 1140,
+          "a": 1200,
+          "task": false
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1200,
+          "a": 1230,
+          "task": false
+        },
+        {
+          "id": "pulizia",
+          "nome": "Pulizia",
+          "da": 1230,
+          "a": 1260,
+          "task": false
+        },
+        {
+          "id": "libero-2",
+          "nome": "Libero",
+          "da": 1260,
+          "a": 1290,
+          "task": true
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        }
+      ],
+      "task": [
+        {
+          "id": "t301",
+          "nome": "Pianificazione settimana",
+          "blocco": "daily"
+        }
+      ],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Riso basmati 100 g, pollo 150 g, zucchine"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Pasta integrale 80 g, tonno, insalata"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 1",
+          "slot": 0,
+          "nome": "Fascia 1",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Squat",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Panca piana",
+              "q": "4x8"
+            },
+            {
+              "id": "e2",
+              "nome": "Rematore con bilanciere",
+              "q": "4x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Military press",
+              "q": "3x10"
+            },
+            {
+              "id": "e4",
+              "nome": "Plank",
+              "q": "3x45s"
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-23": {
+      "blocchi": [
+        {
+          "id": "sveglia",
+          "nome": "Sveglia",
+          "da": 375,
+          "a": 405,
+          "task": false
+        },
+        {
+          "id": "morning",
+          "nome": "Morning routine",
+          "da": 405,
+          "a": 450,
+          "task": false
+        },
+        {
+          "id": "daily",
+          "nome": "Lezioni Daily + GM + check e-mail/mess",
+          "da": 450,
+          "a": 480,
+          "task": true
+        },
+        {
+          "id": "outreach",
+          "nome": "Outreach / Loom",
+          "da": 480,
+          "a": 690,
+          "task": true
+        },
+        {
+          "id": "asset",
+          "nome": "Asset & Offerta",
+          "da": 690,
+          "a": 750,
+          "task": true
+        },
+        {
+          "id": "workout-1",
+          "nome": "Workout 1",
+          "da": 750,
+          "a": 780,
+          "task": false
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo + Pausa",
+          "da": 780,
+          "a": 840,
+          "task": false
+        },
+        {
+          "id": "client-work",
+          "nome": "Client Work",
+          "da": 840,
+          "a": 960,
+          "task": true
+        },
+        {
+          "id": "power-up",
+          "nome": "Power up agenzia",
+          "da": 960,
+          "a": 1020,
+          "task": true
+        },
+        {
+          "id": "prospect",
+          "nome": "F.u e Check Prospect",
+          "da": 1020,
+          "a": 1095,
+          "task": true
+        },
+        {
+          "id": "workout-2",
+          "nome": "Wing Chun",
+          "da": 1095,
+          "a": 1230,
+          "task": false
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "da": 1230,
+          "a": 1260,
+          "task": false
+        },
+        {
+          "id": "libero",
+          "nome": "Libero",
+          "da": 1260,
+          "a": 1290,
+          "task": true
+        },
+        {
+          "id": "serale",
+          "nome": "Evening routine",
+          "da": 1290,
+          "a": 1320,
+          "task": false
+        }
+      ],
+      "task": [],
+      "pasti": [
+        {
+          "id": "snack-mattina",
+          "nome": "Merenda + Fireblood",
+          "testo": "Yogurt greco 150 g, mirtilli, Fireblood"
+        },
+        {
+          "id": "pranzo",
+          "nome": "Pranzo",
+          "testo": "Riso basmati 100 g, pollo 150 g, zucchine"
+        },
+        {
+          "id": "snack-pomeriggio",
+          "nome": "Snack pomeriggio",
+          "testo": "Una mela e 20 g di mandorle"
+        },
+        {
+          "id": "cena",
+          "nome": "Cena",
+          "testo": "Pasta integrale 80 g, tonno, insalata"
+        }
+      ],
+      "esercizi": [
+        {
+          "scheda_id": "Fascia 1",
+          "slot": 0,
+          "nome": "Fascia 1",
+          "esercizi": [
+            {
+              "id": "e0",
+              "nome": "Squat",
+              "q": "4x8"
+            },
+            {
+              "id": "e1",
+              "nome": "Panca piana",
+              "q": "4x8"
+            },
+            {
+              "id": "e2",
+              "nome": "Rematore con bilanciere",
+              "q": "4x10"
+            },
+            {
+              "id": "e3",
+              "nome": "Military press",
+              "q": "3x10"
+            },
+            {
+              "id": "e4",
+              "nome": "Plank",
+              "q": "3x45s"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "raccolta": [
+    {
+      "id": "r01",
+      "nome": "Rispondere mail commercialista",
+      "rank": "B",
+      "creata": "2026-12-13T09:00:00Z",
+      "agg": "2026-12-16T09:00:00Z",
+      "indietro": true
+    },
+    {
+      "id": "r02",
+      "nome": "Preventivo restyling Officina Bertolini",
+      "rank": "A",
+      "creata": "2026-12-11T21:00:00Z",
+      "agg": "2026-12-14T21:00:00Z",
+      "indietro": true
+    },
+    {
+      "id": "r03",
+      "nome": "Aggiornare foglio prospect dicembre",
+      "rank": "B",
+      "creata": "2026-12-10T09:00:00Z",
+      "agg": "2026-12-13T09:00:00Z",
+      "indietro": true
+    },
+    {
+      "id": "r04",
+      "nome": "Registrare Loom presentazione agenzia",
+      "rank": "B",
+      "creata": "2026-12-08T21:00:00Z",
+      "agg": "2026-12-11T21:00:00Z",
+      "indietro": true
+    },
+    {
+      "id": "r05",
+      "nome": "Landing page Palestra Iron Lab",
+      "rank": "A",
+      "creata": "2026-12-07T09:00:00Z",
+      "agg": "2026-12-10T09:00:00Z"
+    },
+    {
+      "id": "r06",
+      "nome": "Contratto Palestra Iron Lab da firmare",
+      "rank": "A",
+      "creata": "2026-12-05T21:00:00Z",
+      "agg": "2026-12-08T21:00:00Z"
+    },
+    {
+      "id": "r07",
+      "nome": "Script chiamata a freddo ristoranti",
+      "rank": "A",
+      "creata": "2026-12-04T09:00:00Z",
+      "agg": "2026-12-07T09:00:00Z"
+    },
+    {
+      "id": "r08",
+      "nome": "Report heatmap Studio Ferraris",
+      "rank": "A",
+      "creata": "2026-12-02T21:00:00Z",
+      "agg": "2026-12-05T21:00:00Z"
+    },
+    {
+      "id": "r09",
+      "nome": "Rinnovo assicurazione auto",
+      "rank": "A",
+      "creata": "2026-12-01T09:00:00Z",
+      "agg": "2026-12-04T09:00:00Z"
+    },
+    {
+      "id": "r10",
+      "nome": "Sistemare scheda Google Officina Bertolini",
+      "rank": "A",
+      "creata": "2026-11-29T21:00:00Z",
+      "agg": "2026-12-02T21:00:00Z"
+    },
+    {
+      "id": "r11",
+      "nome": "Offerta high ticket nuova versione",
+      "rank": "A",
+      "creata": "2026-11-28T09:00:00Z",
+      "agg": "2026-12-01T09:00:00Z"
+    },
+    {
+      "id": "r12",
+      "nome": "Micro-audit prospect Milano",
+      "rank": "A",
+      "q": 5,
+      "creata": "2026-11-26T21:00:00Z",
+      "agg": "2026-11-29T21:00:00Z"
+    },
+    {
+      "id": "r13",
+      "nome": "Comprare sedia ergonomica",
+      "rank": "B",
+      "creata": "2026-11-25T09:00:00Z",
+      "agg": "2026-11-28T09:00:00Z"
+    },
+    {
+      "id": "r14",
+      "nome": "Video YouTube su Google Maps",
+      "rank": "B",
+      "creata": "2026-11-23T21:00:00Z",
+      "agg": "2026-11-26T21:00:00Z"
+    },
+    {
+      "id": "r15",
+      "nome": "Pulire cartella Drive clienti",
+      "rank": "B",
+      "creata": "2026-11-22T09:00:00Z",
+      "agg": "2026-11-25T09:00:00Z"
+    },
+    {
+      "id": "r16",
+      "nome": "Leggere libro vendite capitolo 3",
+      "rank": "B",
+      "creata": "2026-11-20T21:00:00Z",
+      "agg": "2026-11-23T21:00:00Z"
+    },
+    {
+      "id": "r17",
+      "nome": "Template proposta commerciale",
+      "rank": "B",
+      "creata": "2026-11-19T09:00:00Z",
+      "agg": "2026-11-22T09:00:00Z"
+    },
+    {
+      "id": "r18",
+      "nome": "Foto ufficio per il sito",
+      "rank": "B",
+      "creata": "2026-11-17T21:00:00Z",
+      "agg": "2026-11-20T21:00:00Z"
+    },
+    {
+      "id": "r19",
+      "nome": "Sistemare backup PC",
+      "rank": "B",
+      "creata": "2026-11-16T09:00:00Z",
+      "agg": "2026-11-19T09:00:00Z"
+    },
+    {
+      "id": "r20",
+      "nome": "Prenotare tagliando moto",
+      "rank": "B",
+      "creata": "2026-11-14T21:00:00Z",
+      "agg": "2026-11-17T21:00:00Z"
+    },
+    {
+      "id": "r21",
+      "nome": "Chiamare banca per conto aziendale",
+      "rank": "B",
+      "creata": "2026-11-13T09:00:00Z",
+      "agg": "2026-11-16T09:00:00Z"
+    },
+    {
+      "id": "r22",
+      "nome": "Caso studio Palestra Iron Lab",
+      "rank": "B",
+      "creata": "2026-11-11T21:00:00Z",
+      "agg": "2026-11-14T21:00:00Z"
+    },
+    {
+      "id": "r23",
+      "nome": "Post LinkedIn sui risultati di novembre",
+      "rank": "B",
+      "creata": "2026-11-10T09:00:00Z",
+      "agg": "2026-11-13T09:00:00Z"
+    },
+    {
+      "id": "r24",
+      "nome": "Aggiornare listino prezzi",
+      "rank": "B",
+      "creata": "2026-11-08T21:00:00Z",
+      "agg": "2026-11-11T21:00:00Z"
+    },
+    {
+      "id": "r25",
+      "nome": "SOP consegna sito cliente",
+      "rank": "B",
+      "creata": "2026-11-07T09:00:00Z",
+      "agg": "2026-11-10T09:00:00Z"
+    },
+    {
+      "id": "r26",
+      "nome": "Regalo di Natale per mamma",
+      "rank": "B",
+      "creata": "2026-11-05T21:00:00Z",
+      "agg": "2026-11-08T21:00:00Z"
+    },
+    {
+      "id": "r27",
+      "nome": "Controllare recensioni Studio Ferraris",
+      "rank": "B",
+      "creata": "2026-11-04T09:00:00Z",
+      "agg": "2026-11-07T09:00:00Z"
+    },
+    {
+      "id": "r28",
+      "nome": "Newsletter di dicembre",
+      "rank": "B",
+      "creata": "2026-11-02T21:00:00Z",
+      "agg": "2026-11-05T21:00:00Z"
+    },
+    {
+      "id": "r29",
+      "nome": "Riordinare scrivania",
+      "rank": "C",
+      "creata": "2026-11-01T09:00:00Z",
+      "agg": "2026-11-04T09:00:00Z"
+    },
+    {
+      "id": "r30",
+      "nome": "Corso Figma",
+      "rank": "C",
+      "creata": "2026-10-30T21:00:00Z",
+      "agg": "2026-11-02T21:00:00Z"
+    },
+    {
+      "id": "r31",
+      "nome": "Cambiare sfondo del telefono",
+      "rank": "C",
+      "creata": "2026-10-29T09:00:00Z",
+      "agg": "2026-11-01T09:00:00Z"
+    },
+    {
+      "id": "r32",
+      "nome": "Libro sul Wing Chun",
+      "rank": "C",
+      "creata": "2026-10-27T21:00:00Z",
+      "agg": "2026-10-30T21:00:00Z"
+    },
+    {
+      "id": "r33",
+      "nome": "Iscriversi al corso di inglese",
+      "rank": "C",
+      "creata": "2026-10-26T09:00:00Z",
+      "agg": "2026-10-29T09:00:00Z"
+    },
+    {
+      "id": "r34",
+      "nome": "Vendere la vecchia bici",
+      "rank": "C",
+      "creata": "2026-10-24T21:00:00Z",
+      "agg": "2026-10-27T21:00:00Z"
+    },
+    {
+      "id": "r35",
+      "nome": "Archiviare mail vecchie",
+      "rank": "C",
+      "creata": "2026-10-23T09:00:00Z",
+      "agg": "2026-10-26T09:00:00Z"
+    },
+    {
+      "id": "r36",
+      "nome": "Guardare webinar SEO locale",
+      "rank": "C",
+      "creata": "2026-10-21T21:00:00Z",
+      "agg": "2026-10-24T21:00:00Z"
+    },
+    {
+      "id": "r37",
+      "nome": "Ricette nuove per la dieta",
+      "rank": "C",
+      "creata": "2026-10-20T09:00:00Z",
+      "agg": "2026-10-23T09:00:00Z"
+    },
+    {
+      "id": "r38",
+      "nome": "Sistemare plugin WordPress agenzia",
+      "rank": "C",
+      "creata": "2026-10-18T21:00:00Z",
+      "agg": "2026-10-21T21:00:00Z"
+    },
+    {
+      "id": "r39",
+      "nome": "Foto profilo nuova",
+      "rank": "C",
+      "creata": "2026-10-17T09:00:00Z",
+      "agg": "2026-10-20T09:00:00Z"
+    },
+    {
+      "id": "r40",
+      "nome": "Rinnovare dominio sito agenzia",
+      "rank": "C",
+      "creata": "2026-10-15T21:00:00Z",
+      "agg": "2026-10-18T21:00:00Z"
+    }
+  ],
+  "clienti": [
+    {
+      "id": "cl-ferraris",
+      "nome": "Studio Dentistico Ferraris"
+    },
+    {
+      "id": "cl-bertolini",
+      "nome": "Officina Bertolini"
+    },
+    {
+      "id": "cl-ironlab",
+      "nome": "Palestra Iron Lab"
+    }
+  ],
+  "categorie": [
+    {
+      "id": "c1",
+      "nome": "rouitine"
+    },
+    {
+      "id": "c2",
+      "nome": "Outreach"
+    },
+    {
+      "id": "c6",
+      "nome": "Agency Care"
+    },
+    {
+      "id": "c4",
+      "nome": "Workout"
+    },
+    {
+      "id": "c3",
+      "nome": "cibo"
+    },
+    {
+      "id": "c5",
+      "nome": "Client Work"
+    },
+    {
+      "id": "c7",
+      "nome": "Mestieri"
+    },
+    {
+      "id": "c8",
+      "nome": "Content"
+    }
+  ],
+  "routine": [
+    {
+      "id": "outreach~1",
+      "dow": 1,
+      "nome": "Outreach / Loom",
+      "da": 480,
+      "a": 690,
+      "cat": "c2"
+    },
+    {
+      "id": "power-up~1",
+      "dow": 1,
+      "nome": "Power up agenzia",
+      "da": 960,
+      "a": 1020,
+      "cat": "c6"
+    },
+    {
+      "id": "prospect~1",
+      "dow": 1,
+      "nome": "F.u. e Check Prospect",
+      "da": 1020,
+      "a": 1095,
+      "cat": "c2"
+    },
+    {
+      "id": "pulizia~1",
+      "dow": 1,
+      "nome": "Pulizia",
+      "da": 1230,
+      "a": 1260,
+      "cat": "c7"
+    },
+    {
+      "id": "workout-2~2",
+      "dow": 2,
+      "nome": "Wing Chun",
+      "da": 1110,
+      "a": 1290,
+      "cat": "c4"
+    },
+    {
+      "id": "immondizia~2",
+      "dow": 2,
+      "nome": "immondizia",
+      "da": 1290,
+      "a": 1320,
+      "cat": "c7"
+    },
+    {
+      "id": "outreach~3",
+      "dow": 3,
+      "nome": "Outreach / Loom",
+      "da": 480,
+      "a": 690,
+      "cat": "c2"
+    },
+    {
+      "id": "power-up~3",
+      "dow": 3,
+      "nome": "Power up agenzia",
+      "da": 960,
+      "a": 1020,
+      "cat": "c6"
+    },
+    {
+      "id": "workout-2~3",
+      "dow": 3,
+      "nome": "Wing Chun",
+      "da": 1095,
+      "a": 1230,
+      "cat": "c4"
+    },
+    {
+      "id": "libero~3",
+      "dow": 3,
+      "nome": "Libero",
+      "da": 1260,
+      "a": 1290,
+      "cat": ""
+    },
+    {
+      "id": "power-up~4",
+      "dow": 4,
+      "nome": "Power up agenzia",
+      "da": 1170,
+      "a": 1260,
+      "cat": "c6"
+    },
+    {
+      "id": "workout-2~4",
+      "dow": 4,
+      "nome": "Wing chun",
+      "da": 1020,
+      "a": 1140,
+      "cat": "c4"
+    },
+    {
+      "id": "client-work~5",
+      "dow": 5,
+      "nome": "Client Work",
+      "da": 840,
+      "a": 960,
+      "cat": "c5"
+    },
+    {
+      "id": "content~6",
+      "dow": 6,
+      "nome": "Content",
+      "da": 480,
+      "a": 750,
+      "cat": "c8"
+    },
+    {
+      "id": "libero~6",
+      "dow": 6,
+      "nome": "Libero",
+      "da": 1095,
+      "a": 1140,
+      "cat": ""
+    },
+    {
+      "id": "organizzazione~0",
+      "dow": 0,
+      "nome": "Organizzazione task settimana",
+      "da": 1050,
+      "a": 1140,
+      "cat": "c6"
+    }
+  ],
+  "idee": [
+    {
+      "id": "2026-12-16-k3f9a",
+      "titolo": "Video in 60 secondi: audit heatmap di un ristorante",
+      "agg": "2026-12-16T15:00:00",
+      "minuti_fa": 10
+    },
+    {
+      "id": "2026-12-13-p82mq",
+      "titolo": "Offerta pacchetto per palestre",
+      "agg": "2026-12-13T19:40:00",
+      "minuti_fa": 4170
+    }
+  ]
+}
