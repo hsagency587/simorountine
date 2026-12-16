@@ -5522,6 +5522,7 @@ function nodo(tag, cls, id, txt) {
 /* --- la sessione aperta: tutto quello che nel blocco non ci sta. La nota si
    scrive qui, le task e gli eventi si leggono per intero, e da qui si
    aggiungono le task della sessione. */
+const RAP_SEGNAPOSTO = 'Cosa hai fatto?';
 const dlgSes = (() => {
   let d = $('sessione');
   if (d) return d;
@@ -5582,26 +5583,34 @@ const dlgSes = (() => {
   pt.appendChild(az);
   box.appendChild(pt);
 
-  const pr = nodo('section', 'sespag', 'sesPagR');
+  /* il rapporto: un modulo solo, uguale per la sessione e per il workout.
+     I punti, la scheda del workout, e in fondo il campo col microfono a
+     destra; appena si scrive, al posto del microfono c'e' «Salva». */
+  const pr = nodo('section', 'sespag rap', 'sesPagR');
   pr.hidden = true;
-  /* il microfono del rapporto: quello che detti cambia le task del blocco
-     e scrive il rapporto breve (voce-ui.js) */
-  const sm = nodo('button', 'sesmic', 'sesMic');
-  sm.type = 'button';
-  sm.innerHTML = '<span class="sesmicico" aria-hidden="true"></span><span class="sesmict">Detta cosa hai fatto</span>';
-  pr.appendChild(sm);
   pr.appendChild(nodo('ul', 'rappunti', 'sesRapPunti'));
-  pr.appendChild(nodo('div', 'raptab', 'sesRapTab'));
-  pr.appendChild(nodo('p', 'nota', 'sesRapNota'));
-  const rt = nodo('textarea', 'commento', 'sesRapTesto');
-  rt.rows = 2;
+  pr.appendChild(nodo('p', 'raptolte', 'sesRapTolte'));
+  pr.appendChild(nodo('ul', 'rapscheda', 'sesRapScheda'));
+  pr.appendChild(nodo('p', 'nota', 'sesRapVuoto', 'Nessun rapporto.'));
+  const scrivi = nodo('div', 'rapscrivi', 'sesRapScrivi');
+  const rt = nodo('textarea', 'commento rapcampo', 'sesRapTesto');
+  rt.rows = 1;
   rt.maxLength = 2000;
-  rt.placeholder = 'oppure scrivilo… es. 40 outreach e 2 follow up';
-  pr.appendChild(rt);
-  const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva il rapporto');
+  rt.placeholder = RAP_SEGNAPOSTO;
+  rt.setAttribute('enterkeyhint', 'send');
+  rt.setAttribute('aria-label', 'Il rapporto, scritto');
+  scrivi.appendChild(rt);
+  const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva');
   rs.type = 'button';
-  pr.appendChild(rs);
-  pr.appendChild(nodo('ul', 'rapvecchi', 'sesRapVecchi'));
+  rs.hidden = true;
+  scrivi.appendChild(rs);
+  /* il microfono del rapporto: l'icona la mette voce-ui.js (MIC_SVG) */
+  const sm = nodo('button', 'micpic', 'sesMic');
+  sm.type = 'button';
+  sm.setAttribute('aria-label', 'Detta il rapporto');
+  sm.innerHTML = '<span class="micpicico" aria-hidden="true"></span>';
+  scrivi.appendChild(sm);
+  pr.appendChild(scrivi);
   box.appendChild(pr);
 
   /* in basso, vicino al pollice: Fatto e Chiudi */
@@ -5752,54 +5761,95 @@ function paintSessione() {
   paintRapporto(t, evs, c);
 }
 
-/* La linguetta Rapporto: previsto (le task del blocco, col loro numero) →
-   fatto (scritto), con le righe diverse evidenziate. */
-function paintRapporto(t, evs, c) {
-  const k = viewKey;
-  const vecchi = rapportiDi(k, t.id);
-  const ultimo = vecchi[vecchi.length - 1] || null;
-  const prev = GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task));
-  const righe = GWRegistro.confronto(ultimo || { previsto: prev, fatto: [] });
-  const box = $('sesRapTab');
-  box.textContent = '';
-  const tab = el('div', 'tab raptab-t');
-  tab.appendChild(tabRiga([{ t: ultimo ? 'Previsto' : 'Previsto (adesso)' }, { t: '', cls: 'ora' }, { t: 'Fatto', cls: 'ora' }, { t: '', cls: 'ora' }], 'capo'));
-  for (const x of righe) {
-    const su = x.previsto != null && x.fatto != null && x.fatto > x.previsto;
-    const giu = x.previsto != null && (x.fatto == null || x.fatto < x.previsto);
-    const r = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' },
-                       { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' },
-                       { t: ultimo ? (su ? '▲' : giu ? '▼' : '') : '', cls: 'ora' }]);
-    if (ultimo && x.diverso) r.classList.add('diversa');
-    tab.appendChild(r);
-  }
-  if (!righe.length) tab.appendChild(tabRiga([{ t: 'Nessuna task nel blocco', cls: 'vuota' }]));
-  box.appendChild(tab);
-  /* il rapporto breve, a punti */
-  const pu = $('sesRapPunti');
-  pu.textContent = '';
-  for (const p of (ultimo && ultimo.punti) || []) pu.appendChild(el('li', null, p));
-  if (ultimo && (ultimo.tolte || []).length) pu.appendChild(el('li', 'tolte', 'Non fatte, tornate nella Raccolta: ' + ultimo.tolte.join(', ')));
-  pu.hidden = !pu.children.length;
-  $('sesRapNota').textContent = ultimo ? '«' + ultimo.testo + '» · ' + fmtTime.format(new Date(ultimo.ora)) : '';
-  $('sesRapNota').hidden = !ultimo;
-  const ro = !isEditable(k);
-  $('sesRapTesto').hidden = ro;
-  $('sesRapSalva').hidden = ro;
-  $('sesMic').hidden = ro;
-  const ul = $('sesRapVecchi');
-  ul.textContent = '';
-  for (const v of vecchi.slice(0, -1).reverse()) ul.appendChild(el('li', null, fmtTime.format(new Date(v.ora)) + ' · ' + v.testo));
+/* Il nome di un rapporto, per lo Storico e per «Scarica .md»: nel workout la
+   scheda; altrimenti i blocchi del rapporto, uniti con « + ». */
+function nomeRapporto(rp, k) {
+  if (rp.workout && rp.workout.scheda) return rp.workout.scheda;
+  const r = routineFor(k);
+  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
+    .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i);
+  return nomi.join(' + ') || 'Rapporto';
 }
 
+/* La scheda di un workout in forma compatta: «Squat ……… 4x8», su due colonne.
+   esercizi: [{ nome, q, cambiato }]. Usata dal rapporto e dallo Storico. */
+function paintScheda(ul, esercizi) {
+  ul.textContent = '';
+  const l = (esercizi || []).filter(e => e && e.nome);
+  ul.classList.toggle('vuota', !l.length);
+  if (!l.length) { ul.appendChild(el('li', null, 'Scheda senza esercizi.')); return; }
+  for (const e of l) {
+    const li = el('li', e.cambiato ? 'diversa' : null);
+    li.appendChild(el('span', 'n', e.nome));
+    li.appendChild(el('span', 'q', e.q || ''));
+    ul.appendChild(li);
+  }
+}
+
+/* La linguetta Rapporto, uguale per la sessione e per il workout: i punti di
+   tutti i rapporti della sessione (dal piu' vecchio, una linea sottile fra uno
+   e l'altro), le task tornate nella Raccolta in una riga, la scheda del
+   workout, e in fondo il campo col microfono. */
+function paintRapporto(t, evs, c) {
+  const k = viewKey;
+  const ro = !isEditable(k);
+  const tutti = rapportiDi(k, t.id).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
+
+  const pu = $('sesRapPunti');
+  pu.textContent = '';
+  tutti.forEach((rp, n) => {
+    GWRegistro.puntiDi(rp).forEach((p, j) => pu.appendChild(el('li', n > 0 && j === 0 && pu.children.length ? 'nuovo' : null, p)));
+  });
+  pu.hidden = !pu.children.length;
+
+  const tolte = [];
+  for (const rp of tutti) for (const n of rp.tolte || []) if (tolte.indexOf(n) < 0) tolte.push(n);
+  $('sesRapTolte').textContent = tolte.length ? 'Tornate nella Raccolta: ' + tolte.join(', ') : '';
+  $('sesRapTolte').hidden = !tolte.length;
+
+  /* il workout: la scheda del giorno; dopo un rapporto, quella salvata li' */
+  const sc = $('sesRapScheda');
+  sc.hidden = t.slot == null;
+  if (t.slot != null) {
+    const ultimo = tutti.filter(rp => rp.workout).pop();
+    paintScheda(sc, ultimo ? ultimo.workout.esercizi
+      : typeof schedaDelGiorno === 'function' ? schedaDelGiorno(k, t.slot).esercizi : []);
+  }
+
+  $('sesRapVuoto').hidden = !(ro && !tutti.length);
+  $('sesRapScrivi').hidden = ro;
+  paintRapScrivi();
+}
+
+/* Campo vuoto: a destra il microfono. Campo con testo: al suo posto «Salva».
+   Il campo cresce da solo fino a 3 righe. */
+function paintRapScrivi() {
+  const ta = $('sesRapTesto');
+  const pieno = !!ta.value.trim();
+  $('sesRapSalva').hidden = !pieno;
+  $('sesMic').hidden = pieno;
+  ta.style.height = '';
+  if (ta.value && ta.scrollHeight > ta.clientHeight) ta.style.height = Math.min(80, ta.scrollHeight + 2) + 'px';
+  /* il segnaposto e lo stato del microfono (voce-ui.js) */
+  if (typeof paintMicSessione === 'function') paintMicSessione();
+  else ta.placeholder = RAP_SEGNAPOSTO;
+}
+
+/* Salva il rapporto scritto: una funzione sola. Nel blocco del workout e' il
+   rapporto del workout (voce-sezioni.js); con le chiavi della voce lo scritto
+   fa come il dettato; senza, resta il rapporto semplice. */
 function salvaRapporto() {
   const k = viewKey, id = sesId;
-  const testo = $('sesRapTesto').value.trim();
+  const ta = $('sesRapTesto');
+  const testo = ta.value.trim();
   if (!testo || !id || !isEditable(k)) return;
-  /* con le chiavi della voce lo scritto fa come il dettato */
-  if (typeof rapportoScritto === 'function' && rapportoScritto(testo)) { $('sesRapTesto').value = ''; return; }
   const i = routineFor(k).findIndex(t => t.id === id);
   if (i < 0) return;
+  const t = routineFor(k)[i];
+  ta.value = '';
+  paintRapScrivi();
+  if (t.slot != null && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot); return; }
+  if (typeof rapportoScritto === 'function' && rapportoScritto(testo)) return;
   const evs = childrenOf(k)[i] || [];
   const ora = new Date().toISOString();
   const r = { id: 'r' + Date.now().toString(36), tappe: [id], ora: ora,
@@ -5808,7 +5858,6 @@ function salvaRapporto() {
   rapporti[k] = (rapporti[k] || []).concat([r]);
   writeStore(RAPPORTI_KEY, rapporti);
   segnaLog(k);
-  $('sesRapTesto').value = '';
   render();
   mostraUndo('Rapporto salvato', () => {
     rapporti[k] = (rapporti[k] || []).filter(v => v.id !== r.id);
@@ -5818,6 +5867,13 @@ function salvaRapporto() {
     render();
   });
 }
+$('sesRapTesto').addEventListener('input', paintRapScrivi);
+$('sesRapTesto').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
+  ev.preventDefault();
+  salvaRapporto();
+});
+$('sesMic').addEventListener('click', () => { if (typeof avviaMicSessione === 'function') avviaMicSessione(); });
 $('sesRapSalva').addEventListener('click', salvaRapporto);
 $('sesTabT').addEventListener('click', () => { sesPag = 't'; paintSessione(); });
 $('sesTabR').addEventListener('click', () => { sesPag = 'r'; paintSessione(); });
@@ -6909,12 +6965,13 @@ $('nuovaRapida').addEventListener('keydown', ev => {
   mostraUndo('Nella Raccolta: ' + x.nome, () => { tstore.tasks = tstore.tasks.filter(t => t.id !== x.id); touch(); render(); paintDrawer(); });
 });
 $('nuovaRapida').addEventListener('focus', ev => centraCampo(ev.target));
+$('sesRapTesto').addEventListener('focus', ev => centraCampo(ev.target));
 
 /* Il campo «+ scrivi una task» nella sessione, e la tastiera che lo copre */
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => {
     const a = document.activeElement;
-    if (a && a.matches && a.matches('.tcampo, #nuovaRapida')) a.scrollIntoView({ block: 'center' });
+    if (a && a.matches && a.matches('.tcampo, #nuovaRapida, .rapcampo')) a.scrollIntoView({ block: 'center' });
   });
 }
 

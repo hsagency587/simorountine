@@ -1910,14 +1910,31 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .sesbtn .btn{flex:1 1 0;min-height:40px}
 #sessione .sesfatto{min-height:40px;font-size:14px}
 #sessione .sesfatto.sel{background:var(--accent);color:var(--bg)}
-.raptab-t .tabr{grid-template-columns:minmax(0,1fr) 40px 56px 24px}
-.raptab-t .tabr.diversa{background:rgba(227,179,65,.14)}
-.raptab-t .tabr.diversa .tabc{font-weight:700}
-#sesRapTesto{margin-top:var(--s2)}
-#sesRapSalva{width:100%;margin-top:var(--s2)}
-.rapvecchi{margin:var(--s2) 0 0;padding:0 0 0 16px;font-size:12.5px;color:var(--muted)}
 
-/* --- la Raccolta: «Nuova task…» in cima --- */
+/* --- il rapporto: un modulo solo, uguale per la sessione e per il workout.
+   I punti, le task tornate nella Raccolta, la scheda del workout, e in fondo
+   il campo col microfono a destra. Lo Storico usa gli stessi punti e la
+   stessa scheda. --- */
+.sespag.rap{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.rappunti{list-style:disc;margin:0;padding:0 0 0 18px;font-size:14px;line-height:20px;color:var(--text)}
+.rappunti li{margin:0}
+.rappunti li::marker{color:var(--muted)}
+/* un altro rapporto della stessa sessione: una linea sottile in mezzo */
+.rappunti li.nuovo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.raptolte{margin:0;font-size:12.5px;line-height:18px;color:var(--muted)}
+.rapscheda{list-style:none;margin:0;padding:0;columns:2;column-gap:16px;font-size:13px;line-height:20px;color:var(--text-2)}
+.rapscheda li{display:flex;justify-content:space-between;gap:8px;break-inside:avoid}
+.rapscheda .n{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rapscheda .q{flex:0 0 auto;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.rapscheda li.diversa .n{color:var(--text);font-weight:600}
+.rapscheda.vuota{columns:auto;color:var(--muted)}
+.rap > .nota{margin:0}
+.rapscrivi{display:flex;align-items:flex-end;gap:8px}
+.rapcampo{flex:1 1 0;min-width:0;width:auto;height:40px;max-height:80px;padding:9px 12px;font-size:14px;line-height:20px;resize:none}
+.rapcampo:disabled{opacity:.6}
+#sesRapSalva{flex:0 0 auto;min-height:40px;height:40px;padding:0 14px}
+
+/* --- la Raccolta: «Nuova task…» in cima, col microfono a destra --- */
 .nuovarapida{display:block;width:calc(100% - 2 * var(--s3));margin:0 var(--s3) var(--s2);min-height:40px}
 .rigamic{display:flex;align-items:center;gap:8px;margin:0 var(--s3) var(--s2)}
 .rigamic .nuovarapida{flex:1 1 auto;min-width:0;width:auto;margin:0}
@@ -1982,9 +1999,18 @@ body.conpannello .orabtn{right:calc(var(--pan) + 12px)}
 body.conpannello .undo{left:calc((100% - var(--pan)) / 2)}
 body.conpannello .statobox{max-width:calc(100vw - var(--pan) - 24px)}
 @media (min-width:680px){
-  .stcorpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+  /* Idee e Storie: l'elenco a sinistra, l'idea o la storia aperta a destra */
+  #ideeVista .stcorpo,#storieVista .stcorpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
   .stdet{position:sticky;top:120px;border-left:1px solid var(--line)}
+  /* lo Storico: i giorni su due colonne dentro la settimana */
+  .stsettd > .stlista{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}
 }
+/* nel pannello a destra: il campo del rapporto, il microfono e «Segna fatto»
+   stanno in fondo, vicino al pollice */
+body.conpannello #sessione.dock[open]{display:flex;flex-direction:column}
+body.conpannello #sessione.dock .chiusura-box{flex:1 0 auto;display:flex;flex-direction:column}
+body.conpannello #sessione.dock .sespag:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column}
+body.conpannello #sessione.dock .rapscrivi{margin-top:auto}
 /* lo stato del salvataggio sta nel pallino in testata, non piu' in fondo alla Raccolta */
 .drawer-foot{display:none}
 /* il blocco Workout: ⋯ apre la sessione (il tocco sul blocco apre la scheda) */
@@ -2078,23 +2104,6 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .luce{animation:luce 1s ease-out}
 @keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 
-/* il rapporto dettato nella sessione: il microfono con il bordo colorato,
-   il rapporto breve a punti, il numero fatto contro il previsto */
-.sesmic{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 var(--s2);padding:10px 14px;
-  border:2px solid var(--accent);border-radius:12px;background:none;color:var(--accent);font-size:14px;font-weight:600}
-.sesmic[hidden]{display:none}
-.sesmicico{width:22px;height:22px;flex:0 0 auto}
-.sesmicico svg{width:100%;height:100%;display:block}
-.sesmic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
-.sesmic.lavora{opacity:.7}
-.sesmic:disabled{opacity:.4}
-.rappunti{margin:0 0 var(--s2);padding:0 0 0 18px;font-size:13.5px;line-height:1.45;color:var(--text)}
-.rappunti[hidden]{display:none}
-.rappunti li{margin:2px 0}
-.rappunti li.tolte{list-style:none;margin-left:-18px;font-size:12.5px;color:var(--muted)}
-.tq.tqfatto{font-variant-numeric:tabular-nums}
-.tq.tqfatto.su{color:var(--accent)}
-.tq.tqfatto.giu{color:var(--giallo)}
 .ideabtn .btn{flex:0 0 auto;white-space:nowrap}
 
 /* ---------- i microfoni delle sezioni, la sveglia ---------- */
@@ -2110,24 +2119,10 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .micpic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
 .micpic.lavora{opacity:.6}
 .micpic:disabled{opacity:.35}
-.micpic[hidden]{display:none}
-.rigamic{display:flex;align-items:center;gap:8px}
-.rigamic .nuovarapida{flex:1 1 auto;min-width:0}
-.sttesta .micpic{margin-left:2px}
-#wMic{margin-left:6px;width:32px;height:32px}
-
-/* il rapporto del workout */
-.wkrap #sesRapTab,.wkrap #sesRapNota,.wkrap #sesMic,.wkrap #sesRapPunti{display:none}
-.rapwk-box{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-.rapwk-testa{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.rapwk{display:flex;flex-direction:column;gap:6px}
-.rapwk-esito{margin:0;font-weight:700}
-.rapwk-esito.si{color:var(--ok, #3fb950)}
-.rapwk-nota{margin:0;white-space:pre-wrap}
-.rapwk-scheda .tabr{grid-template-columns:minmax(0,1fr) auto}
-.rapwk-scheda .tabc.ora{padding:6px 12px;min-width:3.5em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-.rapwk-scheda .diversa{font-weight:600}
-.rapwk-box{margin-top:4px}
+.rapscrivi .micpic,.rigamic .micpic{width:40px;height:40px}
+.rapscrivi .micpicico,.rigamic .micpicico{width:20px;height:20px}
+.sttesta .micpic{margin-left:auto}
+#wMic{margin:0 12px 0 6px}
 
 /* la sveglia: l'ora vera accanto a quella fissa */
 .sveglia-vera{flex:0 0 auto;width:100px;height:28px;margin-left:6px;padding:0 4px;

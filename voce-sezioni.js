@@ -143,28 +143,6 @@ function schedaDelGiorno(k, slot) {
   return { nome: nome || '', esercizi: nome ? eserciziScheda(nome, k, slot).map(e => ({ nome: e.nome, q: e.q || '', cambiato: !!e.cambiato })) : [] };
 }
 
-/* Il pezzo che si vede nel rapporto e nello Storico */
-function nodoRapportoWorkout(rp) {
-  const w = rp.workout || {};
-  const box = el('div', 'rapwk');
-  const esito = w.seguita === true ? '✓ Scheda seguita' : w.seguita === false ? 'Scheda cambiata' : '';
-  if (esito) box.appendChild(el('p', 'rapwk-esito' + (w.seguita ? ' si' : ''), esito));
-  if (w.nota) box.appendChild(el('p', 'rapwk-nota', w.nota));
-  box.appendChild(nodoScheda(w.scheda, w.esercizi));
-  return box;
-}
-function nodoScheda(nome, esercizi) {
-  const tab = el('div', 'tab rapwk-scheda');
-  tab.appendChild(tabRiga([{ t: nome || 'Scheda' }, { t: '', cls: 'ora' }], 'capo'));
-  for (const e of esercizi || []) {
-    const r = tabRiga([{ t: e.nome + (e.cambiato ? ' ●' : '') }, { t: e.q || '', cls: 'ora' }]);
-    if (e.cambiato) r.classList.add('diversa');
-    tab.appendChild(r);
-  }
-  if (!(esercizi || []).length) tab.appendChild(tabRiga([{ t: 'Nessun esercizio', cls: 'vuota' }]));
-  return tab;
-}
-
 /* Un rapporto del workout nuovo (dalla voce o scritto senza chiavi). */
 function nuovoRapportoWorkout(k, b, campi, frase) {
   const sc = schedaDelGiorno(k, b.slot);
@@ -173,81 +151,37 @@ function nuovoRapportoWorkout(k, b, campi, frase) {
               previsto: [], fatto: [], testo: frase, agg: ora,
               workout: { scheda: sc.nome, esercizi: sc.esercizi, seguita: campi.seguita, nota: campi.nota || '' } };
   if (campi.voce) r.voce = true;
+  const punti = (Array.isArray(campi.punti) ? campi.punti : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
+  if (punti.length) r.punti = punti;
   rapporti[k] = (rapporti[k] || []).concat([r]);
   writeStore(RAPPORTI_KEY, rapporti);
   segnaLog(k);
   return r;
 }
 
-/* La linguetta Rapporto di un blocco del workout: la scheda del giorno
-   stampata, l'ultimo rapporto, il microfono. */
-let sesSlot = null;
-if (typeof paintRapporto === 'function') {
-  const prima = paintRapporto;
-  paintRapporto = function (t, evs, c) {
-    prima.apply(this, arguments);
-    const pag = $('sesPagR');
-    if (!pag) return;
-    pag.classList.toggle('wkrap', t.slot != null);
-    let mio = $('sesRapWk');
-    if (t.slot == null) { sesSlot = null; if (mio) mio.hidden = true; return; }
-    sesSlot = t.slot;
-    const k = viewKey;
-    if (!mio) { mio = el('div', 'rapwk-box'); mio.id = 'sesRapWk'; pag.insertBefore(mio, pag.firstChild); }
-    mio.hidden = false;
-    mio.textContent = '';
-    const ro = !isEditable(k);
-    const vecchi = rapportiDi(k, t.id).filter(r => r.workout);
-    const ultimo = vecchi[vecchi.length - 1] || null;
-    const testa = el('div', 'rapwk-testa');
-    testa.appendChild(el('span', 'campo-lab', ultimo ? 'Rapporto · ' + fmtTime.format(new Date(ultimo.ora)) : 'Scheda del giorno'));
-    if (!ro) testa.appendChild(micPiccolo(() => 'workout:' + k + ':' + sesSlot, 'Detta il rapporto del workout'));
-    mio.appendChild(testa);
-    if (ultimo) mio.appendChild(nodoRapportoWorkout(ultimo));
-    else { const sc = schedaDelGiorno(k, t.slot); mio.appendChild(nodoScheda(sc.nome, sc.esercizi)); }
-    const ul = $('sesRapVecchi');
-    if (ul) {
-      ul.textContent = '';
-      for (const v of vecchi.slice(0, -1).reverse()) ul.appendChild(el('li', null, fmtTime.format(new Date(v.ora)) + ' · ' + (v.workout.seguita ? 'scheda seguita' : v.workout.nota || v.testo)));
-    }
-    const ta = $('sesRapTesto');
-    if (ta) ta.placeholder = 'oppure scrivilo… es. fatta tutta, solo 3 serie di squat';
-  };
-}
-
-/* Scritto a mano nel rapporto del workout: con le chiavi lo capisce il
-   modello come un dettato; senza, resta come nota. */
-(function salvaScrittoWorkout() {
-  const bt = $('sesRapSalva');
-  if (!bt) return;
-  bt.addEventListener('click', ev => {
-    if (sesSlot == null || !$('sesPagR') || !$('sesPagR').classList.contains('wkrap')) return;
-    ev.stopImmediatePropagation();
-    const ta = $('sesRapTesto');
-    const testo = ta.value.trim();
-    const k = viewKey;
-    if (!testo || !isEditable(k)) return;
-    ta.value = '';
-    if (leggiLS(ANTH_KEY)) {
-      eseguiFrase(testo, 'workout:' + k + ':' + sesSlot).then(r => {
-        if (r.stato === 'errore') mostraUndo('Rapporto non capito (' + spiegaErrore(r.errore) + ')', null, null, 8000);
-        render();
-      });
-      return;
-    }
-    const b = blocchiDi(k).find(x => x.slot === sesSlot);
-    if (!b) return;
-    const r = nuovoRapportoWorkout(k, b, { seguita: null, nota: testo }, testo);
-    render();
-    mostraUndo('Rapporto salvato', () => {
-      rapporti[k] = (rapporti[k] || []).filter(v => v.id !== r.id);
-      if (!rapporti[k].length) delete rapporti[k];
-      writeStore(RAPPORTI_KEY, rapporti);
-      segnaLog(k);
+/* Scritto a mano nel rapporto del workout (salvaRapporto in app.js): con le
+   chiavi lo capisce il modello come un dettato; senza, resta come nota. */
+function salvaRapportoWorkout(testo, k, slot) {
+  if (leggiLS(ANTH_KEY)) {
+    scritti++; paintMic();
+    eseguiFrase(testo, 'workout:' + k + ':' + slot).then(r => {
+      if (r.stato === 'errore') mostraUndo('Rapporto non capito (' + spiegaErrore(r.errore) + ')', null, null, 8000);
       render();
-    });
-  }, true);
-})();
+    }).finally(() => { scritti--; paintMic(); });
+    return;
+  }
+  const b = blocchiDi(k).find(x => x.slot === slot);
+  if (!b) return;
+  const r = nuovoRapportoWorkout(k, b, { seguita: null, nota: testo }, testo);
+  render();
+  mostraUndo('Rapporto salvato', () => {
+    rapporti[k] = (rapporti[k] || []).filter(v => v.id !== r.id);
+    if (!rapporti[k].length) delete rapporti[k];
+    writeStore(RAPPORTI_KEY, rapporti);
+    segnaLog(k);
+    render();
+  });
+}
 
 /* ---------------------------------------- le azioni dei nuovi microfoni --- */
 
@@ -260,7 +194,7 @@ function eseguiAzioneSezione(a, f, frase) {
     if (!b) return { errore: 'quel giorno non c\'e\' la scheda ' + a.scheda_id };
     if (!isEditable(k)) return { errore: 'giorno chiuso' };
     if (!(k in f.rap)) f.rap[k] = copia(rapporti[k] || null);
-    nuovoRapportoWorkout(k, b, { seguita: a.seguita === true, nota: String(a.testo || '').trim(), voce: true }, frase);
+    nuovoRapportoWorkout(k, b, { seguita: a.seguita === true, nota: String(a.testo || '').trim(), punti: a.punti, voce: true }, frase);
     return { dice: 'rapporto ' + a.scheda_id + (a.seguita === true ? ': scheda seguita' : ''), blocco: { k: k, sid: b.id } };
   }
   if (a.tipo === 'aggiorna_storia') {

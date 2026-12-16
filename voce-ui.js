@@ -832,24 +832,32 @@ function sessioneAperta() {
   const b = blocchiDi(viewKey).find(x => x.tid === sesId);
   return b ? { giorno: viewKey, tappa_id: b.id, nome: b.nome } : null;
 }
+/* Il microfono del rapporto (#sesMic) e il segnaposto del campo accanto:
+   «Cosa hai fatto?», «Registro… 0:07», «Lavoro…». Uguale per la sessione e
+   per il blocco del workout. */
 function paintMicSessione() {
-  const b = $('sesMic');
-  if (!b) return;
-  const mio = !!(reg && reg.sessione);
+  const b = $('sesMic'), ta = $('sesRapTesto');
+  if (!b || !ta) return;
+  if (fermaSeCambiato(b)) return;
+  const mio = mioMic(b);
   b.classList.toggle('registra', mio);
-  b.classList.toggle('lavora', !reg && lavorando);
+  b.classList.toggle('lavora', !reg && occupato());
   b.disabled = !!reg && !mio;
-  const t = b.querySelector('.sesmict');
-  if (mio) {
-    const s = Math.floor((Date.now() - reg.inizio) / 1000);
-    t.textContent = 'Ferma · ' + Math.floor(s / 60) + ':' + pad(s % 60);
-  } else t.textContent = lavorando ? 'Lavoro…' : 'Detta cosa hai fatto';
+  b.setAttribute('aria-label', mio ? 'Ferma la registrazione' : 'Detta il rapporto');
+  ta.disabled = mio;
+  ta.placeholder = mio ? 'Registro… ' + tempoReg() : occupato() ? 'Lavoro…' : RAP_SEGNAPOSTO;
 }
+/* Un tocco sul microfono del rapporto: nella sessione detta il rapporto della
+   sessione; nel blocco del workout, il rapporto del workout. */
 function avviaMicSessione() {
-  if (reg) { if (reg.sessione) fermaMic(); return; }
+  const b = $('sesMic');
+  if (reg) { if (mioMic(b)) fermaMic(); return; }
+  const t = typeof sesId !== 'undefined' && sesId ? routineFor(viewKey).find(x => x.id === sesId) : null;
+  if (!t || !isEditable(viewKey)) return;
+  if (t.slot != null) { avviaMic('workout:' + viewKey + ':' + t.slot, null, b); return; }
   const s = sessioneAperta();
   if (!s) return;
-  avviaMic('sessione', s);
+  avviaMic('sessione', s, b);
 }
 
 /* Il rapporto scritto nella sessione, con le chiavi: va al modello come il
@@ -858,10 +866,10 @@ function rapportoScritto(testo) {
   if (!leggiLS(ANTH_KEY)) return false;
   const s = sessioneAperta();
   if (!s) return false;
-  lavorando = true; paintMic();
+  scritti++; paintMic();
   eseguiFrase(testo, 'scritto', { sessione: s }).then(r => {
     if (r.stato === 'errore') mostraUndo('Rapporto non eseguito (' + spiegaErrore(r.errore) + ').', null, null, 8000);
-  }).finally(() => { lavorando = false; paintMic(); });
+  }).finally(() => { scritti--; paintMic(); });
   return true;
 }
 
@@ -938,8 +946,11 @@ async function dalCondividi() {
 
 creaMic();
 if ($('sesMic')) {
-  $('sesMic').querySelector('.sesmicico').innerHTML = MIC_SVG;
-  $('sesMic').addEventListener('click', avviaMicSessione);
+  /* il microfono del rapporto: stessa icona; ricorda quale sessione aveva davanti */
+  $('sesMic').querySelector('.micpicico').innerHTML = MIC_SVG;
+  $('sesMic').dataset.posto = 'rapporto';
+  $('sesMic')._chiave = () => viewKey + '|' + (sesAperta() ? sesId : '');
+  paintMicSessione();
 }
 agganciaImpostazioni();
 rileggiAttesa().then(() => { dalCondividi(); setTimeout(() => riprovaAttesa(false), 3000); });
