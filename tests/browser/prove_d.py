@@ -353,6 +353,18 @@ with sync_playwright() as p:
     controlla(riga['passo'] == 24 and riga['rigaPx'] == 24 and riga['titolo'] == 22 and riga['testa'] == 22 and riga['ora'] == 72,
               'le misure del codice e dello schermo sono le stesse (passo 24, titolo 22, ora 72): ' + json.dumps([riga['passo'], riga['titolo'], riga['ora']]))
     controlla(riga['fatta'] and 'line-through' in riga['fatta'][0] and riga['fatta'][1] == '1', 'la task fatta e\' barrata e tenue, non sbiadita due volte: ' + json.dumps(riga['fatta']))
+    # le zone della spunta di due task vicine si sovrappongono: vale la riga sotto il dito
+    due = pg.evaluate('''(() => { const k = dayKey(today()); const bl = blocchiDi(k).filter(b => b.task && b.a - b.da >= 90).pop();
+      const a = nuovaTask('Prima riga', k, bl.gws, true), z = nuovaTask('Seconda riga', k, bl.gws, true); touch(); render();
+      const ra = document.querySelector('.tr[data-task="' + a.id + '"]'); ra.scrollIntoView({ block: 'center' });
+      const q = ra.getBoundingClientRect(), s = document.querySelector('.tr[data-task="' + z.id + '"]').getBoundingClientRect();
+      const sotto = document.elementFromPoint(q.left + 5, q.bottom - 1);
+      return { a: a.id, z: z.id, x: q.left + 5, y: q.bottom - 1, vicine: s.top - q.top, sotto: sotto && sotto.parentNode.dataset.task }; })()''')
+    pg.mouse.click(due['x'], due['y'])
+    pg.wait_for_timeout(300)
+    dopo = pg.evaluate('([a, z]) => [!!document.querySelector(\'.tr.fatta[data-task="\' + a + \'"]\'), !!document.querySelector(\'.tr.fatta[data-task="\' + z + \'"]\')]', [due['a'], due['z']])
+    controlla(due['vicine'] == 24 and dopo == [True, False],
+              'un tocco in fondo alla linea di una task spunta quella, non la task sotto: ' + json.dumps([due['vicine'], due['sotto'] == due['z'], dopo]))
     pg.evaluate('document.documentElement.dataset.theme = "light"')
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(FOTO, 'd-giornata-chiaro-412.png'))

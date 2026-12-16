@@ -2088,6 +2088,20 @@ function clickFigli(ev) {
   b.closest('.ev').querySelector('.desc').hidden = open;
 }
 
+/* La zona della spunta sporge sopra e sotto la riga (40 x 32 su righe a passo
+   24), quindi quelle di due task vicine si sovrappongono: vale la riga sotto
+   il dito, non l'ultima disegnata. Senza un punto (Invio, Spazio) vale la sua. */
+function rigaSottoIlDito(tr, ev) {
+  if (!tr || !ev.clientY) return tr;
+  let meglio = tr, d = Infinity;
+  for (const r of tr.parentNode.children) {
+    const q = r.getBoundingClientRect();
+    const dist = ev.clientY < q.top ? q.top - ev.clientY : ev.clientY > q.bottom ? ev.clientY - q.bottom : 0;
+    if (dist < d) { d = dist; meglio = r; }
+  }
+  return meglio;
+}
+
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
    eventi per intero, e la spunta. */
 $('list').addEventListener('click', ev => {
@@ -2102,7 +2116,7 @@ $('list').addEventListener('click', ev => {
     const tr = az.closest('.tr[data-task]');
     const id = az.dataset.task || (tr && tr.dataset.task);
     switch (az.dataset.az) {
-      case 'spunta': if (tr) spuntaTask(id, +tr.dataset.gws, viewKey); return;
+      case 'spunta': { const r = rigaSottoIlDito(tr, ev); if (r && r.dataset.task) spuntaTask(r.dataset.task, +r.dataset.gws, viewKey); return; }
       case 'apri': if (id) { openEditor(id); return; } break;
       case 'ora':
         apriTendina(az, [{ k: 'ora', lab: '→ Ora' }, { k: 'domani', lab: '→ Domani' }], v => portaAvanti(id, v));
