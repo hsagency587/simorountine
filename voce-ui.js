@@ -513,15 +513,6 @@ function salvaFotoAnnulla(id, f) {
   try { localStorage.setItem(ANNULLA_VOCE_KEY, JSON.stringify(m)); } catch (e) { /* niente */ }
 }
 
-/* Gli ultimi dettati, dal piu' recente: [{ k, v }] */
-function ultimiDettati(n) {
-  const out = [];
-  for (const k of Object.keys(dettati).sort().reverse()) {
-    for (const v of (dettati[k] || []).slice().reverse()) { out.push({ k: k, v: v }); if (out.length >= n) return out; }
-  }
-  return out;
-}
-const annullabile = id => !!fotoAnnulla()[id];
 
 function annullaDettato(k, id) {
   const m = fotoAnnulla();

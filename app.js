@@ -879,20 +879,6 @@ function refreshRecords() {
   writeStore(RECORDS_KEY, records);
 }
 
-/* La serie come stava quel giorno: zero se il giorno stesso non e' completo. */
-function streakAt(k) {
-  const complete = x => !!(records[x] && records[x].completo);
-  let d = new Date(k + 'T00:00:00'), n = 0;
-  while (complete(dayKey(d))) { n++; d = shift(d, -1); }
-  return n;
-}
-
-function streak() {
-  const t = today();
-  /* oggi non ancora chiuso non azzera la serie: si guarda a ieri */
-  return streakAt(dayKey(t)) || streakAt(dayKey(shift(t, -1)));
-}
-
 /* ------------------------------------------------------------ storico --- */
 
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
@@ -938,37 +924,66 @@ function doneTasks(k) {
   return (archivio[k] || []).concat(vive).sort(byRank);
 }
 
+/* L'ora della sveglia come si legge: «6:40», senza lo zero davanti. */
+const oraSveglia = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] + ':' + m[2] : ''; };
+
+/* I rapporti di un giorno come si leggono nello Storico e in «Scarica .md»:
+   in ordine d'ora, quelli con lo stesso nome (due rapporti della stessa
+   sessione) insieme, con i punti in fila. [{ nome, punti, scheda }] */
+function rapportiDelGiorno(k) {
+  const gruppi = [];
+  const rps = (rapporti[k] || []).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
+  for (const rp of rps) {
+    const nome = nomeRapporto(rp, k);
+    let g = gruppi.find(x => x.nome === nome);
+    if (!g) { g = { nome: nome, punti: [], scheda: null }; gruppi.push(g); }
+    for (const p of GWRegistro.puntiDi(rp)) g.punti.push(p);
+    if (rp.workout && Array.isArray(rp.workout.esercizi)) g.scheda = rp.workout.esercizi;
+  }
+  return gruppi;
+}
+
 /* Un mese, un file. I giorni uno sotto l'altro invece che in tabella: cosi' si
-   legge ordinato sul telefono anche senza niente che interpreti il Markdown. */
+   legge ordinato sul telefono anche senza niente che interpreti il Markdown.
+   Dentro: la sveglia, il voto e il commento, i rapporti a punti (del workout
+   anche la scheda), le task fatte e quelle lasciate indietro. */
 function monthMarkdown(m) {
-  const days   = storicoDays(m);
+  const set = {};
+  for (const k of storicoDays(m)) set[k] = 1;
+  for (const k of Object.keys(rapporti)) if (monthKey(k) === m && rapporti[k].length) set[k] = 1;
+  for (const k of Object.keys(sveglie))  if (monthKey(k) === m && oraSveglia(sveglie[k])) set[k] = 1;
+  const days   = Object.keys(set).sort();
   const chiuse = days.filter(isClosed);
 
-  let voti = 0, pct = 0;
+  let voti = 0;
   for (const k of chiuse) voti += diario[k].voto;
-  for (const k of days)   pct  += (records[k] ? records[k].percentuale : 0);
 
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const out = ['# Storico G Work — ' + monthName(m), ''];
 
   out.push('Giorni con attività: ' + days.length
     + ' · giorni chiusi: ' + chiuse.length
-    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1).replace('.', ',') : '')
-    + (days.length   ? ' · completamento medio: ' + Math.round(pct / days.length) + '%' : ''));
+    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1).replace('.', ',') : ''));
 
   for (const k of days) {
-    const r = records[k] || { fatte: 0, totale: 0, percentuale: 0 };
     const d = isClosed(k) ? diario[k] : null;
+    const sv = oraSveglia(sveglie[k]);
 
     out.push('', '---', '');
     out.push('## ' + cap(fmtLong.format(new Date(k + 'T00:00:00'))));
     out.push('');
-    out.push((d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : 'Giornata non chiusa')
-      + ' · ' + r.percentuale + '% (' + r.fatte + ' su ' + r.totale + ')'
-      + ' · serie ' + streakAt(k));
+    out.push((sv ? 'Sveglia ' + sv + ' · ' : '')
+      + (d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : 'Giornata non chiusa'));
 
     const c = d && String(d.commento || '').trim();
     if (c) out.push('', c);
+
+    for (const g of rapportiDelGiorno(k)) {
+      out.push('', '### ' + g.nome);
+      for (const p of g.punti) out.push('- ' + p);
+      const es = (g.scheda || []).filter(e => e && e.nome);
+      if (es.length) out.push('', 'Scheda: ' + es.map(e => e.nome + (e.q ? ' ' + e.q : '')).join(' · '));
+    }
 
     const fatte = doneTasks(k);
     if (fatte.length) {
@@ -1791,11 +1806,6 @@ function syncDerived() {
 
   refreshRecords();
   paintMesi();
-
-  const n = streak();
-  const s = $('streak');
-  s.textContent = 'serie ' + n;
-  s.classList.toggle('hot', n > 0);
 }
 
 /* firma dell'elenco: non si ridisegna a ogni spunta. Parte da null perche' la
@@ -6718,7 +6728,8 @@ function apriDietaSu(idTappa) {
 }
 
 /* --- lo Storico: una vista dentro l'app (piano 5.9) --- */
-let stMese = null, stGiorno = null;
+let stMese = null;
+let stGiorni = new Set();   /* i giorni allargati nello Storico */
 const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
                  'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -6738,53 +6749,103 @@ function chiudiViste() {
 function apriStorico() {
   apriVista('vistastorico', 'bStorico');
   if (!stMese) stMese = monthKey(dayKey(today()));
+  /* si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
+  stGiorni = new Set();
+  stAperte = null;
   caricaMese(stMese);
   paintStorico();
 }
 const chiudiStorico = chiudiViste;
+
+/* I giorni che lo Storico mostra: quelli con almeno un rapporto o con l'ora
+   vera della sveglia. Dal piu' recente. */
+function giorniStorico(m) {
+  const set = {};
+  for (const k of Object.keys(rapporti)) if (monthKey(k) === m && (rapporti[k] || []).length) set[k] = 1;
+  for (const k of Object.keys(sveglie))  if (monthKey(k) === m && oraSveglia(sveglie[k])) set[k] = 1;
+  return Object.keys(set).sort().reverse();
+}
+
+/* Un giorno dello Storico: a sinistra «mer 16» e sotto la sveglia, a destra i
+   rapporti a punti. Allargato: anche la scheda del workout e «Apri la giornata». */
+function nodoGiornoStorico(k) {
+  const aperto = stGiorni.has(k);
+  const d = new Date(k + 'T00:00:00');
+  const li = el('li', 'stg' + (aperto ? ' on' : ''));
+  li.dataset.k = k;
+  li.tabIndex = 0;
+  li.setAttribute('role', 'button');
+  li.setAttribute('aria-expanded', aperto ? 'true' : 'false');
+  const data = el('div', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate());
+  const sv = oraSveglia(sveglie[k]);
+  if (sv) { const s2 = el('span', 'stsv', sv); s2.title = 'Sveglia'; data.appendChild(s2); }
+  li.appendChild(data);
+  const rr = el('div', 'strapp');
+  for (const g of rapportiDelGiorno(k)) {
+    const blocco = el('div', 'strapp1');
+    blocco.appendChild(el('b', 'strappn', g.nome));
+    if (g.punti.length) {
+      const pu = el('ul', 'rappunti');
+      for (const p of g.punti) pu.appendChild(el('li', null, p));
+      blocco.appendChild(pu);
+    }
+    if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); paintScheda(sc, g.scheda); blocco.appendChild(sc); }
+    rr.appendChild(blocco);
+  }
+  if (aperto) {
+    const vai = el('button', 'btn piccolo stvai', 'Apri la giornata');
+    vai.type = 'button';
+    rr.appendChild(vai);
+  }
+  li.appendChild(rr);
+  return li;
+}
+
 function paintStorico() {
   const box = $('storicoVista');
   if (!box || !document.body.classList.contains('vistastorico')) return;
   box.textContent = '';
-  const testa = el('div', 'sttesta');
+  /* la testata: una riga sola, ‹ mese › e la ricerca */
+  const testa = el('div', 'sttesta stcima');
   const prec = el('button', 'nav', '‹'); prec.type = 'button'; prec.setAttribute('aria-label', 'Mese prima');
   const succ = el('button', 'nav', '›'); succ.type = 'button'; succ.setAttribute('aria-label', 'Mese dopo');
-  const sposta = n => { const d = new Date(stMese + '-01T00:00:00'); d.setMonth(d.getMonth() + n); stMese = monthKey(dayKey(d)); stGiorno = null; stAperte = null; caricaMese(stMese); paintStorico(); };
+  const sposta = n => {
+    const d = new Date(stMese + '-01T00:00:00');
+    d.setMonth(d.getMonth() + n);
+    stMese = monthKey(dayKey(d));
+    stGiorni = new Set(); stAperte = null;
+    caricaMese(stMese); paintStorico();
+  };
   prec.addEventListener('click', () => sposta(-1));
   succ.addEventListener('click', () => sposta(1));
   testa.appendChild(prec);
   testa.appendChild(el('h2', 'sttit', MESI_IT[+stMese.slice(5, 7) - 1] + ' ' + stMese.slice(0, 4)));
   testa.appendChild(succ);
-  const sc = el('button', 'scarica', 'Scarica .md'); sc.type = 'button';
-  sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
-  testa.appendChild(sc);
-  box.appendChild(testa);
-
-  /* la ricerca nei rapporti degli ultimi 12 mesi (6.5) */
+  /* la ricerca nei rapporti degli ultimi 12 mesi */
   const cerca = el('input', 'campo cercaidee');
   cerca.type = 'search';
-  cerca.placeholder = 'Cerca nei rapporti (12 mesi)…';
+  cerca.placeholder = 'Cerca nei rapporti';
   cerca.value = stCerca;
-  cerca.setAttribute('aria-label', 'Cerca nei rapporti');
+  cerca.setAttribute('aria-label', 'Cerca nei rapporti degli ultimi 12 mesi');
   cerca.addEventListener('input', () => {
     stCerca = cerca.value;
     caricaDodiciMesi();
     paintRisultati(box.querySelector('.stris'));
     box.querySelector('.stcorpo').hidden = !!stCerca.trim();
   });
-  box.appendChild(cerca);
+  testa.appendChild(cerca);
+  box.appendChild(testa);
   const ris = el('div', 'stris');
   box.appendChild(ris);
   paintRisultati(ris);
 
   const corpo = el('div', 'stcorpo');
   corpo.hidden = !!stCerca.trim();
-  /* le settimane a tendina; dentro, i giorni con i loro rapporti (lavoro e allenamento) */
+  /* le settimane a tendina; dentro, i giorni con la sveglia e i rapporti a punti */
   const ul = el('div', 'stsettimane');
-  const giorni = storicoDays(stMese).concat(Object.keys(rapporti).filter(k => monthKey(k) === stMese))
-    .filter((k, i, a) => a.indexOf(k) === i).sort().reverse();
-  if (!giorni.length) ul.appendChild(el('p', 'nota', 'Nessun giorno registrato in questo mese.'));
-  if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(stGiorno || giorni[0])] : []);
+  const giorni = giorniStorico(stMese);
+  if (!giorni.length) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
+  if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(giorni[0])] : []);
   let lista = null, settPrima = null;
   for (const k of giorni) {
     const lun = GWStorico.lunedi(k);
@@ -6798,42 +6859,33 @@ function paintStorico() {
       sd.appendChild(lista);
       ul.appendChild(sd);
     }
-    const d = new Date(k + 'T00:00:00');
-    const li = el('li', 'stg' + (k === stGiorno ? ' on' : ''));
-    li.dataset.k = k;
-    li.tabIndex = 0;
-    li.setAttribute('role', 'button');
-    li.appendChild(el('span', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate()));
-    const rr = el('div', 'strapp');
-    const rps = (rapporti[k] || []).slice().sort((x, y) => (x.ora || '') < (y.ora || '') ? -1 : 1);
-    const r = routineFor(k);
-    for (const rp of rps) {
-      const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
-      const blocco = el('div', 'strapp1');
-      blocco.appendChild(el('b', 'strappn', t ? nomeVisto(t, k) : 'Rapporto'));
-      const punti = (rp.punti || []).length ? rp.punti : (rp.testo ? [rp.testo] : []);
-      const pu = el('ul', 'strappp');
-      for (const p of punti) pu.appendChild(el('li', null, p));
-      blocco.appendChild(pu);
-      rr.appendChild(blocco);
-    }
-    if (!rps.length) rr.appendChild(el('span', 'strapv', 'nessun rapporto'));
-    li.appendChild(rr);
-    lista.appendChild(li);
+    lista.appendChild(nodoGiornoStorico(k));
   }
   corpo.appendChild(ul);
-  const det = el('div', 'stdet');
-  if (stGiorno) paintGiornoStorico(det, stGiorno);
-  else det.appendChild(el('p', 'nota', 'Tocca un giorno per vedere voto, diario, spunte e rapporti.'));
-  corpo.appendChild(det);
+  if (giorni.length || storicoDays(stMese).length) {
+    const sc = el('button', 'btn piccolo stscarica', 'Scarica .md'); sc.type = 'button';
+    sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
+    corpo.appendChild(sc);
+  }
   box.appendChild(corpo);
-  paintDettati(box);
-  ul.addEventListener('click', ev => {
-    const li = ev.target.closest('li[data-k]');
+  /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
+     possono restare aperti; la pagina non si sposta */
+  const tocca = ev => {
+    const li = ev.target.closest('li.stg[data-k]');
     if (!li) return;
-    stGiorno = stGiorno === li.dataset.k && !nelPannello() ? null : li.dataset.k;
-    paintStorico();
-    if (!nelPannello() && stGiorno) { const x = $('storicoVista').querySelector('.stdet'); if (x) x.scrollIntoView({ block: 'start' }); }
+    const k = li.dataset.k;
+    if (ev.target.closest('.stvai')) { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); return; }
+    if (stGiorni.has(k)) stGiorni.delete(k); else stGiorni.add(k);
+    const nuovo = nodoGiornoStorico(k);
+    li.replaceWith(nuovo);
+    if (ev.type === 'keydown') nuovo.focus();
+  };
+  ul.addEventListener('click', tocca);
+  ul.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    if (ev.target.closest('.stvai') || !ev.target.matches('li.stg')) return;
+    ev.preventDefault();
+    tocca(ev);
   });
 }
 let stCerca = '';
@@ -6853,6 +6905,8 @@ function caricaDodiciMesi() {
   });
   return dodiciMesi;
 }
+/* I risultati della ricerca: sopra «mer 16 dic · Outreach / Loom», sotto la
+   riga trovata con la parola segnata. Un tocco porta a quel giorno, allargato. */
 function paintRisultati(box) {
   if (!box) return;
   box.textContent = '';
@@ -6860,89 +6914,31 @@ function paintRisultati(box) {
   if (!q) return;
   const da = dayKey(shift(today(), -365));
   const l = GWStorico.cerca(rapporti, q, da);
-  box.appendChild(el('p', 'nota', l.length ? l.length + (l.length === 1 ? ' rapporto trovato' : ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
+  box.appendChild(el('p', 'nota', l.length ? (l.length === 1 ? '1 rapporto trovato' : l.length + ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
   const ul = el('ul', 'stlista');
   for (const h of l.slice(0, 200)) {
-    const t = routineFor(h.k).find(x => (h.r.tappe || []).indexOf(x.id) >= 0);
     const li = el('li', 'strisrow');
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
-    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(h.k + 'T00:00:00')) + (t ? ' · ' + nomeTappa(t) : '')));
+    li.appendChild(el('small', 'ideameta', GWStorico.giornoBreve(h.k) + ' · ' + nomeRapporto(h.r, h.k)));
     const fr = el('span', 'ideariga');
     for (const p of h.pezzi) fr.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
     li.appendChild(fr);
-    li.addEventListener('click', () => { stCerca = ''; stMese = monthKey(h.k); stGiorno = h.k; stAperte = null; caricaMese(stMese); paintStorico(); });
+    const vai = () => {
+      stCerca = '';
+      stMese = monthKey(h.k);
+      stAperte = new Set([GWStorico.lunedi(h.k)]);
+      stGiorni.add(h.k);
+      caricaMese(stMese);
+      paintStorico();
+      const g = Array.from(document.querySelectorAll('#storicoVista li.stg')).find(x => x.dataset.k === h.k);
+      if (g) g.scrollIntoView({ block: 'center' });
+    };
+    li.addEventListener('click', vai);
+    li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); vai(); } });
     ul.appendChild(li);
   }
   box.appendChild(ul);
-}
-/* gli ultimi 20 dettati, ognuno con Annulla finche' si puo' */
-function paintDettati(box) {
-  if (typeof ultimiDettati !== 'function') return;
-  const l = ultimiDettati(20);
-  if (!l.length) return;
-  const det = el('details', 'stdettati');
-  det.appendChild(el('summary', 'campo-lab', 'Ultimi dettati · ' + l.length));
-  const ul = el('ul', 'stlista');
-  for (const { k, v } of l) {
-    const li = el('li', 'dettato' + (v.annullato ? ' annullato' : ''));
-    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(k + 'T00:00:00')) + ' · ' + fmtTime.format(new Date(v.ora))
-      + ' · ' + (v.azioni || []).length + (v.azioni && v.azioni.length === 1 ? ' azione' : ' azioni') + (v.annullato ? ' · annullato' : '')));
-    li.appendChild(el('span', 'ideariga', '«' + v.testo + '»'));
-    if (v.domanda) li.appendChild(el('span', 'nota', 'Domanda: ' + v.domanda));
-    for (const sc of v.scartate || []) li.appendChild(el('span', 'nota', 'Non fatta: ' + sc.motivo));
-    if (!v.annullato && annullabile(v.id)) {
-      const b = el('button', 'btn piccolo', 'Annulla'); b.type = 'button';
-      b.addEventListener('click', () => { if (annullaDettato(k, v.id)) mostraUndo('Dettato annullato', null); });
-      li.appendChild(b);
-    }
-    ul.appendChild(li);
-  }
-  det.appendChild(ul);
-  box.appendChild(det);
-}
-function paintGiornoStorico(box, k) {
-  const d = new Date(k + 'T00:00:00');
-  box.appendChild(el('h3', 'stdtit', fmtDate.format(d)));
-  const dia = diario[k] || {};
-  box.appendChild(el('p', 'stdv', 'Voto: ' + (typeof dia.voto === 'number' ? dia.voto.toFixed(1).replace('.', ',') : '–')));
-  if (dia.commento) box.appendChild(el('p', 'stdiario', dia.commento));
-  if (sveglie[k]) box.appendChild(el('p', 'stdv', 'Sveglia: ' + sveglie[k]));
-  const r = routineFor(k), c = dayChecks(k);
-  const sp = el('ul', 'stsp-l');
-  for (const t of r) if (!t.linea) sp.appendChild(el('li', c[t.id] ? 'si' : 'no', (c[t.id] ? '✓ ' : '○ ') + nomeVisto(t, k)));
-  box.appendChild(el('p', 'campo-lab', 'Spunte'));
-  box.appendChild(sp);
-  const fatte = doneTasks(k), man = mancate[k] || [];
-  if (fatte.length || man.length) {
-    box.appendChild(el('p', 'campo-lab', 'Task'));
-    const tl = el('ul', 'stsp-l');
-    for (const x of fatte) tl.appendChild(el('li', 'si', '✓ ' + x.nome));
-    for (const x of man) tl.appendChild(el('li', 'no', '○ ' + x.nome));
-    box.appendChild(tl);
-  }
-  for (const rp of rapporti[k] || []) {
-    const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
-    box.appendChild(el('p', 'campo-lab', 'Rapporto' + (t ? ' · ' + nomeTappa(t) : '') + ' · ' + fmtTime.format(new Date(rp.ora))));
-    /* il rapporto del workout: la scheda del giorno e quello che e' cambiato (voce-sezioni.js) */
-    if (rp.workout && typeof nodoRapportoWorkout === 'function') { box.appendChild(nodoRapportoWorkout(rp)); continue; }
-    const tab = el('div', 'tab raptab-t');
-    for (const x of GWRegistro.confronto(rp)) {
-      const rr = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' }, { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' }]);
-      if (x.diverso) rr.classList.add('diversa');
-      tab.appendChild(rr);
-    }
-    if ((rp.punti || []).length) {
-      const pu = el('ul', 'rappunti');
-      for (const p of rp.punti) pu.appendChild(el('li', null, p));
-      box.appendChild(pu);
-    }
-    box.appendChild(tab);
-    if (rp.testo) box.appendChild(el('p', 'stdiario', '«' + rp.testo + '»'));
-  }
-  const vai = el('button', 'btn', 'Apri la giornata'); vai.type = 'button';
-  vai.addEventListener('click', () => { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); });
-  box.appendChild(vai);
 }
 
 /* --- chiudere la giornata: −0,1 e +0,1 accanto al numero --- */
