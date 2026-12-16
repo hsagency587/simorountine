@@ -6676,7 +6676,7 @@ function paintStorico() {
   const testa = el('div', 'sttesta');
   const prec = el('button', 'nav', '‹'); prec.type = 'button'; prec.setAttribute('aria-label', 'Mese prima');
   const succ = el('button', 'nav', '›'); succ.type = 'button'; succ.setAttribute('aria-label', 'Mese dopo');
-  const sposta = n => { const d = new Date(stMese + '-01T00:00:00'); d.setMonth(d.getMonth() + n); stMese = monthKey(dayKey(d)); stGiorno = null; caricaMese(stMese); paintStorico(); };
+  const sposta = n => { const d = new Date(stMese + '-01T00:00:00'); d.setMonth(d.getMonth() + n); stMese = monthKey(dayKey(d)); stGiorno = null; stAperte = null; caricaMese(stMese); paintStorico(); };
   prec.addEventListener('click', () => sposta(-1));
   succ.addEventListener('click', () => sposta(1));
   testa.appendChild(prec);
@@ -6686,7 +6686,6 @@ function paintStorico() {
   sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
   testa.appendChild(sc);
   box.appendChild(testa);
-  box.appendChild(el('p', 'nota stserie', 'Serie di oggi: ' + streak() + ' giorni'));
 
   /* la ricerca nei rapporti degli ultimi 12 mesi (6.5) */
   const cerca = el('input', 'campo cercaidee');
@@ -6707,40 +6706,47 @@ function paintStorico() {
 
   const corpo = el('div', 'stcorpo');
   corpo.hidden = !!stCerca.trim();
-  const ul = el('ul', 'stlista');
+  /* le settimane a tendina; dentro, i giorni con i loro rapporti (lavoro e allenamento) */
+  const ul = el('div', 'stsettimane');
   const giorni = storicoDays(stMese).concat(Object.keys(rapporti).filter(k => monthKey(k) === stMese))
     .filter((k, i, a) => a.indexOf(k) === i).sort().reverse();
-  if (!giorni.length) ul.appendChild(el('li', 'nota', 'Nessun giorno registrato in questo mese.'));
-  let settPrima = null;
+  if (!giorni.length) ul.appendChild(el('p', 'nota', 'Nessun giorno registrato in questo mese.'));
+  if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(stGiorno || giorni[0])] : []);
+  let lista = null, settPrima = null;
   for (const k of giorni) {
-    /* in cima a ogni settimana i suoi totali (6.5) */
     const lun = GWStorico.lunedi(k);
     if (lun !== settPrima) {
       settPrima = lun;
-      const r = GWStorico.riga(GWStorico.settimana({ diario: diario, records: records, rapporti: rapporti, chiuso: isClosed }, k));
-      const li = el('li', 'stsett');
-      li.appendChild(el('b', '', r.titolo));
-      li.appendChild(el('span', '', r.testo));
-      ul.appendChild(li);
+      const sd = el('details', 'stsettd');
+      sd.open = stAperte.has(lun);
+      sd.addEventListener('toggle', () => { if (sd.open) stAperte.add(lun); else stAperte.delete(lun); });
+      sd.appendChild(el('summary', 'stsettt', GWStorico.riga({ da: lun, a: GWStorico.domenica(lun), voto: null, percentuale: null, numeri: [] }).titolo));
+      lista = el('ul', 'stlista');
+      sd.appendChild(lista);
+      ul.appendChild(sd);
     }
     const d = new Date(k + 'T00:00:00');
-    const rec = records[k] || { fatte: 0, totale: 0 };
-    const v = diario[k] && typeof diario[k].voto === 'number' ? diario[k].voto.toFixed(1).replace('.', ',') : '–';
-    const nr = (rapporti[k] || []).length;
     const li = el('li', 'stg' + (k === stGiorno ? ' on' : ''));
     li.dataset.k = k;
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
     li.appendChild(el('span', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate()));
-    li.appendChild(el('span', 'stvoto', v));
-    li.appendChild(el('span', 'stsp', (rec.fatte || 0) + '/' + (rec.totale || 0)));
-    const bar = el('span', 'stbar');
-    const fill = el('span', 'stfill');
-    fill.style.width = (rec.totale ? Math.round(100 * rec.fatte / rec.totale) : 0) + '%';
-    bar.appendChild(fill);
-    li.appendChild(bar);
-    li.appendChild(el('span', 'strap', nr ? nr + (nr === 1 ? ' rapporto' : ' rapporti') : '–'));
-    ul.appendChild(li);
+    const rr = el('div', 'strapp');
+    const rps = (rapporti[k] || []).slice().sort((x, y) => (x.ora || '') < (y.ora || '') ? -1 : 1);
+    const r = routineFor(k);
+    for (const rp of rps) {
+      const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
+      const blocco = el('div', 'strapp1');
+      blocco.appendChild(el('b', 'strappn', t ? nomeVisto(t, k) : 'Rapporto'));
+      const punti = (rp.punti || []).length ? rp.punti : (rp.testo ? [rp.testo] : []);
+      const pu = el('ul', 'strappp');
+      for (const p of punti) pu.appendChild(el('li', null, p));
+      blocco.appendChild(pu);
+      rr.appendChild(blocco);
+    }
+    if (!rps.length) rr.appendChild(el('span', 'strapv', 'nessun rapporto'));
+    li.appendChild(rr);
+    lista.appendChild(li);
   }
   corpo.appendChild(ul);
   const det = el('div', 'stdet');
@@ -6758,6 +6764,7 @@ function paintStorico() {
   });
 }
 let stCerca = '';
+let stAperte = null;   /* le settimane aperte nello Storico */
 let dodiciMesi = null;
 /* i rapporti di 12 mesi: si leggono i file dei mesi che mancano */
 function caricaDodiciMesi() {
@@ -6791,7 +6798,7 @@ function paintRisultati(box) {
     const fr = el('span', 'ideariga');
     for (const p of h.pezzi) fr.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
     li.appendChild(fr);
-    li.addEventListener('click', () => { stCerca = ''; stMese = monthKey(h.k); stGiorno = h.k; caricaMese(stMese); paintStorico(); });
+    li.addEventListener('click', () => { stCerca = ''; stMese = monthKey(h.k); stGiorno = h.k; stAperte = null; caricaMese(stMese); paintStorico(); });
     ul.appendChild(li);
   }
   box.appendChild(ul);

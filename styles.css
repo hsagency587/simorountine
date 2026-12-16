@@ -1918,15 +1918,24 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .sttit{flex:1 1 auto;margin:0;font-size:17px;text-align:center}
 .sttesta .nav{width:36px}
 .sttesta .scarica{min-height:36px}
-.stserie{margin:4px 0 var(--s2)}
 .stlista{list-style:none;margin:0;padding:0}
-.stg{display:grid;grid-template-columns:52px 34px 40px minmax(40px,1fr) auto;align-items:center;gap:8px;
-  min-height:40px;padding:0 6px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+/* le settimane a tendina */
+.stsettimane{margin-top:var(--s2)}
+.stsettd{border-bottom:1px solid var(--line)}
+.stsettt{min-height:40px;display:flex;align-items:center;padding:0 6px;font-size:13.5px;font-weight:700;cursor:pointer;
+  background:color-mix(in srgb, var(--surface-2) 60%, transparent);list-style:none}
+.stsettt::-webkit-details-marker{display:none}
+.stsettt::before{content:'▸';width:16px;color:var(--muted)}
+.stsettd[open] > .stsettt::before{content:'▾'}
+/* un giorno: la data a sinistra, i rapporti a destra */
+.stg{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:8px;
+  padding:8px 6px;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
 .stg.on{background:var(--surface-2)}
-.stvoto{font-weight:700}
-.stbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
-.stfill{display:block;height:100%;background:var(--accent)}
-.strap{color:var(--muted);font-size:12px;white-space:nowrap}
+.stdata{font-weight:700;font-variant-numeric:tabular-nums}
+.strapp{display:flex;flex-direction:column;gap:6px;min-width:0}
+.strappn{display:block;font-size:12.5px}
+.strappp{margin:2px 0 0;padding-left:18px;color:var(--text-2)}
+.strapv{color:var(--muted);font-size:12px}
 .stdet{padding:var(--s3) 6px}
 .stdtit{margin:0 0 4px;font-size:16px}
 .stdv{margin:0;font-weight:700}
@@ -2007,9 +2016,6 @@ body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, b
 .storiapagine[hidden]{display:none}
 
 /* lo Storico completo */
-.stsett{display:flex;flex-direction:column;gap:2px;padding:10px 6px 6px;border-bottom:1px solid var(--line);
-  font-size:12px;color:var(--text-2);background:color-mix(in srgb, var(--surface-2) 60%, transparent)}
-.stsett b{font-size:12.5px;color:var(--text)}
 .strisrow{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 .stris mark{background:color-mix(in srgb, var(--accent) 40%, transparent);color:inherit;border-radius:2px}
 .stdettati{margin-top:var(--s4)}
