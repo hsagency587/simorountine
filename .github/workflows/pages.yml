@@ -32,7 +32,7 @@ jobs:
       - name: Controlla la sintassi prima di pubblicare
         run: |
           for f in *.js workout/*.js; do node --check "$f" || exit 1; done
-          node --test tests/
+          node --test tests/*.test.js tests/*.test.mjs
 
       - uses: actions/configure-pages@v5
 
