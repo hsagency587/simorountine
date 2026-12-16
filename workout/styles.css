@@ -74,22 +74,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   border-radius:var(--radius);font-size:26px;color:var(--text-2);
 }
 .menu:active{background:var(--surface-2)}
-/* compare solo quando c'e` qualcosa da salvare; rosso quando non ci riesce */
-.salva{
-  flex:0 0 auto;min-height:44px;padding:0 var(--s3);
-  border-radius:var(--radius);
-  background:var(--accent);color:var(--bg);
-  font-size:17px;font-weight:700;
-}
-.salva:disabled{opacity:.6}
-.salva{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{min-width:0}
 body{overflow-x:clip}
-.salva.err{background:var(--danger);color:#fff}
-/* Pubblica: blu finche' c'e' qualcosa da mandare al Sifu, poi solo una scritta */
-.salva.pubblica{background:var(--blu);color:#fff}
-.salva.pubblica.fatto{background:none;color:var(--muted);font-weight:600;opacity:1}
-.salva.pubblica.err{background:var(--danger)}
 .sync{
   max-width:720px;margin:2px auto 0;min-height:1.2em;
   font-size:14px;color:var(--muted);
@@ -1061,9 +1047,6 @@ body.ed-aperto{overflow:hidden}
 .ed-sl-lista{font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
 .ed-sl-lista.on{border-color:var(--accent);color:var(--accent);font-weight:700}
 
-/* Pubblica grande quanto Chiudi */
-.ed .salva.pubblica{min-height:36px;padding:0 10px;font-size:15px;font-weight:600;border:1px solid transparent;border-radius:var(--radius)}
-
 /* la frequenza di una lista: meno aria fra le scelte */
 .ed-modi{gap:6px}
 .ed-modi .chip{min-height:36px;padding:0 12px;font-size:15px}
@@ -1178,7 +1161,7 @@ body.vland .vslot{width:auto;height:auto}
 .ed-tab .ed-es > :not(.ed-es-riga):not(.ed-es-grp-riga){margin-left:var(--s2);margin-right:var(--s2)}
 .ed-tab .ed-in-gruppo{margin:0;border:0;border-top:1px dashed var(--line);border-radius:0;width:100%;min-height:30px;font-size:14px;color:var(--muted);background:none}
 .ed-tab-rec{border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center}
-.ed-tab-rec::before{content:'RECOVERY';font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding-right:var(--s2)}
+.ed-tab-rec::before{content:'RECUPERO';font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding-right:var(--s2)}
 .ed-tab-rec .ed-campo{flex:0 0 32%}
 .ed-tab-rec .campo{width:100%;background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;min-height:36px;height:auto;padding:6px 8px;font-size:17px;color:var(--accent)}
 

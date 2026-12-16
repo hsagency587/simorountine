@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,57 +20,57 @@
 </head>
 <body class="in-routine">
 
-<!-- Niente testata: titolo, Save e impostazioni li ha la Routine. -->
+<!-- Niente testata: titolo e impostazioni li ha la Routine, che salva da sola. -->
 <main class="pagina" id="wlist"></main>
 
 <!-- Il pannello dei gruppi di una scheda: le pastiglie in alto dicono quali
      gruppi ci sono, sotto si lavora su quello scelto. Tutto si salva al volo. -->
 <dialog class="chiusura" id="gruppo" tabindex="-1" aria-labelledby="gruppoTit">
   <form method="dialog" class="chiusura-box" id="gruppoForm">
-    <h2 class="chiusura-tit" id="gruppoTit">Groups</h2>
+    <h2 class="chiusura-tit" id="gruppoTit">Gruppi</h2>
 
     <div class="chips gchips" id="gElenco"></div>
 
     <div id="gCorpo" hidden>
       <div class="gtesta">
         <input class="campo" id="gNome" type="text" maxlength="40" autocomplete="off"
-               placeholder="group name" aria-label="Group name">
-        <select class="campo gsel" id="gDentro" aria-label="Inside which group"></select>
+               placeholder="nome del gruppo" aria-label="Nome del gruppo">
+        <select class="campo gsel" id="gDentro" aria-label="Dentro quale gruppo"></select>
       </div>
 
       <!-- il tipo del gruppo: con Tabata ed EMOM il timer sa esattamente cosa fare -->
-      <p class="commento-lab">Type</p>
+      <p class="commento-lab">Tipo</p>
       <div class="chips" id="gTipo">
-        <button type="button" class="chip" data-gtipo="">Normal</button>
+        <button type="button" class="chip" data-gtipo="">Normale</button>
         <button type="button" class="chip" data-gtipo="tabata">Tabata</button>
         <button type="button" class="chip" data-gtipo="emom">EMOM</button>
       </div>
       <p class="nota gconsiglio" id="gConsiglio" hidden></p>
       <div class="gtipo-campi" id="gTabata" hidden>
-        <label class="gnum"><span>Work</span><input class="campo" id="gLav" type="number" inputmode="numeric" min="1" max="600"><span>sec</span></label>
-        <label class="gnum"><span>Rest</span><input class="campo" id="gRec" type="number" inputmode="numeric" min="0" max="600"><span>sec</span></label>
-        <label class="gnum"><span>Rounds</span><input class="campo" id="gGiri" type="number" inputmode="numeric" min="0" max="99" placeholder="∞"><span>times the whole group</span></label>
+        <label class="gnum"><span>Lavoro</span><input class="campo" id="gLav" type="number" inputmode="numeric" min="1" max="600"><span>sec</span></label>
+        <label class="gnum"><span>Recupero</span><input class="campo" id="gRec" type="number" inputmode="numeric" min="0" max="600"><span>sec</span></label>
+        <label class="gnum"><span>Giri</span><input class="campo" id="gGiri" type="number" inputmode="numeric" min="0" max="99" placeholder="∞"><span>volte tutto il gruppo</span></label>
       </div>
       <div class="gtipo-campi" id="gEmom" hidden>
-        <label class="gnum"><span>Total</span><input class="campo" id="gMin" type="number" inputmode="numeric" min="0" max="180" placeholder="∞"><span>minutes</span></label>
+        <label class="gnum"><span>In tutto</span><input class="campo" id="gMin" type="number" inputmode="numeric" min="0" max="180" placeholder="∞"><span>minuti</span></label>
         <div id="gAlt"></div>
       </div>
       <p class="nota gtimer" id="gTimerNota" hidden></p>
 
-      <p class="commento-lab">What goes in</p>
+      <p class="commento-lab">Cosa c'è dentro</p>
       <div class="glista" id="gLista"></div>
 
       <div class="wrow gnuovo">
-        <input class="wcampo" id="gNuovoEs" type="text" maxlength="60" placeholder="new exercise">
-        <input class="wcampo" id="gNuovoQ" type="text" maxlength="60" placeholder="how much">
-        <button type="button" class="schbtn" id="gNuovoOk">add</button>
+        <input class="wcampo" id="gNuovoEs" type="text" maxlength="60" placeholder="esercizio nuovo">
+        <input class="wcampo" id="gNuovoQ" type="text" maxlength="60" placeholder="quanto">
+        <button type="button" class="schbtn" id="gNuovoOk">aggiungi</button>
       </div>
 
-      <button type="button" class="btn btn-del btn-largo" id="gElimina">Delete this group</button>
+      <button type="button" class="btn btn-del btn-largo" id="gElimina">Elimina questo gruppo</button>
     </div>
 
     <div class="chiusura-btn">
-      <button type="submit" class="btn btn-ok" value="ok">Done</button>
+      <button type="submit" class="btn btn-ok" value="ok">Fatto</button>
     </div>
   </form>
 </dialog>
@@ -88,7 +88,7 @@
       <p class="descqta" id="descQta" hidden></p>
       <button type="button" class="tavvia" id="tAvvia" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="14" r="8"/><path d="M12 14V10M9 2h6M12 2v4M19 7l1.5-1.5"/></svg>
-        <span id="tAvviaTxt">Start</span>
+        <span id="tAvviaTxt">Avvia</span>
       </button>
     </div>
     <!-- Lo slot del video: sempre orizzontale, in cima. Play, audio e
@@ -100,25 +100,25 @@
       <p class="vavviso" id="vAvviso" hidden></p>
     </div>
     <div class="vnav" id="vNav" hidden>
-      <button type="button" class="vnav-btn" id="vPrima" aria-label="Previous video">&lsaquo;</button>
+      <button type="button" class="vnav-btn" id="vPrima" aria-label="Video precedente">&lsaquo;</button>
       <span class="vnav-conta" id="vConta"></span>
-      <button type="button" class="vnav-btn" id="vDopo" aria-label="Next video">&rsaquo;</button>
+      <button type="button" class="vnav-btn" id="vDopo" aria-label="Video successivo">&rsaquo;</button>
     </div>
     <div class="desctesto" id="descTesto"></div>
     <div class="chiusura-btn">
-      <button type="button" class="btn" id="descChiudi">Close</button>
+      <button type="button" class="btn" id="descChiudi">Chiudi</button>
     </div>
   </div>
   <!-- Il timer: copre la descrizione finche' corre. Numeri grandi, da leggere
-       col telefono per terra. Stop torna alla descrizione. -->
+       col telefono per terra. Ferma torna alla descrizione. -->
   <div class="tmr" id="tmr" hidden>
     <p class="tmr-fase" id="tmrFase"></p>
     <p class="tmr-nome" id="tmrNome"></p>
     <p class="tmr-tempo" id="tmrTempo" role="timer"></p>
     <p class="tmr-info" id="tmrInfo"></p>
     <div class="chiusura-btn tmr-btn">
-      <button type="button" class="btn" id="tmrPausa">Pause</button>
-      <button type="button" class="btn btn-del" id="tmrStop">Stop</button>
+      <button type="button" class="btn" id="tmrPausa">Pausa</button>
+      <button type="button" class="btn btn-del" id="tmrStop">Ferma</button>
     </div>
   </div>
 </dialog>
@@ -128,14 +128,14 @@
      Routine prende tutto lo schermo. -->
 <div class="ed" id="ed" hidden role="dialog" aria-modal="true" aria-labelledby="edTit">
   <header class="ed-top">
-    <button type="button" class="ed-indietro" id="edIndietro" aria-label="Back to the list">&lsaquo;</button>
-    <h2 class="ed-tit" id="edTit">Editor</h2>
+    <button type="button" class="ed-indietro" id="edIndietro" aria-label="Torna all'elenco">&lsaquo;</button>
+    <h2 class="ed-tit" id="edTit">Modifica</h2>
+    <!-- la riga dei video quando caricano: il piano lo salva da sola la Routine -->
     <span class="ed-stato" id="edStato"></span>
-    <button type="button" class="salva pubblica" id="edSalva">Publish</button>
-    <button type="button" class="schbtn" id="edChiudi">Close</button>
+    <button type="button" class="schbtn" id="edChiudi">Chiudi</button>
   </header>
   <div class="ed-corpo">
-    <nav class="ed-nav" id="edNav" aria-label="What to edit"></nav>
+    <nav class="ed-nav" id="edNav" aria-label="Cosa modificare"></nav>
     <section class="ed-pane" id="edPane"></section>
   </div>
 </div>

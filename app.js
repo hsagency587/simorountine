@@ -77,8 +77,8 @@ const CLIROOT_KEY   = 'gwork-radiciaperte-v1';
 /* Le due tendine del menu': i clienti da una parte, le attivita' mie
    dall'altra. Un cliente finisce nell'una o nell'altra a seconda di `mia`. */
 const RADICI = [
-  { k: 'mie',     nome: 'MY COMPANIES', mie: true,  oro: true },
-  { k: 'clienti', nome: 'CLIENTS',      mie: false, oro: true }
+  { k: 'mie',     nome: 'MIE ATTIVITÀ', mie: true,  oro: true },
+  { k: 'clienti', nome: 'CLIENTI',      mie: false, oro: true }
 ];
 /* Il calendario sta sul branch "dati" e non dentro il sito: si aggiorna con un
    commit, non ripubblicando Pages. La cache di raw dura cinque minuti, che e'
@@ -326,7 +326,7 @@ function applicaRoutine(l, ov) {
      prendono il loro posto in ordine d'orario */
   const nuove = Object.keys(ov)
     .filter(id => ov[id].nuova && Number.isInteger(ov[id].da) && !l.some(t => t.id === id))
-    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'New session', nuova: true }));
+    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'Nuova sessione', nuova: true }));
   let spostata = nuove.length > 0;
   const out = l.concat(nuove).map(t => {
     const o = ov[t.id];
@@ -431,7 +431,7 @@ function validWeek(w) {
     const a = linea ? x.da : Number.isInteger(x.a) && x.a > x.da ? Math.min(1440, x.a) : Math.min(1440, x.da + 15);
     const o = {
       id: x.id.slice(0, 60), day: x.day, da: x.da, a: a,
-      t: String(x.t || '').trim().slice(0, 80) || 'Session',
+      t: String(x.t || '').trim().slice(0, 80) || 'Sessione',
       cat: cats.some(c => c.id === x.cat) ? x.cat : '',
       nota: String(x.nota || '').slice(0, 4000), linea: linea,
       group: String(x.group || '').slice(0, 60)
@@ -581,7 +581,7 @@ function sessioniDi(k) {
 }
 function nomeSessione(k, g) {
   const o = sessioniDi(k).find(v => v.g === g);
-  return o ? o.nome : 'Session ' + (g + 1);
+  return o ? o.nome : 'Sessione ' + (g + 1);
 }
 
 /* ---------------------------------------------------------------- date --- */
@@ -601,8 +601,8 @@ function today() {
   return d;
 }
 
-const fmtDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const fmtDate = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /* Quanti giorni mancano da oggi a una data: serve alle scritte "in N days". */
 const fraQuanti = k =>
@@ -708,7 +708,7 @@ function prepEvent(ev, k) {
 
   return {
     id:     String(ev.id || (start + '|' + ev.title)),
-    title:  String(ev.title || '(no title)'),
+    title:  String(ev.title || '(senza titolo)'),
     desc:   String(ev.description || '').trim(),
     txt:    sTxt + '–' + eTxt,
     alarm:  protetteOf(k).some(w => sMin < w[1] && span > w[0]),
@@ -895,13 +895,13 @@ function streak() {
 
 /* ------------------------------------------------------------ storico --- */
 
-const MESI = ['January', 'February', 'March', 'April', 'May', 'June',
-              'July', 'August', 'September', 'October', 'November', 'December'];
+const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+              'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 
 const monthKey  = k => k.slice(0, 7);
 const monthName = m => MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
 
-const fmtLong = new Intl.DateTimeFormat('en-GB',
+const fmtLong = new Intl.DateTimeFormat('it-IT',
   { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /* Un giorno entra nello storico se ha lasciato una traccia: almeno una spunta,
@@ -949,12 +949,12 @@ function monthMarkdown(m) {
   for (const k of days)   pct  += (records[k] ? records[k].percentuale : 0);
 
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const out = ['# G Work history — ' + monthName(m), ''];
+  const out = ['# Storico G Work — ' + monthName(m), ''];
 
-  out.push('Days with activity: ' + days.length
-    + ' · days closed: ' + chiuse.length
-    + (chiuse.length ? ' · average score: ' + (voti / chiuse.length).toFixed(1) : '')
-    + (days.length   ? ' · average completion: ' + Math.round(pct / days.length) + '%' : ''));
+  out.push('Giorni con attività: ' + days.length
+    + ' · giorni chiusi: ' + chiuse.length
+    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1).replace('.', ',') : '')
+    + (days.length   ? ' · completamento medio: ' + Math.round(pct / days.length) + '%' : ''));
 
   for (const k of days) {
     const r = records[k] || { fatte: 0, totale: 0, percentuale: 0 };
@@ -963,20 +963,20 @@ function monthMarkdown(m) {
     out.push('', '---', '');
     out.push('## ' + cap(fmtLong.format(new Date(k + 'T00:00:00'))));
     out.push('');
-    out.push((d ? 'Score ' + d.voto.toFixed(1) : 'Day not closed')
-      + ' · ' + r.percentuale + '% (' + r.fatte + ' of ' + r.totale + ')'
-      + ' · streak ' + streakAt(k));
+    out.push((d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : 'Giornata non chiusa')
+      + ' · ' + r.percentuale + '% (' + r.fatte + ' su ' + r.totale + ')'
+      + ' · serie ' + streakAt(k));
 
     const c = d && String(d.commento || '').trim();
     if (c) out.push('', c);
 
     const fatte = doneTasks(k);
     if (fatte.length) {
-      out.push('', 'Tasks done: ' + fatte.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
+      out.push('', 'Task fatte: ' + fatte.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
     }
     const lasciate = (mancate[k] || []).slice().sort(byRank);
     if (lasciate.length) {
-      out.push('', 'Tasks left behind: ' + lasciate.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
+      out.push('', 'Task lasciate indietro: ' + lasciate.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
     }
   }
 
@@ -1045,7 +1045,7 @@ function eventNode(e, on) {
     b.type = 'button';
     b.dataset.role = 'desc';
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', 'Show the description');
+    b.setAttribute('aria-label', 'Mostra la descrizione');
     bar.appendChild(b);
   }
 
@@ -1054,7 +1054,7 @@ function eventNode(e, on) {
     const m = el('button', 'more', '⋯');
     m.type = 'button';
     m.dataset.evento = e.evId || e.id;
-    m.setAttribute('aria-label', 'Assign a client');
+    m.setAttribute('aria-label', 'Dai un cliente');
     bar.appendChild(m);
   }
 
@@ -1097,7 +1097,7 @@ function taskNode(x, on, key) {
     b.type = 'button';
     b.dataset.role = 'desc';
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', 'Show the description');
+    b.setAttribute('aria-label', 'Mostra la descrizione');
     bar.appendChild(b);
   }
 
@@ -1107,7 +1107,7 @@ function taskNode(x, on, key) {
   /* la sessione da cui si sta guardando la task: serve a toglierla di qui
      senza toccare le altre sessioni su cui sta */
   m.dataset.gws = String(key).split('@').pop();
-  m.setAttribute('aria-label', 'Task options');
+  m.setAttribute('aria-label', 'Opzioni della task');
   bar.appendChild(m);
 
   li.appendChild(bar);
@@ -1132,7 +1132,7 @@ function ghostNode(x, id) {
   const bar = el('div', 'evrow');
   const l = el('div', 'row');
   l.appendChild(el('span', 'ttl', x.nome));
-  l.appendChild(el('span', 'twhen', 'in the pool'));
+  l.appendChild(el('span', 'twhen', 'nella Raccolta'));
   bar.appendChild(l);
   li.appendChild(bar);
   return li;
@@ -1147,8 +1147,35 @@ const ORA_PX = 64;
 let grigliaDa = 360;              /* da che ora parte la griglia disegnata (minuti) */
 const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 
-/* Quello che si legge sotto il nome: il workout o il pasto del piano, e la
-   nota scritta sulla sessione. */
+/* --- la giornata (piano 5.4) ---------------------------------------------
+   Un blocco e' alto quanto dura (64 px l'ora). La riga del titolo e' alta 22
+   px; sotto, righe da 21 px: eventi, task da fare (A, B, C), task fatte,
+   «+ aggiungi…», il pasto o il workout, la nota. Quello che non ci sta diventa
+   «+N altre», e un tocco apre la sessione. */
+const TESTA_PX = 22, RIGA_PX = 21;
+
+/* le task di un blocco: da fare per rank e, a parita', la messa prima; poi le fatte */
+const perRankCreata = (a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)
+  || String(a.creata || '').localeCompare(String(b.creata || ''))
+  || a.nome.localeCompare(b.nome);
+function taskDelBlocco(evs, c) {
+  const t = evs.filter(e => e.task);
+  const ordina = l => l.sort((x, y) => perRankCreata(x.task, y.task));
+  const da = ordina(t.filter(e => !c[e.id]));
+  const fatte = ordina(t.filter(e => c[e.id]));
+  return { da: da, fatte: fatte, n: t.length };
+}
+
+const minutiAdesso = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const ieriKey = () => dayKey(shift(today(), -1));
+
+/* Una task non fatta in un blocco di oggi gia' finito: «→» apre → Ora / → Domani. */
+function frecciaDi(k, fine, fatta) {
+  if (fatta || k !== dayKey(today())) return '';
+  return fine <= minutiAdesso() ? 'ora' : '';
+}
+
+/* Quello che si legge sotto il nome: il pasto della dieta, quel giorno. */
 function infoDi(t, k) {
   if (!t.pasto || !mostra.d) return '';
   const p = PASTI.find(v => v.pasto === t.pasto);
@@ -1171,18 +1198,235 @@ function schedaDi(t, k) {
 const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
 
+/* quanti esercizi ha la scheda di quel workout */
+function eserciziDi(nome) {
+  const sc = nome && tstore.wk && tstore.wk.schede ? tstore.wk.schede[nome] : null;
+  return sc && Array.isArray(sc.es) ? sc.es.filter(r => r && r[0]).length : 0;
+}
+
+/* i rapporti di quel giorno su quella sessione */
+const rapportiDi = (k, id) => (rapporti[k] || []).filter(r => (r.tappe || []).indexOf(id) >= 0);
+
 /* Una riga dentro il blocco: un evento del calendario (blu, rosso se cade in
-   finestra protetta) o una task (verde). Si guarda e basta: qui non si spunta. */
-function chipNode(e, c) {
-  const x = e.task || e.mancata;
-  const li = el('li', 'cx' + (x ? ' ctask' : ' cev') + (e.alarm ? ' alarm' : '')
-                 + (e.mancata ? ' mancata' : '') + (e.task && c[e.id] ? ' fatta' : ''));
-  if (!x) li.appendChild(el('span', 'ctime', e.txt.slice(0, 5)));
-  const rec = x ? null : findTask('ev:' + (e.evId || e.id));
-  const cli = clienteCorto(e.task ? e.task.cliente : rec ? rec.cliente : null);
+   finestra protetta). Si guarda e basta. */
+function chipNode(e) {
+  const li = el('li', 'cx cev' + (e.alarm ? ' alarm' : ''));
+  li.appendChild(el('span', 'ctime', e.txt.slice(0, 5)));
+  const rec = findTask('ev:' + (e.evId || e.id));
+  const cli = clienteCorto(rec ? rec.cliente : null);
   if (cli) li.appendChild(el('span', 'ccli', cli));
-  li.appendChild(el('span', 'cttl', x ? x.nome : e.title));
+  li.appendChild(el('span', 'cttl', e.title));
   return li;
+}
+
+/* Una task nel blocco: pallino, nome, cliente in grigio, numero, «→». */
+function rigaTask(e, k, g, fatta, freccia, ro) {
+  const x = e.task;
+  const li = el('li', 'tr' + (fatta ? ' fatta' : ''));
+  li.dataset.task = x.id;
+  li.dataset.gws = g;
+  const p = el('button', 'tpal');
+  p.type = 'button';
+  p.dataset.az = 'spunta';
+  p.disabled = ro;
+  p.setAttribute('aria-pressed', fatta ? 'true' : 'false');
+  p.setAttribute('aria-label', (fatta ? 'Riapri: ' : 'Fatta: ') + x.nome);
+  li.appendChild(p);
+  const n = el('span', 'tnome', x.nome);
+  n.dataset.az = 'apri';
+  li.appendChild(n);
+  const cli = clienteCorto(x.cliente);
+  if (cli) li.appendChild(el('span', 'tcli', cli));
+  if (x.q) li.appendChild(el('span', 'tq', String(x.q)));
+  if (freccia) {
+    const f = el('button', 'tfr', '→');
+    f.type = 'button';
+    f.dataset.az = freccia;
+    f.setAttribute('aria-label', freccia === 'oggi' ? 'Porta a oggi' : 'Sposta avanti');
+    li.appendChild(f);
+  }
+  return li;
+}
+
+/* La riga «+ aggiungi…»: un tocco e diventa un campo, nello stesso punto. */
+function rigaAggiungi(g) {
+  const li = el('li', 'tr tadd');
+  const b = el('button', 'taddb', '+ aggiungi…');
+  b.type = 'button';
+  b.dataset.az = 'aggiungi';
+  b.dataset.gws = g;
+  li.appendChild(b);
+  return li;
+}
+
+/* Il campo che scrive una task in un blocco: Invio la crea (B, il numero letto
+   dal testo) e resta aperto per la prossima; Esc o uscire vuoto lo chiude. */
+function campoTask(casa, k, g, dopo) {
+  const inp = el('input', 'tcampo');
+  inp.type = 'text';
+  inp.maxLength = 120;
+  inp.placeholder = 'scrivi una task e premi Invio';
+  inp.setAttribute('enterkeyhint', 'done');
+  inp.setAttribute('aria-label', 'Nuova task in ' + nomeSessione(k, g));
+  casa.appendChild(inp);
+  /* il campo puo' sparire con un ridisegno: allora non c'e' niente da togliere */
+  const chiudi = () => { try { inp.remove(); } catch (e) { /* gia' tolto */ } if (dopo) dopo(); };
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') { ev.preventDefault(); chiudi(); return; }
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    const x = nuovaTask(inp.value, k, g);
+    if (!x) return;
+    inp.value = '';
+    campoAperto = { k: k, g: g, casa: casa.closest('[data-tappa]') ? 'blk' : 'ses' };
+    render(); paintDrawer();
+  });
+  inp.addEventListener('blur', () => { if (!inp.value.trim() && !campoAperto) chiudi(); });
+  inp.addEventListener('focus', () => { campoAperto = null; centraCampo(inp); });
+  return inp;
+}
+let campoAperto = null;          /* il campo «+ aggiungi» da riaprire dopo il disegno */
+
+/* Se la tastiera copre il campo, il campo scorre al centro. */
+function centraCampo(inp) {
+  setTimeout(() => { if (document.activeElement === inp) inp.scrollIntoView({ block: 'center' }); }, 300);
+}
+
+/* Una task nuova dal testo: nome e numero letti dalla stessa regola (5.4). */
+function nuovaTask(testo, k, g) {
+  const q = GWQuantita.leggi(testo);
+  if (!q.nome) return null;
+  const x = { id: newId(), creata: new Date().toISOString(), nome: q.nome, desc: '', rank: 'B',
+              cliente: null, giorno: k || null, gws: k != null && g != null ? [g] : null };
+  if (q.q) x.q = q.q;
+  tstore.tasks.push(x);
+  if (x.giorno) riapriSessione(x);
+  touch();
+  return x;
+}
+
+/* --- portare avanti le task (→ Ora, → Domani, → Oggi) --- */
+
+/* Il blocco con le task in cui sei adesso, o il prossimo di oggi; null se oggi
+   non ce ne sono piu'. */
+function bloccoAdesso() {
+  const k = dayKey(today()), m = minutiAdesso();
+  const r = routineFor(k);
+  const l = r.map((t, i) => ({ t: t, fine: fineTappa(r, i) })).filter(o => o.t.gws != null);
+  const o = l.find(v => m >= v.t.da && m < v.fine) || l.find(v => v.t.da >= m);
+  return o ? { k: k, g: o.t.gws, nome: nomeTappa(o.t) } : null;
+}
+/* Domani: il blocco con lo stesso nome, o il primo con le task. */
+function bloccoDomani(nome) {
+  const k = dayKey(shift(today(), 1));
+  const l = routineFor(k).filter(t => t.gws != null);
+  const t = l.find(v => nomeTappa(v) === nome) || l[0];
+  return t ? { k: k, g: t.gws, nome: nomeTappa(t) } : null;
+}
+/* Mette la task in quel blocco. Ritorna come tornare indietro. */
+function mettiIn(x, dove) {
+  const prima = { giorno: x.giorno, gws: x.gws ? gwsDi(x.gws).slice() : null, fatta: x.fatta };
+  if (x.giorno && x.giorno !== dove.k) togliSpunte(x);
+  x.giorno = dove.k;
+  x.gws = [dove.g];
+  delete x.fatta;
+  riapriSessione(x);
+  return () => {
+    const y = findTask(x.id);
+    if (!y) return;
+    if (y.giorno) togliSpunte(y);
+    y.giorno = prima.giorno; y.gws = prima.gws;
+    if (prima.fatta) y.fatta = prima.fatta; else delete y.fatta;
+  };
+}
+function portaAvanti(id, verso, bottone) {
+  const x = findTask(id);
+  if (!x) return;
+  const ses = (routineFor(x.giorno || viewKey).find(t => gwsDi(x.gws).indexOf(t.gws) >= 0));
+  const nome = ses ? nomeTappa(ses) : '';
+  const vai = dove => {
+    if (!dove) return;
+    const torna = mettiIn(x, dove);
+    touch(); render(); paintDrawer();
+    mostraUndo('Spostata in ' + dove.nome + (dove.k !== dayKey(today()) ? ' (domani)' : ''), () => {
+      torna(); touch(); render(); paintDrawer();
+    });
+  };
+  if (verso === 'domani') { vai(bloccoDomani(nome)); return; }
+  vai(bloccoAdesso() || bloccoDomani(nome));
+}
+
+/* Le task di ieri non fatte: a mezzanotte tornano nella Raccolta, e ieri le
+   ricorda (mancate). Quelle ancora senza giorno si possono portare a oggi. */
+function rimasteIeri() {
+  const k = ieriKey();
+  const out = [];
+  const viste = new Set();
+  for (const m of mancate[k] || []) {
+    const x = m.id ? findTask(m.id)
+                   : tstore.tasks.find(t => !t.giorno && !t.evento && t.nome === m.nome && !viste.has(t.id));
+    if (x && !x.giorno && !x.evento && !viste.has(x.id) && !fattaMenu(x)) { out.push({ m: m, x: x }); viste.add(x.id); }
+  }
+  return out;
+}
+function portaAOggi(lista) {
+  const dove = bloccoAdesso() || bloccoDomani('');
+  if (!dove || !lista.length) return;
+  const torni = lista.map(x => mettiIn(x, dove));
+  touch(); render(); paintDrawer();
+  const n = lista.length;
+  mostraUndo((n === 1 ? 'Spostata in ' : n + ' spostate in ') + dove.nome
+             + (dove.k !== dayKey(today()) ? ' (domani: oggi non ci sono piu\' blocchi)' : ''), () => {
+    torni.forEach(f => f()); touch(); render(); paintDrawer();
+  });
+}
+const RIMASTE_KEY = 'gwork-rimaste-chiuso-v1';
+
+/* La riga in cima alla giornata di oggi: «3 rimaste ieri · → Oggi tutte · Vedi · ×» */
+function rigaRimaste() {
+  const box = $('rimaste');
+  if (!box) return;
+  const t0 = dayKey(today());
+  let chiusa = '';
+  try { chiusa = localStorage.getItem(RIMASTE_KEY) || ''; } catch (e) { /* niente */ }
+  const l = viewKey === t0 && chiusa !== t0 && vista === 'day' ? rimasteIeri() : [];
+  box.hidden = !l.length;
+  if (!l.length) return;
+  box.textContent = '';
+  box.appendChild(el('span', 'rimt', l.length + (l.length === 1 ? ' rimasta ieri' : ' rimaste ieri')));
+  const tutte = el('button', 'rimb', '→ Oggi tutte');
+  tutte.type = 'button';
+  tutte.addEventListener('click', () => portaAOggi(rimasteIeri().map(o => o.x)));
+  const vedi = el('button', 'rimb', 'Vedi');
+  vedi.type = 'button';
+  vedi.addEventListener('click', () => goTo(shift(today(), -1)));
+  const x = el('button', 'rimx', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Nascondi fino a domani');
+  x.addEventListener('click', () => { try { localStorage.setItem(RIMASTE_KEY, t0); } catch (e) { /* niente */ } rigaRimaste(); });
+  box.appendChild(tutte); box.appendChild(vedi); box.appendChild(x);
+}
+
+/* Il blocco corto (30 minuti o meno): titolo · prima task da fare · fatte/totali · ora */
+function rigaCorta(row, x, k, tb, end, stretta) {
+  const tot = tb.n, fatte = tb.fatte.length;
+  if (tot && !stretta) {
+    if (tb.da.length) {
+      row.appendChild(el('span', 'bsep', '·'));
+      const n = el('span', 'tnome bprima', tb.da[0].task.nome);
+      n.dataset.az = 'apri';
+      n.dataset.task = tb.da[0].task.id;
+      row.appendChild(n);
+    } else {
+      row.appendChild(el('span', 'bsep', '· ✓'));
+      row.appendChild(el('span', 'bvuoto'));
+    }
+  } else if (!stretta) {
+    const corto = notaDi(x).split('\n')[0].trim();
+    if (corto) row.appendChild(el('span', 'bi', corto));
+  }
+  if (tot) row.appendChild(el('span', 'bn', fatte + '/' + tot));
+  if (!stretta) row.appendChild(el('span', 'bt', oraDa(x.da)));
 }
 
 function render() {
@@ -1200,14 +1444,21 @@ function render() {
   const c = dayChecks(viewKey);
   const g = childrenOf(viewKey);
   const list = $('list');
+  const ro = !isEditable(viewKey);
+  const posa = canSchedule(viewKey);
+  const ieri = viewKey === ieriKey();
+  /* le mancate di ieri che si possono ancora portare a oggi */
+  const portabili = ieri ? new Set(rimasteIeri().map(o => o.m)) : new Set();
 
   list.classList.add('cal');
   list.textContent = '';
   rows = [];
 
   const r = routineFor(viewKey);
+  const saltate = saltateDi(viewKey);
   let primo = 1440, ultimo = 0;
   r.forEach((x, i) => { primo = Math.min(primo, x.da); ultimo = Math.max(ultimo, fineTappa(r, i)); });
+  for (const x of saltate) { primo = Math.min(primo, x.da); ultimo = Math.max(ultimo, x.da + 30); }
   if (!r.length) { primo = 420; ultimo = 480; }
   grigliaDa = Math.floor(primo / 60) * 60;
   const fine = Math.ceil(ultimo / 60) * 60;
@@ -1241,6 +1492,16 @@ function render() {
     list.appendChild(h);
   }
 
+  /* i blocchi saltati oggi: una striscia tratteggiata; un tocco li rimette */
+  for (const x of saltate) {
+    const li = el('li', 'salt');
+    li.dataset.salt = x.id;
+    li.style.top = yDi(x.da) + 'px';
+    li.appendChild(el('span', 'ttl', x.t));
+    li.appendChild(el('span', 'bi', 'saltato oggi · tocca per rimetterlo'));
+    list.appendChild(li);
+  }
+
   r.forEach((x, i) => {
     const evs = g[i];
 
@@ -1250,7 +1511,9 @@ function render() {
       li.style.top = yDi(x.da) + 'px';
       const lab = el('span', 'lineal');
       lab.appendChild(el('b', null, oraDa(x.da)));
-      lab.appendChild(el('span', null, nomeTappa(x)));
+      /* «PM» e' il nome della linea (la merenda): accanto all'ora si legge
+         come «21:00 PM», un orario all'inglese. Si mostra solo l'ora. */
+      if (!/^(am|pm)$/i.test(nomeTappa(x))) lab.appendChild(el('span', null, nomeTappa(x)));
       const cosa = infoDi(x);
       if (cosa) lab.appendChild(el('i', null, cosa));
       li.appendChild(lab);
@@ -1261,74 +1524,144 @@ function render() {
 
     const end = fineTappa(r, i);
     const on = !!c[x.id];
-    const li = el('li', 'blk k' + (x.col || 0) + (end - x.da <= 30 ? ' corta' : ''));
+    const alto = Math.max(TESTA_PX, yDi(end) - yDi(x.da) - 2);
+    const corta = end - x.da <= 30;
+    const li = el('li', 'blk k' + (x.col || 0) + (corta ? ' corta' : '') + (on ? ' done' : '')
+                        + (x.slot != null ? ' wk' : ''));
     li.dataset.tappa = x.id;
     li.style.top = yDi(x.da) + 'px';
-    li.style.height = Math.max(22, yDi(end) - yDi(x.da) - 2) + 'px';
+    li.style.height = alto + 'px';
     if (evs.some(e => e.alarm)) li.classList.add('ha-alarm');
+    if (sesScelta && sesId === x.id) li.classList.add('scelto');
     const po = posti[x.id];
-    if (po && po.cols > 1) {
+    const stretta = !!(po && po.cols > 1);
+    if (stretta) {
       li.classList.add('stretta');      /* mezza larghezza: l'orario lascia il posto al nome */
       li.style.left = 'calc(36px + (100% - 36px) * ' + (po.col / po.cols) + ')';
       li.style.right = 'auto';
       li.style.width = 'calc((100% - 36px) / ' + po.cols + ' - 2px)';
     }
 
-    /* niente casella nel blocco (Simone, sabato 5 dicembre 2026: non gli serve):
-       un tocco apre la sessione, e la spunta resta solo li' dentro (sesFatto),
-       che serve alla Evening routine per voto e commento */
+    const tb = taskDelBlocco(evs, c);
     const row = el('div', 'row row-t' + (on ? ' on' : ''));
-    row.appendChild(el('span', 'ttl', nomeVisto(x)));
-    /* il + sulle sessioni di lavoro: un tocco e si sceglie la task dal
-       serbatoio, o se ne scrive una nuova */
-    if (x.gws != null && canSchedule(viewKey)) {
-      const piu = el('button', 'bpiu', '+');
-      piu.type = 'button';
-      piu.dataset.gws = x.gws;
-      piu.setAttribute('aria-label', 'Add a task to ' + nomeTappa(x));
-      row.appendChild(piu);
+    const nome = nomeVisto(x);
+    const ttl = el('span', 'ttl', (on ? '✓ ' : '') + nome);
+    if (nome.length > 8) ttl.classList.add('m8');
+    row.appendChild(ttl);
+    if (x.soloOggi) row.appendChild(el('i', 'bsolo', '· solo oggi'));
+    if (rapportiDi(viewKey, x.id).length) {
+      const lg = el('button', 'blog', 'Rapporto');
+      lg.type = 'button';
+      lg.dataset.az = 'log';
+      lg.setAttribute('aria-label', 'Apri il rapporto');
+      row.appendChild(lg);
     }
-    /* in un blocco da mezz'ora sotto il nome non c'e' posto: quello che si
-       mangia, o la prima riga della nota, sta accanto al nome */
-    if (end - x.da <= 30) {
-      const corto = notaDi(x).split('\n')[0].trim();
-      if (corto) row.appendChild(el('span', 'bi', corto));
+
+    if (corta) {
+      rigaCorta(row, x, viewKey, tb, end, stretta);
+      li.appendChild(row);
+      list.appendChild(li);
+      rows.push({ t: x, el: li, evs: evs });
+      return;
     }
-    if (evs.length) row.appendChild(el('span', 'bn', String(evs.length)));
-    row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
+    if (tb.n) row.appendChild(el('span', 'bn', tb.fatte.length + '/' + tb.n));
+    if (!stretta || end - x.da >= 60) row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
     li.appendChild(row);
 
-    const corpo = el('div', 'bcorpo');
-    /* le task non stanno nel blocco: si leggono aprendo la sessione con un
-       tocco. Il numero a destra le conta comunque. */
-    const visibili = evs.filter(e => !e.task && !e.mancata);
-    if (visibili.length) {
-      const ul = el('ul', 'bx');
-      for (const e of visibili) ul.appendChild(chipNode(e, c));
-      corpo.appendChild(ul);
+    /* il corpo: quante righe da 21 px ci stanno */
+    const posto = Math.max(0, Math.floor((alto - TESTA_PX) / RIGA_PX));
+    const prima = [];
+    for (const e of evs) if (!e.task && !e.mancata) prima.push(() => chipNode(e));
+    /* ieri: le task lasciate indietro, con «→» se si possono ancora portare a oggi */
+    for (const e of evs) {
+      if (!e.mancata) continue;
+      prima.push(() => {
+        const li2 = el('li', 'tr mancata');
+        li2.appendChild(el('span', 'tpal spenta'));
+        li2.appendChild(el('span', 'tnome', e.mancata.nome));
+        if (portabili.has(e.mancata)) {
+          const f = el('button', 'tfr', '→');
+          f.type = 'button';
+          f.dataset.az = 'oggi';
+          f.dataset.mancata = (mancate[viewKey] || []).indexOf(e.mancata);
+          f.setAttribute('aria-label', 'Porta a oggi');
+          li2.appendChild(f);
+        } else li2.appendChild(el('span', 'tcli', 'nella Raccolta'));
+        return li2;
+      });
     }
-    const nota = notaDi(x);
-    if (nota) corpo.appendChild(el('p', 'bnota', nota));
+    for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
+    for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
+    const dopo = [];
+    /* il campo appena usato resta aperto: la riga «+ aggiungi» c'e' sempre */
+    const forza = !!(campoAperto && campoAperto.casa === 'blk' && campoAperto.k === viewKey && campoAperto.g === x.gws);
+    if (x.gws != null && posa && !forza) dopo.push(() => rigaAggiungi(x.gws));
+    const cibo = infoDi(x);
+    if (cibo) {
+      dopo.push(() => {
+        const li2 = el('li', 'tr tcibo');
+        li2.appendChild(el('span', 'tic', '🍽'));
+        li2.appendChild(el('span', 'tnome', cibo.split('\n')[0] + (pastoSoloOggi(x) ? ' · solo oggi' : '')));
+        const v = el('button', 'tvedi', 'Vedi');
+        v.type = 'button';
+        v.dataset.az = 'vedi';
+        li2.appendChild(v);
+        return li2;
+      });
+    }
+    const sch = schedaDi(x);
+    const nes = sch ? eserciziDi(sch) : 0;
+    if (nes) dopo.push(() => { const li2 = el('li', 'tr tcibo'); li2.appendChild(el('span', 'tic', '🏋')); li2.appendChild(el('span', 'tnome', nes + ' esercizi')); return li2; });
+
+    const ul = el('ul', 'bx');
+    let usate = 0;
+    const libere = Math.max(forza ? 1 : 0, posto - (forza ? 1 : 0));
+    if (prima.length > libere) {
+      const n = Math.max(0, libere - 1);
+      for (let j = 0; j < n; j++) ul.appendChild(prima[j]());
+      if (libere > 0 || !forza) ul.appendChild(el('li', 'tr tpiu', '+' + (prima.length - n) + ' altre'));
+      if (forza) ul.appendChild(rigaAggiungi(x.gws));
+      usate = posto;
+    } else {
+      for (const f of prima) ul.appendChild(f());
+      usate = prima.length;
+      if (forza) { ul.appendChild(rigaAggiungi(x.gws)); usate++; }
+      for (const f of dopo) { if (usate >= posto) break; ul.appendChild(f()); usate++; }
+    }
+    const corpo = el('div', 'bcorpo');
+    if (ul.childNodes.length) corpo.appendChild(ul);
+    /* la nota sta nel posto che resta: un blocco senza task non e' piu' una scatola vuota */
+    if (x.nota && usate < posto) corpo.appendChild(el('p', 'bnota', x.nota));
     if (corpo.childNodes.length) li.appendChild(corpo);
 
     list.appendChild(li);
     rows.push({ t: x, el: li, evs: evs });
   });
 
-  /* fuori dalla finestra si consulta soltanto */
-  const readOnly = !isEditable(viewKey);
-  list.classList.toggle('ro', readOnly);
-  if (readOnly) {
-    list.querySelectorAll('input[type=checkbox]').forEach(i => { i.disabled = true; });
+  /* il campo «+ aggiungi» resta aperto per la task dopo */
+  if (campoAperto && campoAperto.casa === 'blk' && campoAperto.k === viewKey) {
+    const a = list.querySelector('button.taddb[data-gws="' + campoAperto.g + '"]');
+    if (a) apriCampoBlocco(a);
   }
+
+  list.classList.toggle('ro', ro);
 
   paintDate();
   syncDerived();          /* accende o spegne anche la sirena */
   paintAdesso();
-  const aperta = $('sessione');
-  if (aperta && aperta.open) paintSessione();
+  rigaRimaste();
+  paintRiga1();
+  if (sesAperta()) paintSessione();
   for (const fn of rtAscolta) { try { fn(); } catch (e) { rtAscolta.delete(fn); } }
   misuraSett();
+}
+
+function apriCampoBlocco(b) {
+  const li = b.closest('li');
+  const k = viewKey, g = +b.dataset.gws;
+  b.hidden = true;
+  const inp = campoTask(li, k, g, () => { b.hidden = false; });
+  inp.focus();
 }
 
 /* La riga dell'ora: solo su oggi, e la sessione in cui si e' adesso prende il
@@ -1338,9 +1671,8 @@ function paintAdesso() {
   const old = list.querySelector('.adesso');
   if (old) old.remove();
   for (const r of rows) r.el.classList.remove('ora-qui');
-  if (viewKey !== dayKey(today())) return;
-  const d = new Date();
-  const m = d.getHours() * 60 + d.getMinutes();
+  if (viewKey !== dayKey(today())) { paintOraBtn(); return; }
+  const m = minutiAdesso();
   const l = routineFor(viewKey);
   for (const r of rows) {
     if (r.t.linea) continue;
@@ -1349,18 +1681,43 @@ function paintAdesso() {
   }
   const fine = parseFloat(list.style.height) || 0;
   const y = yDi(m);
-  if (y < 0 || y > fine) return;
+  if (y < 0 || y > fine) { paintOraBtn(); return; }
   const n = el('li', 'adesso');
   n.setAttribute('aria-hidden', 'true');
   n.style.top = y + 'px';
   list.appendChild(n);
+  paintOraBtn();
 }
 
-/* Porta in vista l'ora di adesso: all'apertura e tornando su oggi. */
-function vaiAdesso() {
+/* «Adesso»: la riga rossa a un terzo dello schermo. Non scorre se si sta
+   scrivendo o se si e' toccato lo schermo negli ultimi 10 secondi. */
+let toccatoAlle = 0;
+['touchstart', 'pointerdown', 'wheel'].forEach(t =>
+  window.addEventListener(t, () => { toccatoAlle = Date.now(); }, { passive: true, capture: true }));
+function vaiAdesso(forza) {
   const n = $('list').querySelector('.adesso');
-  if (n && n.scrollIntoView) n.scrollIntoView({ block: 'center' });
+  if (!n) return;
+  if (!forza) {
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (Date.now() - toccatoAlle < 10000) return;
+  }
+  const y = n.getBoundingClientRect().top + window.scrollY - window.innerHeight / 3;
+  window.scrollTo({ top: Math.max(0, y), behavior: forza ? 'smooth' : 'auto' });
+  paintOraBtn();
 }
+/* «Ora ↓» / «Ora ↑»: la riga rossa e' lontana piu' di 1,5 schermi */
+function paintOraBtn() {
+  const b = $('oraBtn');
+  if (!b) return;
+  const n = vista === 'day' && !document.body.classList.contains('vistastorico') ? $('list').querySelector('.adesso') : null;
+  if (!n) { b.hidden = true; return; }
+  const y = n.getBoundingClientRect().top - window.innerHeight / 2;
+  const lontano = Math.abs(y) > window.innerHeight * 1.5;
+  b.hidden = !lontano;
+  b.textContent = y > 0 ? 'Ora ↓' : 'Ora ↑';
+}
+window.addEventListener('scroll', () => paintOraBtn(), { passive: true });
 
 function paintDate() {
   $('dateMain').textContent = fmtDate.format(view);
@@ -1368,11 +1725,11 @@ function paintDate() {
   const rel = $('dateRel');
   const readOnly = !isEditable(viewKey);
   rel.classList.toggle('ro', readOnly);
-  rel.textContent = readOnly                     ? 'read only'
-            : viewKey === dayKey(t0)             ? 'today'
-            : viewKey === dayKey(shift(t0, -1))  ? 'yesterday'
-            : viewKey === dayKey(shift(t0,  1))  ? 'tomorrow'
-            :                                      'in ' + fraQuanti(viewKey) + ' days';
+  rel.textContent = readOnly                     ? 'sola lettura'
+            : viewKey === dayKey(t0)             ? 'oggi'
+            : viewKey === dayKey(shift(t0, -1))  ? 'ieri'
+            : viewKey === dayKey(shift(t0,  1))  ? 'domani'
+            :                                      'fra ' + fraQuanti(viewKey) + ' giorni';
 }
 
 /* La sirena gira finche' resta almeno un evento in finestra protetta da spuntare.
@@ -1419,14 +1776,14 @@ function syncDerived() {
   const pct = total ? Math.round(done / total * 100) : 0;
   $('pct').textContent = pct + '%';
   $('progFill').style.width = pct + '%';
-  $('act').textContent = active ? oraDa(active.t.da) + ' | ' + nomeVisto(active.t) : 'day complete';
+  $('act').textContent = active ? oraDa(active.t.da) + ' | ' + nomeVisto(active.t) : 'giornata completa';
 
   refreshRecords();
   paintMesi();
 
   const n = streak();
   const s = $('streak');
-  s.textContent = 'streak ' + n;
+  s.textContent = 'serie ' + n;
   s.classList.toggle('hot', n > 0);
 }
 
@@ -1448,7 +1805,7 @@ function paintMesi() {
     o.value = m;
     sel.appendChild(o);
   }
-  if (!ms.length) sel.appendChild(el('option', null, 'no history'));
+  if (!ms.length) sel.appendChild(el('option', null, 'nessuno storico'));
   if (ms.indexOf(cur) >= 0) sel.value = cur;   /* il mese scelto non salta via */
 
   sel.disabled = !ms.length;
@@ -1461,7 +1818,7 @@ function durata(ms) {
   if (m < 60) return m + ' min';
   const h = Math.floor(m / 60);
   if (h < 24) return h + ' h';
-  return Math.floor(h / 24) + ' d';
+  return Math.floor(h / 24) + ' g';
 }
 
 /* Il battito: l'ultimo giro riuscito, l'esito dell'ultimo giro finito e l'ora
@@ -1523,49 +1880,60 @@ async function loadBeat() {
 }
 
 function paintFresh() {
+  paintFresh0();
+  if (typeof paintPallino === 'function') paintPallino();
+}
+function paintFresh0() {
   const f = $('fresh');
   f.classList.remove('stale', 'down', 'muto');
   const now = Date.now() + beatSkew;
-  const eta = cal && calAt ? ' \u00b7 events from ' + durata(Math.max(0, Date.now() - calAt)) + ' ago' : '';
+  const eta = cal && calAt ? ' \u00b7 eventi di ' + durata(Math.max(0, Date.now() - calAt)) + ' fa' : '';
 
   /* Senza rete non e' rotto niente: si aspetta, e si dice quanto sono vecchi
      gli eventi che si stanno guardando. */
   if (navigator.onLine === false) {
     f.classList.add('muto');
-    f.textContent = 'You are offline' + eta;
+    f.textContent = 'Sei senza rete' + eta;
+    return;
+  }
+
+  /* la chiave dei dati manca o e' sbagliata: non e' il calendario che non risponde */
+  if (chiaveKo) {
+    f.classList.add('down');
+    f.textContent = 'Chiave dei dati mancante';
     return;
   }
 
   /* Prima i dati: se il calendario non e' mai arrivato, il resto e' accademia. */
   if (loaded && !cal) {
     f.classList.add('down');
-    f.textContent = 'Calendar unreachable';
+    f.textContent = 'Calendario non raggiungibile';
     return;
   }
 
   /* la rete c'e' ma GitHub non risponde: si tiene l'ultima copia buona */
   if (loaded && calErr) {
     f.classList.add('stale');
-    f.textContent = 'GitHub not responding' + eta;
+    f.textContent = 'GitHub non risponde' + eta;
     return;
   }
 
   if (beatQuota && Date.now() < beatQuota) {
     f.classList.add('muto');
-    f.textContent = 'API quota spent until ' + fmtTime.format(new Date(beatQuota));
+    f.textContent = 'Quota di GitHub finita fino alle ' + fmtTime.format(new Date(beatQuota));
     return;
   }
 
   if (!beatOk || !beat) {
     f.classList.add('muto');
-    f.textContent = 'Heartbeat not verifiable';
+    f.textContent = 'Giri del calendario non verificabili';
     return;
   }
 
   const ok  = beat.ok;
 
   if (ok && now - ok <= LATE_MS) {
-    f.textContent = 'Updated at ' + fmtTime.format(new Date(ok));
+    f.textContent = 'Aggiornato alle ' + fmtTime.format(new Date(ok));
     return;
   }
 
@@ -1577,12 +1945,12 @@ function paintFresh() {
   f.classList.add(!ok || now - ok > DOWN_MS ? 'down' : 'stale');
 
   if (!ok) {
-    f.textContent = 'No successful run among the last checked';
+    f.textContent = 'I giri del calendario falliscono';
   } else if (sveglia) {
-    f.textContent = 'Runs are failing — last good one at '
-      + fmtTime.format(new Date(ok)) + ' (' + durata(now - ok) + ' ago)';
+    f.textContent = 'I giri del calendario falliscono — l\'ultimo buono alle '
+      + fmtTime.format(new Date(ok)) + ' (' + durata(now - ok) + ' fa)';
   } else {
-    f.textContent = 'STOPPED — no run for ' + durata(now - (beat.partito || ok));
+    f.textContent = 'FERMO — nessun giro da ' + durata(now - (beat.partito || ok));
   }
 }
 
@@ -1631,9 +1999,9 @@ $('list').addEventListener('change', ev => {
 
 /* Le due strade, con il pannello di scelta che l'app usa gia'. */
 function chiediSerie(altri) {
-  apriPicker('Event', [
-    { k: 'solo',  lab: 'Only this one' },
-    { k: 'tutti', lab: 'Tick the other ' + altri.length + (altri.length > 1 ? ' parts' : ' part') }
+  apriPicker('Evento', [
+    { k: 'solo',  lab: 'Solo questa' },
+    { k: 'tutti', lab: altri.length > 1 ? 'Spunta le altre ' + altri.length + ' parti' : 'Spunta l\'altra parte' }
   ], 'solo', v => {
     if (v !== 'tutti') return;
     for (const o of altri) {
@@ -1653,12 +2021,12 @@ function menuTask(id, g, bottone) {
   const x = findTask(id);
   if (!x) return;
   const voci = [];
-  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Remove from this session' });
-  voci.push({ k: 'modifica', lab: 'Edit' });
-  voci.push({ k: 'elimina', lab: 'Delete', rosso: true });
+  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Togli da questa sessione' });
+  voci.push({ k: 'modifica', lab: 'Modifica' });
+  voci.push({ k: 'elimina', lab: 'Elimina', rosso: true });
   /* la task non ha piu' la casella nella giornata: si chiude da qui */
   const fatta = !!(x.giorno && taskFatta(x, dayChecks(x.giorno)));
-  if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Not done' : 'Done' });
+  if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Non fatta' : 'Fatta' });
   apriTendina(bottone, voci, v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'togli') togliDaSessione(id, g);
@@ -1695,18 +2063,82 @@ function clickFigli(ev) {
   if (!b) return;
   const open = b.getAttribute('aria-expanded') === 'true';
   b.setAttribute('aria-expanded', open ? 'false' : 'true');
-  b.setAttribute('aria-label', open ? 'Show the description' : 'Hide the description');
+  b.setAttribute('aria-label', open ? 'Mostra la descrizione' : 'Nascondi la descrizione');
   b.closest('.ev').querySelector('.desc').hidden = open;
 }
 
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
    eventi per intero, e la spunta. */
 $('list').addEventListener('click', ev => {
-  const piu = ev.target.closest('button.bpiu[data-gws]');
-  if (piu) { openPesca(+piu.dataset.gws); return; }
-  const b = ev.target.closest('.blk[data-tappa]');
-  if (b) openSessione(b.dataset.tappa);
+  if (Date.now() - dragFinitoAlle < 400) return;
+  const t = ev.target;
+  if (t.closest('input')) return;
+  const salt = t.closest('.salt[data-salt]');
+  if (salt) { rimettiSaltata(viewKey, salt.dataset.salt); return; }
+  const blk = t.closest('.blk[data-tappa]');
+  const az = t.closest('[data-az]');
+  if (az) {
+    const tr = az.closest('.tr[data-task]');
+    const id = az.dataset.task || (tr && tr.dataset.task);
+    switch (az.dataset.az) {
+      case 'spunta': if (tr) spuntaTask(id, +tr.dataset.gws, viewKey); return;
+      case 'apri': if (id) { openEditor(id); return; } break;
+      case 'ora':
+        apriTendina(az, [{ k: 'ora', lab: '→ Ora' }, { k: 'domani', lab: '→ Domani' }], v => portaAvanti(id, v));
+        return;
+      case 'oggi': {
+        let x = id ? findTask(id) : null;
+        if (!x && az.dataset.mancata != null) {
+          const m = (mancate[viewKey] || [])[+az.dataset.mancata];
+          const o = rimasteIeri().find(v => v.m === m);
+          x = o ? o.x : null;
+        }
+        if (x) portaAOggi([x]);
+        return;
+      }
+      case 'aggiungi': apriCampoBlocco(az); return;
+      case 'log': if (blk) openSessione(blk.dataset.tappa, 'rapporto'); return;
+      case 'vedi': if (blk) apriDietaSu(blk.dataset.tappa); return;
+      case 'ses': if (blk) openSessione(blk.dataset.tappa); return;
+    }
+  }
+  if (!blk) return;
+  /* un blocco Workout apre subito la scheda di oggi; il resto, la sessione */
+  const x = routineFor(viewKey).find(r => r.id === blk.dataset.tappa);
+  if (x && x.slot != null && !t.closest('.tr')) { apriWorkoutDi(x); return; }
+  openSessione(blk.dataset.tappa);
 });
+
+/* Il pallino di una task: la spunta, o la riapre. Arriva il banner. */
+function spuntaTask(id, g, k) {
+  const x = findTask(id);
+  if (!x || !isEditable(k)) return;
+  const key = chiaveTask(x, g);
+  const on = !dayChecks(k)[key];
+  setCheck(k, key, on);
+  render(); paintDrawer();
+  mostraUndo((on ? 'Fatta: ' : 'Riaperta: ') + x.nome, () => { setCheck(k, key, !on); render(); paintDrawer(); });
+}
+
+/* Un blocco saltato oggi: un tocco lo rimette. */
+function rimettiSaltata(k, sid) {
+  const c = cambiDate[k];
+  if (!c || !c.sess || !c.sess[sid]) return;
+  const prima = JSON.parse(JSON.stringify(c.sess));
+  const sess = Object.assign({}, c.sess);
+  delete sess[sid];
+  salvaCambiData(k, { sess: sess });
+  render();
+  mostraUndo('Rimesso nella giornata', () => { salvaCambiData(k, { sess: prima }); render(); });
+}
+
+/* Dal blocco Workout alla scheda di oggi: la tendina sul telefono chiuso, il
+   pannello sul telefono aperto. */
+function apriWorkoutDi(x) {
+  sesId = x.id;
+  setTab('w');
+  openW(true);
+}
 
 function goTo(d) {
   view = d;
@@ -1729,7 +2161,7 @@ $('dateBtn').addEventListener('click', () => { goTo(today()); vaiAdesso(); });
 $('scarica').addEventListener('click', () => {
   const m = $('mese').value;
   if (!m) return;
-  download('history-' + m + '.md', monthMarkdown(m), 'text/markdown;charset=utf-8');
+  download('storico-' + m + '.md', monthMarkdown(m), 'text/markdown;charset=utf-8');
 });
 
 /* ------------------------------------------------------------ chiusura --- */
@@ -1759,7 +2191,7 @@ function openChiusura() {
   $('commento').value = d.commento || '';
   $('chiusuraDay').textContent = fmtLong.format(view);
   dlg.returnValue = '';
-  dlg.showModal();
+  apri(dlg);
 }
 
 $('voto').addEventListener('input', e => paintVoto(+e.target.value));
@@ -2420,7 +2852,7 @@ function tidyTasks() {
          giorno e senza sessione: la si rimette in calendario a mano, se serve.
          Il giorno passato la ricorda con la riga grigia, non spuntabile. */
       if (!mancate[x.giorno]) mancate[x.giorno] = [];
-      mancate[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
+      mancate[x.giorno].push({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws });
       toccati.add(x.giorno);
       x.giorno = null; x.gws = null; delete x.fatta; changed = true;
     }
@@ -2500,10 +2932,10 @@ function openMenu(on) {
 
 function whenText(x) {
   const t0 = today();
-  const lab = x.giorno === dayKey(t0)            ? 'today'
-            : x.giorno === dayKey(shift(t0, 1))  ? 'tomorrow'
-            : x.giorno === dayKey(shift(t0, -1)) ? 'yesterday'
-            : fraQuanti(x.giorno) > 0            ? 'in ' + fraQuanti(x.giorno) + ' days'
+  const lab = x.giorno === dayKey(t0)            ? 'oggi'
+            : x.giorno === dayKey(shift(t0, 1))  ? 'domani'
+            : x.giorno === dayKey(shift(t0, -1)) ? 'ieri'
+            : fraQuanti(x.giorno) > 0            ? 'fra ' + fraQuanti(x.giorno) + ' giorni'
             : fmtDate.format(new Date(x.giorno + 'T00:00:00'));
   return lab + ' · ' + (x.evento ? x.ora
                                  : gwsDi(x.gws).map(g => nomeSessione(x.giorno, g)).join(' + '));
@@ -2530,7 +2962,7 @@ function trowNode(x, pick) {
     i.checked = fattaMenu(x) || !!(x.giorno && (x.evento ? chiaviEvento(x).every(kk => dayChecks(x.giorno)[kk])
                                          : taskFatta(x, dayChecks(x.giorno))));
     i.disabled = !!(x.giorno && !isEditable(x.giorno));
-    i.setAttribute('aria-label', 'Mark done');
+    i.setAttribute('aria-label', 'Segna fatta');
     riga.appendChild(i);
   }
   riga.appendChild(el('span', 'rank r' + x.rank, x.rank));
@@ -2540,7 +2972,7 @@ function trowNode(x, pick) {
     const b = el('button', 'more', '⋯');
     b.type = 'button';
     b.dataset.task = x.id;
-    b.setAttribute('aria-label', 'Edit the task');
+    b.setAttribute('aria-label', 'Modifica la task');
     riga.appendChild(b);
   }
   return li;
@@ -2730,7 +3162,7 @@ function paintLista(box, opt) {
       box.appendChild(h);
       if (!open) continue;
       if (!o.tasks.length) {
-        box.appendChild(el('p', 'vuoto vuotocli', 'No tasks'));
+        box.appendChild(el('p', 'vuoto vuotocli', 'Nessuna task'));
         continue;
       }
       const ul = el('ul', 'trows');
@@ -2766,7 +3198,7 @@ function paintLista(box, opt) {
 
   /* la scritta di vuoto vale per quello che si vede: con la tendina delle
      schedulate piena, vuoto non lo e' */
-  if (!tutto.length && !prima.length) box.appendChild(el('p', 'vuoto', vedeSched ? 'No tasks' : 'Pool empty'));
+  if (!tutto.length && !prima.length) box.appendChild(el('p', 'vuoto', vedeSched ? 'Nessuna task' : 'Raccolta vuota'));
 }
 
 function paintDrawer() {
@@ -2871,6 +3303,53 @@ function openW(on) {
   if (on) { paintSwitch(); paintW(); riportaSu(); }
 }
 
+/* Un pasto toccato: due scelte, sotto il dito. */
+function cambiaPasto(id, riga) {
+  const k = giornoDieta();
+  const t = PASTI.find(v => v.id === id);
+  if (!t) return;
+  const oggi = k === dayKey(today()) ? 'Solo oggi' : 'Solo il ' + fmtDate.format(new Date(k + 'T00:00:00'));
+  apriTendina(riga, [{ k: 'oggi', lab: oggi }, { k: 'sempre', lab: 'Sempre' }], v => {
+    const fisso = tstore.dieta[id] || '';
+    const cd = cambiDate[k];
+    const ora = GWDate.pastoDel(cd, id, fisso);
+    chiediCampi(nomePasto(t) + ' · ' + (v === 'oggi' ? oggi.toLowerCase() : 'sempre'),
+      [{ k: 'x', lab: v === 'oggi' ? 'Cosa mangi (vuoto: torna la dieta fissa)' : 'Cosa mangi', tipo: 'text', val: v === 'oggi' ? ora.testo : fisso }],
+      r => {
+        const testo = String(r.x || '').slice(0, 120).trim();
+        if (v === 'sempre') {
+          const prima = fisso;
+          if (testo === prima) return;
+          if (testo) tstore.dieta[id] = testo; else delete tstore.dieta[id];
+          touch(); render(); paintW();
+          mostraUndo('Dieta cambiata: ' + nomePasto(t), () => {
+            if (prima) tstore.dieta[id] = prima; else delete tstore.dieta[id];
+            touch(); render(); paintW();
+          });
+          return;
+        }
+        const prima = cd && cd.dieta ? Object.assign({}, cd.dieta) : {};
+        const d = Object.assign({}, prima);
+        if (testo && testo !== fisso) d[id] = testo; else delete d[id];
+        salvaCambiData(k, { dieta: d });
+        render(); paintW();
+        mostraUndo((testo && testo !== fisso ? 'Solo quel giorno: ' : 'Torna la dieta fissa: ') + nomePasto(t), () => {
+          salvaCambiData(k, { dieta: prima }); render(); paintW();
+        });
+      });
+  });
+}
+
+/* La linguetta Dieta si apre sul pasto piu' vicino all'ora di adesso. */
+function dietaSulPasto() {
+  const m = minutiAdesso();
+  const l = pastiInOrdine(giornoDieta());
+  if (!l.length) return;
+  const o = l.reduce((a, b) => Math.abs(b.min - m) < Math.abs(a.min - m) ? b : a);
+  const r = document.querySelector('#wlist [data-pasto-riga="' + o.t.id + '"]');
+  if (r) { r.classList.add('vicino'); r.scrollIntoView({ block: 'nearest' }); }
+}
+
 function setTab(t) {
   if (t !== 'w') { const a = wkApp(); if (a && a.edAperto()) a.edChiudi(); }
   wTab = t;
@@ -2881,6 +3360,7 @@ function setTab(t) {
   paintSwitch();
   paintW();
   riportaSu();
+  if (t === 'd') dietaSulPasto();
 }
 
 /* Nella sezione Workout il bottone apre l'editor dell'app; nella dieta
@@ -2889,7 +3369,7 @@ function paintSwitch() {
   $('wMostra').checked = wTab === 'w' ? mostra.w : mostra.d;
   const b = $('wMod');
   const on = wTab === 'd' && modifica();
-  b.textContent = wTab === 'w' ? 'editor' : on ? 'done' : 'edit';
+  b.textContent = wTab === 'w' ? 'Modifica' : on ? 'Fine' : 'Modifica';
   b.classList.toggle('on', on);
 }
 
@@ -2971,7 +3451,10 @@ function wkScorri(y, fine) {
    e nell'editor si accende Publish. Non accende Save: non e' un salvataggio
    della Routine. */
 function wkCambio() {
-  saveLocal();
+  /* niente piu' Publish: il piano scritto e' quello pubblicato, e parte da
+     solo col salvataggio automatico */
+  tstore.wkPub = WK.valida(tstore.wk);
+  touch();
   render();
   const a = wkApp();
   if (a) a.paintSalva();
@@ -3066,7 +3549,7 @@ function righeScheda(tab, sc, dx, nome) {
   if (sc.rec || !dx) {
     const r = el('div', 'tabr recgiu');
     const c = el('div', 'tabc');
-    c.appendChild(el('span', 'receti', 'Recovery'));
+    c.appendChild(el('span', 'receti', 'Recupero'));
     c.appendChild(el('span', 'recval' + (sc.rec ? '' : ' vuota'), sc.rec || '\u2014'));
     r.appendChild(c);
     tab.appendChild(r);
@@ -3111,7 +3594,7 @@ Pila.prototype.vai = function (g) {
     if (this.modifica) {
       t.type = 'button';
       t.dataset.gvia = JSON.stringify(g);
-      t.setAttribute('aria-label', 'Edit group ' + testo);
+      t.setAttribute('aria-label', 'Modifica il gruppo ' + testo);
     }
     primo.appendChild(t);
   }
@@ -3125,7 +3608,7 @@ Pila.prototype.vai = function (g) {
    integratori, e "how much" va bene per tutti e due. Senza, restano quelle dei
    workout. */
 function campiScheda(nome, sc, tab, senzaRec, voci) {
-  voci = voci || { es: 'exercise', qta: 'how much', piu: '+  Add an exercise' };
+  voci = voci || { es: 'esercizio', qta: 'quanto', piu: '+  Aggiungi un esercizio' };
   const cassa = el('div', 'schapri');
   /* quanto spazio lasciare a destra alle barre dei gruppi: quattro pixel per
      ogni scatola annidata, piu' due. Lo lasciano tutte le righe, cosi' i campi
@@ -3145,7 +3628,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
     rin.maxLength = 60;
     rin.dataset.rec = nome;
     rin.value = sc.rec || '';
-    rin.placeholder = 'recovery';
+    rin.placeholder = 'recupero';
     rrow.appendChild(rin);
     cassa.appendChild(rrow);
   }
@@ -3159,9 +3642,10 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
        per dare un nome a quelle scelte */
     const sel = el('input', 'schsel');
     sel.type = 'checkbox';
-    sel.checked = scelti.indexOf(i) >= 0;
+    sel.checked = scheda === nome && scelti.indexOf(i) >= 0;
     sel.dataset.sel = i;
-    sel.setAttribute('aria-label', 'Pick this exercise');
+    sel.dataset.selsch = nome;
+    sel.setAttribute('aria-label', 'Scegli questa riga');
     row.appendChild(sel);
     for (const j of [0, 1]) {
       const inp = el('input', 'wcampo');
@@ -3178,7 +3662,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
     const dsc = el('button', 'schbtn schdesc' + (sc.es[i][3] ? ' piena' : ''), '\u25be');
     dsc.type = 'button';
     dsc.dataset.desmod = nome + '|' + i;
-    dsc.setAttribute('aria-label', 'Description of this exercise');
+    dsc.setAttribute('aria-label', 'Descrizione di questa riga');
     row.appendChild(dsc);
     const x = el('button', 'schx', '\u00d7');
     x.type = 'button';
@@ -3190,14 +3674,14 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
   /* I due bottoni dei gruppi: ci sono solo con qualcosa di spuntato. "group"
      mette le righe scelte in un riquadro nuovo, col nome da riscrivere dentro;
      "ungroup" compare solo se fra le scelte c'e' gia' una riga in un gruppo. */
-  if (scelti.length) {
+  if (scheda === nome && scelti.length) {
     const row = el('div', 'wrow wgrp');
-    const b = el('button', 'schbtn', 'group');
+    const b = el('button', 'schbtn', 'raggruppa');
     b.type = 'button';
     b.dataset.raggruppa = nome;
     row.appendChild(b);
     if (scelti.some(i => ((sc.es[i] || [])[2] || []).length)) {
-      const u = el('button', 'schbtn', 'ungroup');
+      const u = el('button', 'schbtn', 'separa');
       u.type = 'button';
       u.dataset.sgruppa = nome;
       row.appendChild(u);
@@ -3207,7 +3691,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
       const m = el('button', 'schbtn schfrec', f[1]);
       m.type = 'button';
       m.dataset[f[0]] = nome;
-      m.setAttribute('aria-label', f[0] === 'su' ? 'Move up' : 'Move down');
+      m.setAttribute('aria-label', f[0] === 'su' ? 'Sposta su' : 'Sposta giù');
       row.appendChild(m);
     }
     cassa.appendChild(row);
@@ -3218,7 +3702,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
   cassa.appendChild(piu);
   /* i gruppi hanno il loro pannello: si creano, si riempiono, si svuotano e
      si rinominano tutti da li' */
-  const pg = el('button', 'lpiu', 'Groups');
+  const pg = el('button', 'lpiu', 'Gruppi');
   pg.type = 'button';
   pg.dataset.piugrp = nome;
   cassa.appendChild(pg);
@@ -3307,15 +3791,13 @@ function piuInfo(box, testo, campo) {
    recupero, e tutto il resto — righe, gruppi, il pannello Groups — arriva dai
    pezzi che i workout usano gia'. */
 const INTEGRATORI = 'Supplements';
-const VOCI_INT = { es: 'supplement', qta: 'how much', piu: '+  Add a supplement' };
+const VOCI_INT = { es: 'integratore', qta: 'quanto', piu: '+  Aggiungi un integratore' };
 
 function paintInt(box) {
   const sc = tstore.schede[INTEGRATORI] || { es: [], rec: '' };
-  const aperta = scheda === INTEGRATORI;
-  const b = el('button', 'schbtn', aperta ? 'done' : 'edit');
-  b.type = 'button';
-  b.dataset.scheda = INTEGRATORI;
-  const tab = tabScheda(INTEGRATORI, sc, b);
+  /* un solo Modifica per tutta la Dieta (piano 5.8): niente bottone suo */
+  const aperta = modifica();
+  const tab = tabScheda('Integratori', sc, null);
   box.appendChild(aperta ? campiScheda(INTEGRATORI, sc, tab, true, VOCI_INT)
                          : righeScheda(tab, { es: sc.es, rec: '' }, true, INTEGRATORI));
 }
@@ -3323,37 +3805,54 @@ function paintInt(box) {
 /* La dieta: un pasto per riga, con il suo orario e quanto dura. Non ha giorni:
    i pasti sono uguali tutti i giorni. Gli orari si leggono dalla routine di
    oggi, cosi' non c'e' un secondo posto dove tenerli aggiornati. */
+/* I pasti in ordine di ora, quella vera della routine di quel giorno. */
+function pastiInOrdine(k) {
+  const r = routineFor(k);
+  return PASTI.map(t => {
+    const i = r.findIndex(v => v.pasto === t.pasto);
+    const tappa = i >= 0 ? r[i] : t;
+    const ora = tappa.t.split('|')[0].trim();
+    return { t: t, i: i, ora: ora, min: i >= 0 ? r[i].da : (+ora.slice(0, 2) * 60 + +ora.slice(3, 5)) };
+  }).sort((a, b) => a.min - b.min);
+}
+const NOMI_PASTO = { 'Morning snack': 'Spuntino', 'Lunch': 'Pranzo', 'Afternoon snack': 'PM', 'Dinner': 'Cena' };
+const nomePasto = t => NOMI_PASTO[t.pasto] || t.nome || t.pasto;
+const giornoDieta = () => (isEditable(viewKey) ? viewKey : dayKey(today()));
+
 function paintD() {
   const box = $('wlist');
   box.textContent = '';
-  const k = dayKey(today());
-  const r = routineFor(k);
+  const k = giornoDieta();
+  const cd = cambiDate[k];
 
   /* o la tabella dei pasti, o i campi per riempirla */
   if (!modifica()) {
     const tab = el('div', 'tab tab-d');
-    tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
-    for (const t of PASTI) {
-      const i = r.findIndex(v => v.pasto === t.pasto);
-      const ora = (i >= 0 ? r[i] : t).t.split('|')[0].trim();
-      const v = tstore.dieta[t.id] || '';
-      tab.appendChild(tabRiga([
-        { t: t.nome || t.pasto.split(' ')[0], cls: 'eti' },
-        { t: ora, cls: 'ora' },
-        { t: v || '—', cls: v ? '' : 'vuota', k: 'd' + t.id }
-      ]));
+    tab.appendChild(tabRiga([{ t: 'Pasto' }, { t: 'Ora', cls: 'ora' }, { t: 'Cosa' + (k !== dayKey(today()) ? ' · ' + fmtDate.format(new Date(k + 'T00:00:00')) : '') }], 'capo'));
+    for (const o of pastiInOrdine(k)) {
+      const t = o.t;
+      const fisso = tstore.dieta[t.id] || '';
+      const p = GWDate.pastoDel(cd, t.id, fisso);
+      const riga = tabRiga([
+        { t: nomePasto(t), cls: 'eti' },
+        { t: o.ora, cls: 'ora' },
+        { t: (p.soloOggi ? 'oggi: ' : '') + (p.testo || '—'), cls: p.testo ? '' : 'vuota', k: 'd' + t.id }
+      ], 'tocca');
+      riga.dataset.pastoRiga = t.id;
+      /* cambiato solo quel giorno: sotto, in grigio, la dieta fissa */
+      if (p.soloOggi) riga.lastChild.appendChild(el('span', 'dfisso', fisso || '—'));
+      tab.appendChild(riga);
     }
     box.appendChild(tab);
   } else {
-    /* in modifica la stessa tabella: la colonna "What" e' la casella */
+    /* in modifica la stessa tabella: la colonna "Cosa" e' la casella */
     const tab = el('div', 'tab tab-d tab-d-mod');
-    tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
-    for (const t of PASTI) {
-      const i = r.findIndex(v => v.pasto === t.pasto);
-      const tappa = i >= 0 ? r[i] : t;
-      const ora = tappa.t.split('|')[0].trim();
-      const dur = i >= 0 ? durataTappa(k, i) : '';
-      const riga = tabRiga([{ t: t.nome || t.pasto.split(' ')[0], cls: 'eti' }, { t: ora, cls: 'ora' }]);
+    tab.appendChild(tabRiga([{ t: 'Pasto' }, { t: 'Ora', cls: 'ora' }, { t: 'Cosa (sempre)' }], 'capo'));
+    for (const o of pastiInOrdine(k)) {
+      const t = o.t;
+      const dur = o.i >= 0 ? durataTappa(k, o.i) : '';
+      const riga = tabRiga([{ t: nomePasto(t), cls: 'eti' }, { t: o.ora, cls: 'ora' }]);
+      riga.dataset.pastoRiga = t.id;
       /* quanto dura il pasto, come prima nel titolo: piccolo sotto il nome */
       if (dur) riga.children[0].appendChild(el('span', 'ddur', dur));
       const c = el('div', 'tabc tabc-campo');
@@ -3362,8 +3861,8 @@ function paintD() {
       inp.maxLength = 120;
       inp.dataset.pasto = t.id;
       inp.value = tstore.dieta[t.id] || '';
-      inp.placeholder = 'What you eat';
-      inp.setAttribute('aria-label', (t.nome || t.pasto) + ': what you eat');
+      inp.placeholder = 'Cosa mangi';
+      inp.setAttribute('aria-label', nomePasto(t) + ': cosa mangi');
       c.appendChild(inp);
       riga.appendChild(c);
       tab.appendChild(riga);
@@ -3384,16 +3883,13 @@ function paintD() {
 /* Le info sono una scheda come gli integratori: stesso editor, stessi gruppi,
    niente recupero. Il nome e la migrazione stanno piu' su, vicino al resto del
    caricamento. */
-const VOCI_INFO = { es: 'what', qta: 'value', piu: '+  Add info' };
+const VOCI_INFO = { es: 'cosa', qta: 'valore', piu: '+  Aggiungi una info' };
 
 /* La scheda delle info: sempre visibile, anche vuota, col suo bottone. */
 function paintInfo(box) {
   const sc = tstore.schede[INFO] || { es: [], rec: '' };
-  const aperta = scheda === INFO;
-  const b = el('button', 'schbtn', aperta ? 'done' : 'edit');
-  b.type = 'button';
-  b.dataset.scheda = INFO;
-  const tab = tabScheda(INFO, sc, b);
+  const aperta = modifica();
+  const tab = tabScheda(INFO, sc, null);
   box.appendChild(aperta ? campiScheda(INFO, sc, tab, true, VOCI_INFO)
                          : righeScheda(tab, { es: sc.es, rec: '' }, true, INFO));
 }
@@ -3494,7 +3990,7 @@ function apriDesc(nome, i, scrivibile) {
   $('descCampo').value = r[3] || '';
   $('descOk').hidden = !scrivibile;
   desc = scrivibile ? { nome: nome, riga: i } : null;
-  dlgDesc.showModal();
+  apri(dlgDesc);
   dlgDesc.focus();                /* niente tastiera addosso appena si apre */
 }
 
@@ -3525,12 +4021,12 @@ let lim = null;                   /* il limite che si sta scrivendo, o null */
 function apriLimite(id) {
   const x = id ? tstore.limiti.find(v => v.id === id) : null;
   lim = x ? { id: x.id } : { id: null };
-  $('limiteTit').textContent = x ? 'Info' : 'New info';
+  $('limiteTit').textContent = x ? 'Info' : 'Nuova info';
   $('lCosa').value = x ? x.cosa : '';
   $('lVal').value = x ? x.valore : '';
   $('lElimina').hidden = !x;
-  $('lElimina').textContent = 'Delete';
-  dlgLim.showModal();
+  $('lElimina').textContent = 'Elimina';
+  apri(dlgLim);
   dlgLim.focus();                 /* niente tastiera addosso appena si apre */
 }
 
@@ -3558,7 +4054,7 @@ dlgLim.addEventListener('cancel', () => { lim = null; });
 /* due tocchi per eliminare: il primo chiede, il secondo fa */
 $('lElimina').addEventListener('click', () => {
   const b = $('lElimina');
-  if (b.textContent !== 'Sure?') { b.textContent = 'Sure?'; return; }
+  if (b.textContent !== 'Sicuro?') { b.textContent = 'Sicuro?'; return; }
   if (lim && lim.id) tstore.limiti = tstore.limiti.filter(v => v.id !== lim.id);
   lim = null;
   dlgLim.close();
@@ -3613,7 +4109,7 @@ function apriGruppi(nome, via) {
   if (!tstore.schede[nome]) tstore.schede[nome] = { es: [], rec: '' };
   grp = { scheda: nome, via: via ? viaGruppi(via) : null };
   disegnaGruppi();
-  dlgGrp.showModal();
+  apri(dlgGrp);
   dlgGrp.focus();                 /* niente tastiera addosso appena si apre */
 }
 
@@ -3628,12 +4124,12 @@ function disegnaGruppi() {
   chips.textContent = '';
   for (const v of vie) {
     const c = el('button', 'chip chipw' + (grp.via && stessaVia(v, grp.via) ? ' sel' : ''),
-                 v.join(' › ') || '(no name)');
+                 v.join(' › ') || '(senza nome)');
     c.type = 'button';
     c.dataset.gapri = JSON.stringify(v);
     chips.appendChild(c);
   }
-  const piu = el('button', 'chip chipw chipnuovo', '+ new');
+  const piu = el('button', 'chip chipw chipnuovo', '+ nuovo');
   piu.type = 'button';
   piu.dataset.gnuovo = '1';
   chips.appendChild(piu);
@@ -3649,13 +4145,13 @@ function disegnaGruppi() {
      uno che gli sta dentro */
   const sel = $('gDentro');
   sel.textContent = '';
-  const nessuno = el('option', null, 'top level');
+  const nessuno = el('option', null, 'in nessun gruppo');
   nessuno.value = '';
   sel.appendChild(nessuno);
   for (const v of vie) {
     if (dentroVia(v, via)) continue;
     if (v.length >= 4) continue;                /* al massimo quattro livelli */
-    const o = el('option', null, 'in ' + v.join(' › '));
+    const o = el('option', null, 'dentro ' + v.join(' › '));
     o.value = JSON.stringify(v);
     sel.appendChild(o);
   }
@@ -3683,10 +4179,10 @@ function disegnaGruppi() {
     if (r[1]) l.appendChild(el('span', 'grival', r[1]));
     lista.appendChild(l);
   });
-  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Nothing written yet'));
+  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Ancora niente'));
   $('gNuovoEs').value = '';
   $('gNuovoQ').value = '';
-  $('gElimina').textContent = 'Delete this group';
+  $('gElimina').textContent = 'Elimina il gruppo';
 }
 
 /* le pastiglie: scegliere un gruppo, o farne uno nuovo */
@@ -3794,7 +4290,7 @@ $('gNuovoOk').addEventListener('click', () => {
 $('gElimina').addEventListener('click', () => {
   if (!grp || !grp.via) return;
   const b = $('gElimina');
-  if (b.textContent !== 'Sure?') { b.textContent = 'Sure?'; return; }
+  if (b.textContent !== 'Sicuro?') { b.textContent = 'Sicuro?'; return; }
   const sc = tstore.schede[grp.scheda];
   const via = grp.via, d = via.length - 1;
   for (const r of sc.es) {
@@ -3812,6 +4308,10 @@ dlgGrp.addEventListener('cancel', () => { grp = null; });
 
 $('wlist').addEventListener('click', ev => {
 
+  /* un pasto: Solo oggi (overrides, E1) o Sempre (la dieta fissa) */
+  const pr = !modifica() && ev.target.closest('.tabr[data-pasto-riga]');
+  if (pr) { cambiaPasto(pr.dataset.pastoRiga, pr); return; }
+
   /* il bottone di una scheda: apre i campi, o li chiude e lascia la tabella */
   const sb = ev.target.closest('button[data-scheda]');
   if (sb) {
@@ -3824,6 +4324,7 @@ $('wlist').addEventListener('click', ev => {
   const cs = ev.target.closest('input[data-sel]');
   if (cs) {
     const i = +cs.dataset.sel;
+    if (cs.dataset.selsch && scheda !== cs.dataset.selsch) { scheda = cs.dataset.selsch; scelti = []; }
     scelti = scelti.indexOf(i) < 0 ? scelti.concat([i]) : scelti.filter(v => v !== i);
     paintW();
     return;
@@ -3976,9 +4477,9 @@ function menuDalMenu(id, bottone) {
   if (!x) return;
   if (x.evento) { openEditor(id); return; }   /* un evento ha solo il cliente */
   apriTendina(bottone, [
-    { k: 'modifica', lab: 'Edit' },
-    { k: 'sposta',   lab: 'Move to a session' },
-    { k: 'elimina',  lab: 'Delete', rosso: true }
+    { k: 'modifica', lab: 'Modifica' },
+    { k: 'sposta',   lab: 'Sposta in una sessione' },
+    { k: 'elimina',  lab: 'Elimina', rosso: true }
   ], v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'sposta') apriSessioni(id, bottone);
@@ -4019,13 +4520,13 @@ let ed = null;                   /* { id, rank, cliente, giorno, gws }: lo stato
    nel campo Day, questi sono quelli che restano. */
 function giorniOltre() {
   const t0 = today();
-  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: 'In ' + n + ' days' }));
+  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: 'Fra ' + n + ' giorni' }));
 }
 
 function dayChoices(current) {
   const t0 = today();
-  const out = [{ k: '', lab: 'Not scheduled' }];
-  [['Today', 0], ['Tomorrow', 1], ['In 2 days', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[0] }));
+  const out = [{ k: '', lab: 'Senza giorno' }];
+  [['Oggi', 0], ['Domani', 1], ['Fra 2 giorni', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[0] }));
   /* e i cinque giorni lontani, di seguito agli altri: la finestra arriva a sette */
   for (const o of giorniOltre()) out.push(o);
   if (current && !out.some(o => o.k === current)) {
@@ -4054,7 +4555,7 @@ const dlgTend = (() => {
   if (!d) {
     d = el('dialog', 'tendmenu');
     d.id = 'tendMenu';
-    d.setAttribute('aria-label', 'Task options');
+    d.setAttribute('aria-label', 'Opzioni della task');
     const ul = el('ul', 'tendlist');
     ul.id = 'tendList';
     d.appendChild(ul);
@@ -4079,7 +4580,7 @@ function apriTendina(bottone, items, cb, opt) {
   tendCb = cb;
   dlgTend.style.left = '-9999px';
   dlgTend.style.top = '0px';
-  dlgTend.showModal();
+  apri(dlgTend);
   const M = 8;                          /* quanto sta lontana dai bordi */
   const r = bottone.getBoundingClientRect();
   const b = dlgTend.getBoundingClientRect();
@@ -4126,7 +4627,7 @@ function apriPicker(titolo, items, sel, cb) {
     ul.appendChild(li);
   }
   pickCb = cb;
-  dlgPick.showModal();
+  apri(dlgPick);
 }
 
 function chiudiPicker() {
@@ -4152,7 +4653,7 @@ dlgPick.addEventListener('cancel', () => { pickCb = null; });
 /* I clienti divisi come nel menu': prima le mie attivita', poi i clienti, ognuno
    sotto la sua intestazione. Una parte vuota non ha intestazione. */
 const vociCliente = () => {
-  const out = [{ k: '', lab: 'None' }];
+  const out = [{ k: '', lab: 'Nessuno' }];
   for (const rad of RADICI) {
     const l = CLIENTI.filter(c => !!c.mia === rad.mie);
     if (!l.length) continue;
@@ -4241,16 +4742,16 @@ function openEvento(eid) {
    titolo, la riga con giorno e ora, e la tendina del cliente. */
 function apriEditor(nuova) {
   const ev = !!ed.evento;
-  $('editorTit').textContent = ev ? ed.nome : nuova ? 'New task' : 'Edit task';
+  $('editorTit').textContent = ev ? ed.nome : nuova ? 'Nuova task' : 'Modifica task';
   $('tEvento').hidden = !ev;
   $('tEvento').textContent = ev ? whenText(ed) : '';
   $('tCampiTask').hidden = ev;
   $('tCampiGiorno').hidden = ev;
   $('tNome').disabled = ev;       /* e' required: nascosto, non deve bloccare il form */
   $('tElimina').hidden = ev || nuova;
-  $('tElimina').textContent = 'Delete';
+  $('tElimina').textContent = 'Elimina';
   paintEditor();
-  dlgEd.showModal();
+  apri(dlgEd);
   /* Il fuoco resta sul dialogo. Senza questa riga showModal lo mette sul primo
      campo, e sul telefono la tastiera sale e copre meta' finestra prima ancora
      di aver deciso cosa scrivere. */
@@ -4268,7 +4769,7 @@ $('editorForm').addEventListener('click', ev => {
 
 $('tCliente').addEventListener('click', () => {
   if (!ed) return;
-  apriPicker('Client', vociCliente(), ed.cliente || '', v => {
+  apriPicker('Cliente', vociCliente(), ed.cliente || '', v => {
     ed.cliente = v || null;
     paintEditor();
   });
@@ -4280,7 +4781,7 @@ $('tCliente').addEventListener('click', () => {
 $('tGiorno').addEventListener('click', () => { if (ed) scegliGiorno(); });
 
 function scegliGiorno() {
-  apriPicker('Day', dayChoices(ed.giorno), ed.giorno || '', v => {
+  apriPicker('Giorno', dayChoices(ed.giorno), ed.giorno || '', v => {
     if (!v) { ed.giorno = null; ed.gws = []; paintEditor(); return; }
     const ses = sessioniEditor(v);
     if (!ses.length) { ed.giorno = v; ed.gws = [primaSessione(v)]; paintEditor(); return; }
@@ -4289,7 +4790,7 @@ function scegliGiorno() {
 }
 
 function scegliSessione(k, ses) {
-  const voci = [{ k: '‹', lab: '‹ Day', back: true }, { tit: etichetta(dayChoices(k), k).toUpperCase() }]
+  const voci = [{ k: '‹', lab: '‹ Giorno', back: true }, { tit: etichetta(dayChoices(k), k).toUpperCase() }]
     .concat(ses.map(o => ({ k: String(o.g), lab: o.nome })));
   const sel = ed.giorno === k && ed.gws.length ? String(ed.gws[0]) : '';
   apriPicker(fmtDate.format(new Date(k + 'T00:00:00')), voci, sel, v => {
@@ -4366,8 +4867,8 @@ dlgEd.addEventListener('cancel', () => { ed = null; });
 /* L'editor e' un foglio che sale dal basso, con le righe strette: il nome e la
    descrizione senza etichetta, poi rank, cliente, giorno e sessione uno per
    riga. Si chiude anche toccando fuori, o tirandolo giu' col dito. */
-$('tNome').placeholder = 'Task name';
-$('tDesc').placeholder = 'Description (optional)';
+$('tNome').placeholder = 'Nome della task';
+$('tDesc').placeholder = 'Descrizione (se serve)';
 $('tDesc').rows = 2;
 dlgEd.addEventListener('click', ev => {
   if (ev.target === dlgEd) { ed = null; dlgEd.close(); }
@@ -4392,29 +4893,34 @@ let undoTorna = null, undoTimer = null;
 
 function nascondiUndo() {
   const b = $('undo');
-  if (b) b.hidden = true;
+  if (b) {
+    if (typeof b.hidePopover === 'function') { try { b.hidePopover(); } catch (e) { /* era chiuso */ } }
+    b.hidden = true;
+  }
   undoTorna = null;
   clearTimeout(undoTimer);
 }
 
+/* Il banner per annullare: 7 secondi, sopra tutto, anche sopra le finestre
+   aperte (popover; inCima() lo rimette su dopo ogni finestra). */
 function mostraUndo(testo, torna) {
   let b = $('undo');
   if (!b) {
     b = el('div', 'undo');
     b.id = 'undo';
+    b.setAttribute('popover', 'manual');
+    b.setAttribute('role', 'status');
     b.appendChild(el('span', 'undot'));
-    const u = el('button', 'undob', 'Undo');
+    const u = el('button', 'undob', 'Annulla');
     u.type = 'button';
     u.addEventListener('click', () => { const f = undoTorna; nascondiUndo(); if (f) f(); });
     b.appendChild(u);
+    document.body.appendChild(b);
   }
-  /* con una finestra aperta la riga sta dentro la finestra: fuori non si
-     potrebbe toccare */
-  const casa = document.querySelector('dialog[open]:not(#tendMenu)') || document.body;
-  if (b.parentNode !== casa) casa.appendChild(b);
   b.querySelector('.undot').textContent = testo;
   b.hidden = false;
   undoTorna = torna;
+  if (typeof b.showPopover === 'function') inCima();
   clearTimeout(undoTimer);
   undoTimer = setTimeout(nascondiUndo, 7000);
 }
@@ -4428,7 +4934,7 @@ function eliminaTask(id) {
   togliSpunte(x);                  /* niente spunte orfane */
   tstore.tasks.splice(i, 1);
   touch(); render(); paintDrawer();
-  mostraUndo('Deleted: ' + x.nome, () => {
+  mostraUndo('Eliminata: ' + x.nome, () => {
     if (findTask(x.id)) return;
     tstore.tasks.splice(Math.min(i, tstore.tasks.length), 0, x);
     if (x.giorno) for (const g of spunte) setCheck(x.giorno, chiaveTask(x, g), true);
@@ -4439,7 +4945,7 @@ function eliminaTask(id) {
 /* due tocchi per eliminare: il primo chiede, il secondo fa */
 $('tElimina').addEventListener('click', () => {
   const b = $('tElimina');
-  if (b.textContent !== 'Sure?') { b.textContent = 'Sure?'; return; }
+  if (b.textContent !== 'Sicuro?') { b.textContent = 'Sicuro?'; return; }
   if (ed && ed.id) {
     const old = findTask(ed.id);
     if (old) togliSpunte(old);                       /* niente spunte orfane */
@@ -4470,7 +4976,7 @@ function openPesca(g, k) {
   pescaKey = k || viewKey;
   $('pescaDay').textContent = nomeSessione(pescaKey, g) + ' · ' + fmtLong.format(new Date(pescaKey + 'T00:00:00'));
   paintPesca();
-  dlgPesca.showModal();
+  apri(dlgPesca);
 }
 
 $('pescaList').addEventListener('click', ev => {
@@ -4523,7 +5029,7 @@ dlgPesca.addEventListener('click', ev => { if (ev.target === dlgPesca) dlgPesca.
     y0 = null;
   }, { passive: true });
 })();
-$('pescaNuova').textContent = '+ New task';
+$('pescaNuova').textContent = '+ Nuova task';
 
 /* ------------------------------------------------------ impostazioni ---- */
 
@@ -4531,19 +5037,19 @@ const dlgImp = $('impostazioni');
 
 function openImpostazioni() {
   $('sviluppo').open = false;        /* si riapre sempre chiusa */
-  $('tokenCopia').textContent = 'Copy';
-  $('chiaveCopia').textContent = 'Copy';
+  $('tokenCopia').textContent = 'Copia';
+  $('chiaveCopia').textContent = 'Copia';
   $('tokenInput').value = token;
   $('chiaveInput').value = chiave;
   const s = $('tokenStato');
   s.className = 'nota';
-  s.textContent = token ? 'Token set.' : 'No token: tasks can be read but not saved.';
+  s.textContent = token ? 'Token impostato.' : 'Niente token: le task si leggono ma non si salvano.';
   const c = $('chiaveStato');
   c.className = 'nota';
-  c.textContent = chiaveKo ? 'The last file would not open: key missing or wrong.'
-                : chiave   ? 'Key set.'
-                :            'No key: calendar and tasks travel in the clear.';
-  dlgImp.showModal();
+  c.textContent = chiaveKo ? 'L\'ultimo file non si apriva: chiave mancante o sbagliata.'
+                : chiave   ? 'Chiave impostata.'
+                :            'Niente chiave: calendario e task viaggiano in chiaro.';
+  apri(dlgImp);
 }
 
 $('impostazioniForm').addEventListener('submit', () => {
@@ -4565,7 +5071,7 @@ $('impostazioniForm').addEventListener('submit', () => {
   loadBeat();                     /* subito, senza aspettare il tick */
   paintSalva();
   if (token) provaToken();
-  else paintSync('no token');
+  else paintSync('niente token');
 });
 $('tokenAnnulla').addEventListener('click', () => dlgImp.close());
 
@@ -4578,10 +5084,10 @@ function copiaCampo(idInput, idBtn) {
     const inp = $(idInput);
     const b = $(idBtn);
     const v = inp.value.trim();
-    if (!v) { b.textContent = 'Empty'; return; }
+    if (!v) { b.textContent = 'Vuoto'; return; }
     try {
       await navigator.clipboard.writeText(v);
-      b.textContent = 'Copied';
+      b.textContent = 'Copiato';
     } catch (e) {
       /* la via vecchia: il testo selezionato e il comando copia */
       inp.type = 'text';
@@ -4589,9 +5095,9 @@ function copiaCampo(idInput, idBtn) {
       inp.select();
       let ok = false;
       try { ok = document.execCommand('copy'); } catch (e2) { /* niente */ }
-      b.textContent = ok ? 'Copied' : 'Select & copy';
+      b.textContent = ok ? 'Copiato' : 'Seleziona e copia';
     }
-    setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500);
+    setTimeout(() => { if (b.isConnected) b.textContent = 'Copia'; }, 2500);
   });
 }
 copiaCampo('tokenInput', 'tokenCopia');
@@ -4636,11 +5142,11 @@ paintTema();
 async function provaToken() {
   try {
     const r = await fetch(TASK_API + '?ref=' + TASK_BRANCH, { headers: ghHeaders(), cache: 'no-store' });
-    if (r.status === 401) paintSync('token rejected', true);
-    else if (r.ok || r.status === 404) paintSync('token accepted');
-    else paintSync('token: error ' + r.status, true);
+    if (r.status === 401) paintSync('token rifiutato', true);
+    else if (r.ok || r.status === 404) paintSync('token accettato');
+    else paintSync('token: errore ' + r.status, true);
   } catch (e) {
-    paintSync('no network', true);
+    paintSync('senza rete', true);
   }
 }
 
@@ -4687,7 +5193,7 @@ function paintSalva() {
     b.hidden = true;                /* si salva da solo (piano 3.5) */
     b.disabled = salvando;
     b.classList.toggle('err', !!salvaErr);
-    b.textContent = salvando ? 'Saving…' : salvaErr ? 'Save — ' + salvaErr : 'Save';
+    b.textContent = salvando ? 'Salvo…' : salvaErr ? 'Salva — ' + salvaErr : 'Salva';
   }
   /* e il Save dell'editor dei workout, se e' aperto */
   const a = wkApp();
@@ -4704,7 +5210,7 @@ function paintStato(st) {
 function paintSync(msg, err) {
   if (msg !== undefined) { syncMsg = msg; syncErr = !!err; }
   const s = $('sync');
-  s.textContent = syncErr ? syncMsg : tstore.dirty ? 'unsaved changes' : syncMsg;
+  s.textContent = syncErr ? syncMsg : tstore.dirty ? 'modifiche non salvate' : syncMsg;
   s.classList.toggle('err', syncErr);
 }
 
@@ -4722,13 +5228,13 @@ async function pullTasks() {
   let tokenKo = false;
   if (r.status === 401 && token) {
     tokenKo = true;
-    paintSync('token rejected', true);
+    paintSync('token rifiutato', true);
     try {
       r = await fetch(TASK_API + '?ref=' + TASK_BRANCH, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
     } catch (e) { return; }
   }
-  const fine = msg => paintSync(tokenKo ? 'token rejected' : msg, tokenKo);
-  if (r.status === 404) { if (!tstore.sha) fine('no file online yet'); return; }
+  const fine = msg => paintSync(tokenKo ? 'token rifiutato' : msg, tokenKo);
+  if (r.status === 404) { if (!tstore.sha) fine('ancora nessun file online'); return; }
   if (!r.ok) return;
 
   let j;
@@ -4740,7 +5246,7 @@ async function pullTasks() {
   try {
     data = JSON.parse(await decifra(b64dec(j.content)));
   } catch (e) {
-    paintSync('tasks encrypted: key missing or wrong', true);
+    paintSync('task cifrate: chiave mancante o sbagliata', true);
     chiaveKo = true;
     return;
   }
@@ -4834,7 +5340,7 @@ async function importaEsercizi() {
 async function pushTasks(opts) {
   opts = opts || {};
   if (!tstore.dirty || salvando) return;
-  if (!token) { salvaErr = 'token missing'; paintSalva(); paintSync('token missing', true); return; }
+  if (!token) { salvaErr = 'token mancante'; paintSalva(); paintSync('token mancante', true); return; }
 
   salvando = true; salvaErr = ''; salvaRetry = false;
   paintSalva();
@@ -4861,8 +5367,8 @@ async function pushTasks(opts) {
   try {
     corpo = await cifra(testo);
   } catch (e) {
-    salvando = false; salvaErr = 'encryption failed'; paintSalva();
-    paintSync('encryption failed: check the key', true);
+    salvando = false; salvaErr = 'cifratura non riuscita'; paintSalva();
+    paintSync('cifratura non riuscita: controlla la chiave', true);
     return;
   }
   const payload = {
@@ -4877,7 +5383,7 @@ async function pushTasks(opts) {
     giriTasks = 0;
     if (fotoDati(tstore) === sent) tstore.dirty = false;
     saveLocal(); paintSalva();
-    paintSync('saved at ' + fmtTime.format(new Date()));
+    paintSync('salvato alle ' + fmtTime.format(new Date()));
   };
 
   let r;
@@ -4904,7 +5410,7 @@ async function pushTasks(opts) {
       const cur = await fetch(TASK_API + '?ref=' + TASK_BRANCH, { headers: ghHeaders(), cache: 'no-store' });
       if (cur.status === 404) {
         /* non e' un conflitto: manca il branch, o il file */
-        salvaErr = 'task branch missing'; paintSalva(); paintSync(salvaErr, true);
+        salvaErr = 'manca il ramo delle task'; paintSalva(); paintSync(salvaErr, true);
         return;
       }
       if (cur.ok) {
@@ -4929,10 +5435,10 @@ async function pushTasks(opts) {
   }
 
   if (!r.ok) {
-    salvaErr = r.status === 401 ? 'token rejected'
-             : r.status === 403 ? 'token without permission'
-             : r.status === 404 ? 'task branch missing'
-             :                    'error ' + r.status;
+    salvaErr = r.status === 401 ? 'token rifiutato'
+             : r.status === 403 ? 'token senza permesso'
+             : r.status === 404 ? 'manca il ramo delle task'
+             :                    'errore ' + r.status;
     salvaRetry = r.status >= 500;   /* un guasto di GitHub passa; un token no */
     giriTasks++;
     paintSalva(); paintSync(salvaErr, true);
@@ -4992,47 +5498,78 @@ const dlgSes = (() => {
   const box = el('div', 'chiusura-box');
   const head = el('header', 'chiusura-head seshead');
   const tt = el('div', 'sestt');
-  tt.appendChild(nodo('h2', 'chiusura-tit', 'sesTit'));
+  const h = nodo('h2', 'chiusura-tit', 'sesTit');
+  tt.appendChild(h);
   tt.appendChild(nodo('p', 'chiusura-day', 'sesQuando'));
   head.appendChild(tt);
-  const f = nodo('button', 'chip sesfatto', 'sesFatto', 'Mark done');
-  f.type = 'button';
-  head.appendChild(f);
+  const m = nodo('button', 'more sesmenu', 'sesMenu', '⋯');
+  m.type = 'button';
+  m.setAttribute('aria-label', 'Solo questa data');
+  head.appendChild(m);
   box.appendChild(head);
 
-  box.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
+  /* due linguette: le task, e il rapporto di quello che si e' fatto */
+  const tabs = el('div', 'sestabs');
+  for (const [id, lab] of [['sesTabT', 'Task'], ['sesTabR', 'Rapporto']]) {
+    const b = nodo('button', 'chip', id, lab);
+    b.type = 'button';
+    tabs.appendChild(b);
+  }
+  box.appendChild(tabs);
 
-  /* prima le task, ben visibili; la descrizione sta sotto, piccola */
-  box.appendChild(nodo('p', 'campo-lab seslab sestasks', 'sesFigliLab', 'Tasks'));
-  box.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
-  box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Nothing here yet.'));
+  const pt = nodo('section', 'sespag', 'sesPagT');
+  pt.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
+  pt.appendChild(nodo('p', 'nota', 'sesVuoto', 'Ancora niente qui.'));
+  pt.appendChild(nodo('div', 'sescampo', 'sesCampo'));
+  pt.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
+  pt.appendChild(nodo('div', 'sesred', 'sesRed'));
 
-  const az = nodo('div', 'sesaz', 'sesaz');
-  const piu = nodo('button', 'btn', 'sesPiu', '+ Task');
-  piu.type = 'button';
-  const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
-  sch.type = 'button';
-  az.appendChild(piu);
-  az.appendChild(sch);
-  box.appendChild(az);
-
-  /* la descrizione: testo fisso, piccolo. Si scrive solo col tasto Edit. */
+  /* la nota: testo fisso, piccolo. Si scrive solo col tasto Modifica. */
   const nh = el('div', 'sesnota-head');
-  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Notes'));
-  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Edit');
+  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Note'));
+  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Modifica');
   ne.type = 'button';
   nh.appendChild(ne);
-  box.appendChild(nh);
-  box.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
+  pt.appendChild(nh);
+  pt.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   const ta = nodo('textarea', 'commento', 'sesNota');
   ta.rows = 4;
   ta.maxLength = 4000;
   ta.hidden = true;
-  ta.placeholder = 'What you do here, what you need. It shows in the day when there is room.';
-  box.appendChild(ta);
+  ta.placeholder = 'Cosa fai qui, cosa ti serve. Si legge nella giornata quando c\'e\' posto.';
+  pt.appendChild(ta);
 
-  const btn = el('div', 'chiusura-btn');
-  const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Close');
+  const az = nodo('div', 'sesaz', 'sesaz');
+  const piu = nodo('button', 'btn', 'sesPiu', 'Dalla Raccolta');
+  piu.type = 'button';
+  const sch = nodo('button', 'btn', 'sesScheda', 'Apri il workout');
+  sch.type = 'button';
+  az.appendChild(piu);
+  az.appendChild(sch);
+  pt.appendChild(az);
+  box.appendChild(pt);
+
+  const pr = nodo('section', 'sespag', 'sesPagR');
+  pr.hidden = true;
+  pr.appendChild(nodo('div', 'raptab', 'sesRapTab'));
+  pr.appendChild(nodo('p', 'nota', 'sesRapNota'));
+  const rt = nodo('textarea', 'commento', 'sesRapTesto');
+  rt.rows = 2;
+  rt.maxLength = 2000;
+  rt.placeholder = 'scrivi il rapporto… es. 40 outreach e 2 follow up';
+  pr.appendChild(rt);
+  const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva il rapporto');
+  rs.type = 'button';
+  pr.appendChild(rs);
+  pr.appendChild(nodo('ul', 'rapvecchi', 'sesRapVecchi'));
+  box.appendChild(pr);
+
+  /* in basso, vicino al pollice: Fatto e Chiudi */
+  const btn = el('div', 'chiusura-btn sesbtn');
+  const f = nodo('button', 'btn sesfatto', 'sesFatto', '✓ Fatto');
+  f.type = 'button';
+  btn.appendChild(f);
+  const ok = nodo('button', 'btn', 'sesChiudi', 'Chiudi');
   ok.type = 'button';
   btn.appendChild(ok);
   box.appendChild(btn);
@@ -5041,66 +5578,195 @@ const dlgSes = (() => {
   return d;
 })();
 let sesId = null;                 /* la sessione aperta */
-const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+let sesScelta = false;            /* scelta con un tocco (non quella di adesso, nel pannello) */
+let sesPag = 't';                 /* la linguetta: 't' task, 'r' rapporto */
+const NOMI_GIORNO = ['domenica', 'lunedi\'', 'martedi\'', 'mercoledi\'', 'giovedi\'', 'venerdi\'', 'sabato'];
+const sesAperta = () => dlgSes.open;
+/* Il pannello a destra c'e' sul telefono aperto, nella giornata. Nella
+   Settimana e nello Storico si nasconde: la sessione si apre sopra. */
+const nelPannello = () => document.body.classList.contains('largo') && vista === 'day'
+                          && !document.body.classList.contains('vistastorico');
 
 function logRoutine(testo) {
   const r = tstore.routine;
   r.log = [{ q: new Date().toISOString(), t: String(testo).slice(0, 200) }].concat(r.log || []).slice(0, 200);
 }
 
+/* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯ */
+function rigaTaskSes(e, k, g, fatta, freccia, ro) {
+  const li = rigaTask(e, k, g, fatta, freccia, ro);
+  li.classList.add('trs');
+  const x = e.task;
+  const vecchio = li.querySelector('.tq');
+  if (vecchio) vecchio.remove();
+  const fr = li.querySelector('.tfr');
+  if (x.q && !ro) {
+    const qb = el('span', 'qbox');
+    const meno = el('button', 'qb', '−'); meno.type = 'button'; meno.dataset.az = 'qmeno';
+    meno.setAttribute('aria-label', 'Uno in meno');
+    const num = el('button', 'qn', String(x.q)); num.type = 'button'; num.dataset.az = 'qnum';
+    num.setAttribute('aria-label', 'Scrivi il numero');
+    const piu = el('button', 'qb', '+'); piu.type = 'button'; piu.dataset.az = 'qpiu';
+    piu.setAttribute('aria-label', 'Uno in piu\'');
+    qb.appendChild(meno); qb.appendChild(num); qb.appendChild(piu);
+    li.insertBefore(qb, fr);
+  } else if (x.q) li.insertBefore(el('span', 'tq', String(x.q)), fr);
+  const m = el('button', 'more', '⋯');
+  m.type = 'button';
+  m.dataset.task = x.id;
+  m.dataset.gws = g;
+  m.setAttribute('aria-label', 'Opzioni della task');
+  li.appendChild(m);
+  return li;
+}
+
 function paintSessione() {
   const r = routineFor(viewKey);
   const i = r.findIndex(t => t.id === sesId);
-  if (i < 0) { dlgSes.close(); return; }
+  if (i < 0) { chiudiSessione(); return; }
   const t = r[i];
   const c = dayChecks(viewKey);
   const evs = childrenOf(viewKey)[i] || [];
   const ro = !isEditable(viewKey);
+  const end = fineTappa(r, i);
 
-  $('sesTit').textContent = nomeVisto(t);
-  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' \u00b7 ' : '') + oraDa(t.da) + '\u2013' + oraDa(fineTappa(r, i)) + ' \u00b7 ' + fmtDate.format(view);
+  $('sesTit').textContent = nomeVisto(t) + (t.soloOggi ? ' · solo oggi' : '');
+  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' · ' : '') + oraDa(t.da) + '–' + oraDa(end) + ' · ' + fmtDate.format(view);
+  $('sesMenu').hidden = !canSchedule(viewKey);
 
   const fatto = !!c[t.id];
   const b = $('sesFatto');
-  b.textContent = fatto ? '\u2713 Done' : 'Mark done';
+  b.textContent = fatto ? '✓ Fatto' : 'Segna fatto';
   b.classList.toggle('sel', fatto);
+  b.classList.toggle('btn-ok', !fatto);
   b.disabled = ro;
+  $('sesChiudi').hidden = nelPannello();
+
+  $('sesTabT').classList.toggle('sel', sesPag === 't');
+  $('sesTabR').classList.toggle('sel', sesPag === 'r');
+  $('sesTabT').setAttribute('aria-pressed', sesPag === 't' ? 'true' : 'false');
+  $('sesTabR').setAttribute('aria-pressed', sesPag === 'r' ? 'true' : 'false');
+  $('sesPagT').hidden = sesPag !== 't';
+  $('sesPagR').hidden = sesPag !== 'r';
 
   const info = infoDi(t);
   $('sesInfo').hidden = !info;
-  $('sesInfo').textContent = info;
+  $('sesInfo').textContent = info ? '🍽 ' + info + (pastoSoloOggi(t) ? ' · solo oggi' : '') : '';
+
+  /* le Red lines intere stanno nella Evening routine */
+  const red = $('sesRed');
+  red.textContent = '';
+  red.hidden = t.id !== CLOSE_ID;
+  if (t.id === CLOSE_ID) {
+    red.appendChild(el('p', 'red-tit', 'Red lines'));
+    const ul = el('ul', 'red-list');
+    for (const v of RED_LINES) ul.appendChild(el('li', null, v));
+    red.appendChild(ul);
+  }
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
   const nt = $('sesNotaTesto');
-  nt.textContent = t.nota || 'No notes.';
+  nt.textContent = t.nota || 'Nessuna nota.';
   nt.classList.toggle('vuota', !t.nota);
   $('sesNotaEdit').hidden = ro;
   if (ro) paintNotaModo(false);
 
   const ul = $('sesLista');
   ul.textContent = '';
-  for (const e of evs) {
-    ul.appendChild(e.mancata ? ghostNode(e.mancata, e.id)
-                 : e.task    ? taskNode(e.task, !!c[e.id], e.id)
-                 :             eventNode(e, !!c[e.id]));
-  }
+  const tb = taskDelBlocco(evs, c);
+  for (const e of evs) if (!e.task && !e.mancata) ul.appendChild(eventNode(e, !!c[e.id]));
+  for (const e of tb.da) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, false, frecciaDi(viewKey, end, false), ro));
+  for (const e of tb.fatte) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, true, '', ro));
+  for (const e of evs) if (e.mancata) ul.appendChild(ghostNode(e.mancata, e.id));
   ul.hidden = !evs.length;
   const puo = t.gws != null && canSchedule(viewKey);
   $('sesVuoto').hidden = evs.length > 0;
-  $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
+  $('sesVuoto').textContent = t.gws != null ? 'Ancora nessuna task qui.' : 'Nessun evento qui.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
-  /* senza "+ Task" e senza workout la fila dei bottoni resta vuota: si toglie */
   $('sesaz').hidden = $('sesPiu').hidden && $('sesScheda').hidden;
+
+  /* il campo per scrivere una task: come «+ aggiungi…» nel blocco */
+  const cb = $('sesCampo');
+  const giaQui = cb.querySelector('input');
+  const chiave = viewKey + '@' + t.gws;
+  if (!puo) cb.textContent = '';
+  else if (!giaQui || cb.dataset.k !== chiave) {
+    cb.textContent = '';
+    cb.dataset.k = chiave;
+    campoTask(cb, viewKey, t.gws, null).placeholder = '+ scrivi una task e premi Invio';
+  }
+
+  paintRapporto(t, evs, c);
 }
 
-/* La descrizione e' un testo fisso; col tasto Edit diventa un campo, e il
-   tasto diventa Save. */
+/* La linguetta Rapporto: previsto (le task del blocco, col loro numero) →
+   fatto (scritto), con le righe diverse evidenziate. */
+function paintRapporto(t, evs, c) {
+  const k = viewKey;
+  const vecchi = rapportiDi(k, t.id);
+  const ultimo = vecchi[vecchi.length - 1] || null;
+  const prev = GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task));
+  const righe = GWRegistro.confronto(ultimo || { previsto: prev, fatto: [] });
+  const box = $('sesRapTab');
+  box.textContent = '';
+  const tab = el('div', 'tab raptab-t');
+  tab.appendChild(tabRiga([{ t: ultimo ? 'Previsto' : 'Previsto (adesso)' }, { t: '', cls: 'ora' }, { t: 'Fatto', cls: 'ora' }, { t: '', cls: 'ora' }], 'capo'));
+  for (const x of righe) {
+    const su = x.previsto != null && x.fatto != null && x.fatto > x.previsto;
+    const giu = x.previsto != null && (x.fatto == null || x.fatto < x.previsto);
+    const r = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' },
+                       { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' },
+                       { t: ultimo ? (su ? '▲' : giu ? '▼' : '') : '', cls: 'ora' }]);
+    if (ultimo && x.diverso) r.classList.add('diversa');
+    tab.appendChild(r);
+  }
+  if (!righe.length) tab.appendChild(tabRiga([{ t: 'Nessuna task nel blocco', cls: 'vuota' }]));
+  box.appendChild(tab);
+  $('sesRapNota').textContent = ultimo ? '«' + ultimo.testo + '» · ' + fmtTime.format(new Date(ultimo.ora)) : 'Scrivi cosa hai fatto: i pezzi si separano con la virgola o con «e».';
+  const ro = !isEditable(k);
+  $('sesRapTesto').hidden = ro;
+  $('sesRapSalva').hidden = ro;
+  const ul = $('sesRapVecchi');
+  ul.textContent = '';
+  for (const v of vecchi.slice(0, -1).reverse()) ul.appendChild(el('li', null, fmtTime.format(new Date(v.ora)) + ' · ' + v.testo));
+}
+
+function salvaRapporto() {
+  const k = viewKey, id = sesId;
+  const testo = $('sesRapTesto').value.trim();
+  if (!testo || !id || !isEditable(k)) return;
+  const i = routineFor(k).findIndex(t => t.id === id);
+  if (i < 0) return;
+  const evs = childrenOf(k)[i] || [];
+  const ora = new Date().toISOString();
+  const r = { id: 'r' + Date.now().toString(36), tappe: [id], ora: ora,
+              previsto: GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task)),
+              fatto: GWQuantita.leggiFatto(testo), testo: testo, agg: ora };
+  rapporti[k] = (rapporti[k] || []).concat([r]);
+  writeStore(RAPPORTI_KEY, rapporti);
+  segnaLog(k);
+  $('sesRapTesto').value = '';
+  render();
+  mostraUndo('Rapporto salvato', () => {
+    rapporti[k] = (rapporti[k] || []).filter(v => v.id !== r.id);
+    if (!rapporti[k].length) delete rapporti[k];
+    writeStore(RAPPORTI_KEY, rapporti);
+    segnaLog(k);
+    render();
+  });
+}
+$('sesRapSalva').addEventListener('click', salvaRapporto);
+$('sesTabT').addEventListener('click', () => { sesPag = 't'; paintSessione(); });
+$('sesTabR').addEventListener('click', () => { sesPag = 'r'; paintSessione(); });
+
+/* La nota e' un testo fisso; col tasto Modifica diventa un campo, e il
+   tasto diventa Salva. */
 function paintNotaModo(scrivi) {
   $('sesNota').hidden = !scrivi;
   $('sesNotaTesto').hidden = scrivi;
-  $('sesNotaEdit').textContent = scrivi ? 'Save' : 'Edit';
+  $('sesNotaEdit').textContent = scrivi ? 'Salva' : 'Modifica';
 }
 $('sesNotaEdit').addEventListener('click', () => {
   if ($('sesNota').hidden) {
@@ -5112,11 +5778,20 @@ $('sesNotaEdit').addEventListener('click', () => {
   }
 });
 
-function openSessione(id) {
+/* La sessione: sul telefono chiuso una finestra (showModal), sul telefono
+   aperto il pannello a destra (show, non blocca la pagina). */
+function openSessione(id, pag) {
+  const cambia = sesId !== id;
   sesId = id;
+  sesScelta = true;
+  if (cambia || pag) sesPag = pag === 'rapporto' ? 'r' : 't';
   paintNotaModo(false);
+  if (nelPannello()) { mostraPannello('s'); render(); return; }
   paintSessione();
-  if (!dlgSes.open) { dlgSes.showModal(); dlgSes.focus(); }
+  if (!dlgSes.open) { apri(dlgSes); dlgSes.focus(); }
+}
+function chiudiSessione() {
+  if (dlgSes.open) dlgSes.close();
 }
 
 /* La nota sta scritta sulla sessione, nella settimana: vale ogni volta che
@@ -5137,34 +5812,83 @@ function salvaNota(id, testo) {
 }
 
 $('sesNota').addEventListener('change', () => salvaNota(sesId, $('sesNota').value));
-$('sesChiudi').addEventListener('click', () => { salvaNota(sesId, $('sesNota').value); dlgSes.close(); });
-dlgSes.addEventListener('close', () => { sesId = null; });
-dlgSes.addEventListener('click', ev => { if (ev.target === dlgSes) { salvaNota(sesId, $('sesNota').value); dlgSes.close(); } });
-$('sesLista').addEventListener('click', clickFigli);
+$('sesChiudi').addEventListener('click', () => { salvaNota(sesId, $('sesNota').value); chiudiSessione(); });
+dlgSes.addEventListener('close', () => {
+  /* l'evento arriva dopo: se nel frattempo si e' riaperta (telefono chiuso) resta */
+  if (!dlgSes.open && !nelPannello()) { sesId = null; sesScelta = false; }
+  for (const r of rows) r.el.classList.remove('scelto');
+});
+dlgSes.addEventListener('click', ev => {
+  if (ev.target === dlgSes && !nelPannello()) { salvaNota(sesId, $('sesNota').value); chiudiSessione(); }
+});
+$('sesLista').addEventListener('click', ev => {
+  const az = ev.target.closest('[data-az]');
+  const tr = ev.target.closest('.tr[data-task]');
+  if (az && tr) {
+    const id = tr.dataset.task, g = +tr.dataset.gws;
+    const x = findTask(id);
+    switch (az.dataset.az) {
+      case 'spunta': spuntaTask(id, g, viewKey); return;
+      case 'apri': openEditor(id); return;
+      case 'qmeno': case 'qpiu':
+        if (x && x.q) { x.q = Math.max(1, Math.min(GWQuantita.MAX, x.q + (az.dataset.az === 'qpiu' ? 1 : -1))); touch(); render(); }
+        return;
+      case 'qnum': scriviNumero(az, x); return;
+      case 'ora':
+        apriTendina(az, [{ k: 'ora', lab: '→ Ora' }, { k: 'domani', lab: '→ Domani' }], v => portaAvanti(id, v));
+        return;
+    }
+  }
+  clickFigli(ev);
+});
 
-/* La spunta della sessione, da dentro: la stessa della casella nel blocco.
-   Sulla Evening routine chiede voto e commento, come sempre. */
+/* Un tocco sul numero lo fa scrivere; vuoto toglie il numero. */
+function scriviNumero(b, x) {
+  if (!x) return;
+  const inp = el('input', 'qin');
+  inp.type = 'number';
+  inp.inputMode = 'numeric';
+  inp.min = '1';
+  inp.max = String(GWQuantita.MAX);
+  inp.value = String(x.q || '');
+  inp.setAttribute('aria-label', 'Quanti');
+  b.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  let fatto = false;
+  const ok = () => {
+    if (fatto) return;
+    fatto = true;
+    const n = parseInt(inp.value, 10);
+    if (!inp.value.trim()) delete x.q;
+    else if (n >= 1 && n <= GWQuantita.MAX) x.q = n;
+    touch(); render();
+  };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { fatto = true; render(); } });
+  inp.addEventListener('blur', ok);
+}
+
+/* La spunta della sessione, da dentro. Sulla Evening routine chiede voto e
+   commento, come sempre. */
 $('sesFatto').addEventListener('click', () => {
   const id = sesId;
   if (!id || !isEditable(viewKey)) return;
   const fatto = !!dayChecks(viewKey)[id];
   if (id === CLOSE_ID && !fatto) {
-    dlgSes.close();
-    paintCloseOn();
+    if (!nelPannello()) chiudiSessione();
     openChiusura();
     return;
   }
   setCheck(viewKey, id, !fatto);
   render();
+  const k = viewKey;
+  mostraUndo((fatto ? 'Riaperta: ' : 'Fatta: ') + $('sesTit').textContent, () => { setCheck(k, id, fatto); render(); });
 });
-function paintCloseOn() {
-  const box = $('list').querySelector('input[data-key="' + CLOSE_ID + '"]');
-  if (box) { box.checked = true; box.closest('.row').classList.add('on'); }
-}
+function paintCloseOn() { /* la casella nel blocco non c'e' piu': si ridisegna e basta */ }
 
 /* dal workout della giornata alla sua scheda, nel piano dei workout */
 $('sesScheda').addEventListener('click', () => {
-  dlgSes.close();
+  if (!nelPannello()) chiudiSessione();
   setTab('w');
   openW(true);
 });
@@ -5173,6 +5897,108 @@ $('sesPiu').addEventListener('click', () => {
   const t = routineFor(viewKey).find(x => x.id === sesId);
   if (t && t.gws != null) openPesca(t.gws);
 });
+
+/* --- il menu' ⋯ della sessione: Solo questa data (piano 5.5) --- */
+$('sesMenu').addEventListener('click', () => {
+  const k = viewKey, id = sesId;
+  const t = routineFor(k).find(x => x.id === id);
+  if (!t || !canSchedule(k)) return;
+  const c = cambiDate[k];
+  const voci = [
+    { k: 'nome', lab: 'Rinomina o sostituisci' },
+    { k: 'ora', lab: 'Cambia orario' },
+    { k: 'salta', lab: 'Salta oggi', rosso: true }
+  ];
+  if (c && c.sess && c.sess[t.sid]) voci.push({ k: 'ripristina', lab: 'Ripristina' });
+  apriTendina($('sesMenu'), voci, v => cambiaSoloData(k, t, v));
+});
+
+/* Un cambio di quella data sola: va in overrides/, la routine fissa non si tocca. */
+function cambiaSoloData(k, t, v) {
+  const c = cambiDate[k] || {};
+  const prima = JSON.parse(JSON.stringify(c.sess || {}));
+  const metti = campi => {
+    const sess = JSON.parse(JSON.stringify(c.sess || {}));
+    if (campi === null) delete sess[t.sid];
+    else sess[t.sid] = Object.assign({}, sess[t.sid] || {}, campi);
+    salvaCambiData(k, { sess: sess });
+    render();
+    const nome = nomeTappa(t);
+    mostraUndo((campi === null ? 'Ripristinata: ' : campi.via ? 'Saltata oggi: ' : 'Cambiata solo oggi: ') + nome,
+               () => { salvaCambiData(k, { sess: prima }); render(); });
+  };
+  if (v === 'salta') { if (!nelPannello()) chiudiSessione(); metti({ via: true }); return; }
+  if (v === 'ripristina') { metti(null); return; }
+  const w = settimana();
+  const orig = w.sess.find(x => x.id === t.sid) || {};
+  if (v === 'nome') {
+    chiediCampi('Solo questa data', [
+      { k: 't', lab: 'Nome', tipo: 'text', val: nomeTappa(t) },
+      { k: 'cat', lab: 'Categoria', tipo: 'select', val: orig.cat || '',
+        opzioni: [{ k: '', lab: '—' }].concat(w.cats.map(x => ({ k: x.id, lab: x.name }))) }
+    ], r => { if (r.t.trim()) metti({ t: r.t.trim().slice(0, 60), cat: r.cat }); });
+    return;
+  }
+  if (v === 'ora') {
+    const r0 = routineFor(k), i = r0.indexOf(t);
+    chiediCampi('Solo questa data', [
+      { k: 'da', lab: 'Inizio', tipo: 'time', val: oraDa(t.da) },
+      { k: 'a', lab: 'Fine', tipo: 'time', val: oraDa(i >= 0 ? fineTappa(r0, i) : t.da + 30) }
+    ], r => {
+      const min = s => { const m = /^(\d\d):(\d\d)$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+      const da = min(r.da), a = min(r.a);
+      if (da == null || a == null || a <= da) return;
+      metti({ da: da, a: a });
+    });
+  }
+}
+
+/* Una finestrina con pochi campi: testo, ora, scelta. cb(valori) su Conferma. */
+function chiediCampi(titolo, campi, cb) {
+  let d = $('chiedi');
+  if (!d) {
+    d = nodo('dialog', 'chiusura', 'chiedi');
+    d.setAttribute('aria-labelledby', 'chiediTit');
+    document.body.appendChild(d);
+  }
+  d.textContent = '';
+  const f = el('form', 'chiusura-box');
+  f.method = 'dialog';
+  f.appendChild(nodo('h2', 'chiusura-tit', 'chiediTit', titolo));
+  const inp = {};
+  for (const c of campi) {
+    const id = 'chiedi-' + c.k;
+    const l = el('label', 'commento-lab', c.lab);
+    l.htmlFor = id;
+    f.appendChild(l);
+    let x;
+    if (c.tipo === 'select') {
+      x = el('select', 'campo');
+      for (const o of c.opzioni) { const op = el('option', null, o.lab); op.value = o.k; x.appendChild(op); }
+    } else {
+      x = el('input', 'campo');
+      x.type = c.tipo || 'text';
+      x.maxLength = 60;
+    }
+    x.id = id;
+    x.value = c.val || '';
+    inp[c.k] = x;
+    f.appendChild(x);
+  }
+  const b = el('div', 'chiusura-btn');
+  const no = el('button', 'btn', 'Annulla'); no.type = 'button';
+  no.addEventListener('click', () => d.close());
+  const ok = el('button', 'btn btn-ok', 'Conferma'); ok.type = 'submit'; ok.value = 'ok';
+  b.appendChild(no); b.appendChild(ok);
+  f.appendChild(b);
+  f.addEventListener('submit', () => {
+    const r = {};
+    for (const k of Object.keys(inp)) r[k] = inp[k].value;
+    setTimeout(() => cb(r), 0);
+  });
+  d.appendChild(f);
+  apri(d);
+}
 
 
 /* --- l'editor della routine: e' la pagina del calendario «Routine simone»,
@@ -5220,6 +6046,15 @@ window.RoutineWeek = {
     return out;
   },
   apriTask: id => { if (findTask(id)) openEditor(id); },
+  /* un blocco della Settimana: la sua sessione si apre sopra la Settimana */
+  apriSessione: (k, sid) => {
+    const t = routineFor(k).find(x => x.sid === sid || x.id === sid);
+    if (!t) return;
+    view = new Date(k + 'T00:00:00');
+    viewKey = k;
+    caricaMese(monthKey(k));
+    openSessione(t.id);
+  },
   aggiungi: (k, g) => { if (canSchedule(k)) openPesca(g, k); },
   ascolta: (fn, on) => {
     if (typeof fn !== 'function') return;
@@ -5249,12 +6084,13 @@ function paintVista() {
     b.setAttribute('aria-pressed', b.dataset.v === vista ? 'true' : 'false');
   }
   let f = document.getElementById('settFrame');
+  if (window.gwPronto) riponiPannello();
   if (vista === 'week') {
     if (!f) {
       f = document.createElement('iframe');
       f.id = 'settFrame';
       f.className = 'settframe';
-      f.title = 'Week';
+      f.title = 'Settimana';
       f.src = 'routine-week.html?solo=settimana';
       $('list').after(f);
     }
@@ -5308,7 +6144,7 @@ function dragInizia() {
   document.body.appendChild(g);
   drag.ghost = g;
   /* in fondo allo schermo: lasciata li', la task si elimina */
-  const c = el('div', 'cestino', 'Drop here to delete');
+  const c = el('div', 'cestino', 'Lascia qui per eliminare');
   document.body.appendChild(c);
   drag.cestino = c;
   if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* niente vibrazione */ } }
@@ -5461,7 +6297,7 @@ async function loadCalendar() {
     /* la chiave sbagliata o assente si distingue da una rete che non va: sono
        due guasti diversi e si sistemano in due posti diversi */
     chiaveKo = /chiave|decrypt|operation-specific/i.test(String(e && e.message)) || e instanceof DOMException;
-    if (chiaveKo) { cal = null; paintSync('calendar encrypted: key missing or wrong', true); }
+    if (chiaveKo) { cal = null; paintSync('calendario cifrato: chiave mancante o sbagliata', true); }
   }
   const first = !loaded;
   loaded = true;
@@ -5528,8 +6364,375 @@ deposito.apri().then(() => {
   salvaAuto.dipingi();
 });
 
+/* ===================================================== Rilascio A: schermo ===
+   La testata su 2 righe con il pallino dello stato, la barra in basso, il
+   menu' ⋯, il pannello a destra sul telefono aperto, lo Storico, il banner
+   per annullare sopra le finestre (piano 5.1-5.13). */
+
+/* Ogni finestra si apre da qui: dopo, il banner per annullare torna in cima. */
+function apri(d) {
+  if (!d.open) d.showModal();
+  inCima();
+}
+function inCima() {
+  const b = $('undo');
+  if (!b || b.hidden || typeof b.showPopover !== 'function') return;
+  try { b.hidePopover(); } catch (e) { /* non era aperto */ }
+  try { b.showPopover(); } catch (e) { /* niente */ }
+}
+
+/* Le Red lines: nella giornata una riga sola; intere nella Evening routine. */
+const RED_LINES = ['No porn', 'No masturbation', 'No alcohol or drugs', 'No scrolling',
+                   'No binge entertainment', 'No junk food'];
+
+/* --- riga 1: l'ora e la tappa di adesso --- */
+function paintRiga1() {
+  const p = $('riga1');
+  if (!p) return;
+  const k = dayKey(today()), m = minutiAdesso();
+  const r = routineFor(k);
+  let qui = null;
+  r.forEach((t, i) => { if (!t.linea && m >= t.da && m < fineTappa(r, i)) qui = t; });
+  const dopo = qui ? null : r.find(t => !t.linea && t.da > m);
+  p.textContent = fmtTime.format(new Date()) + (qui ? ' · ' + nomeVisto(qui, k)
+                  : dopo ? ' · poi ' + nomeVisto(dopo, k) + ' alle ' + oraDa(dopo.da) : '');
+}
+
+/* --- il pallino dello stato: verde, giallo, rosso; un tocco mostra il testo --- */
+function statoVoci() {
+  const voci = [];
+  if (chiaveKo) voci.push({ liv: 'rosso', t: 'Chiave dei dati mancante · tocca per scriverla', az: 'chiave' });
+  const f = $('fresh');
+  const lf = f.classList.contains('down') ? 'rosso' : f.classList.contains('stale') ? 'giallo' : 'verde';
+  if (!(chiaveKo && lf === 'rosso')) voci.push({ liv: lf, t: f.textContent });
+  if (statoSalva.livello !== 'verde' || statoSalva.testo) {
+    voci.push({ liv: statoSalva.livello, t: statoSalva.testo || (statoSalva.livello === 'giallo' ? 'salvo…' : '') });
+  }
+  return voci.filter(v => v.t);
+}
+function paintPallino() {
+  const b = $('pallino');
+  if (!b) return;
+  const voci = statoVoci();
+  const liv = voci.some(v => v.liv === 'rosso') ? 'rosso' : voci.some(v => v.liv === 'giallo') ? 'giallo' : 'verde';
+  b.dataset.liv = liv;
+  b.setAttribute('aria-label', 'Stato: ' + voci.map(v => v.t).join('; '));
+  const box = $('statoBox');
+  if (box && !box.hidden) paintStatoBox();
+}
+function paintStatoBox() {
+  const box = $('statoBox');
+  box.textContent = '';
+  for (const v of statoVoci()) {
+    const r = el(v.az ? 'button' : 'p', 'statov ' + v.liv, v.t);
+    if (v.az) { r.type = 'button'; r.addEventListener('click', () => { box.hidden = true; openImpostazioni(); }); }
+    box.appendChild(r);
+  }
+}
+$('pallino').addEventListener('click', ev => {
+  ev.stopPropagation();
+  const box = $('statoBox');
+  box.hidden = !box.hidden;
+  if (!box.hidden) paintStatoBox();
+});
+document.addEventListener('click', ev => {
+  const box = $('statoBox');
+  if (box && !box.hidden && !ev.target.closest('#statoBox')) box.hidden = true;
+});
+
+/* --- il menu' ⋯: Routine, Clienti, Impostazioni --- */
+$('altroBtn').addEventListener('click', () => {
+  const voci = [];
+  if (!$('routineBtn').hidden) voci.push({ k: 'routine', lab: 'Routine' });
+  if (!$('clientiBtn').hidden) voci.push({ k: 'clienti', lab: 'Clienti' });
+  voci.push({ k: 'imp', lab: 'Impostazioni' });
+  apriTendina($('altroBtn'), voci, v => {
+    if (v === 'routine') $('routineBtn').click();
+    else if (v === 'clienti') $('clientiBtn').click();
+    else openImpostazioni();
+  });
+});
+
+/* --- la barra in basso --- */
+$('bOggi').addEventListener('click', () => {
+  chiudiStorico();
+  if (vista !== 'day') { vista = 'day'; try { localStorage.setItem(VISTA_KEY, 'day'); } catch (e) { /* niente */ } paintVista(); }
+  goTo(today());
+  requestAnimationFrame(() => vaiAdesso(true));
+});
+$('bStorico').addEventListener('click', () => apriStorico());
+
+/* --- il pannello a destra (telefono aperto, da 680 px) --- */
+const PANNELLO_KEY = 'gwork-pannello-v1';
+let panTab = (() => { try { const v = localStorage.getItem(PANNELLO_KEY); return v === 'r' || v === 'd' ? v : 's'; } catch (e) { return 's'; } })();
+let panWk = false;                /* il pannello mostra la scheda del workout */
+const mqLargo = window.matchMedia('(min-width: 680px)');
+
+/* La sessione da mostrare nel pannello: quella in corso, o la prossima. */
+function sessioneDiAdesso() {
+  const k = viewKey;
+  const r = routineFor(k);
+  if (k !== dayKey(today())) { const t = r.find(x => !x.linea); return t ? t.id : null; }
+  const m = minutiAdesso();
+  let t = null;
+  r.forEach((x, i) => { if (!x.linea && m >= x.da && m < fineTappa(r, i)) t = x; });
+  t = t || r.find(x => !x.linea && x.da > m) || r.filter(x => !x.linea).pop();
+  return t ? t.id : null;
+}
+
+function mostraPannello(tab, wk) {
+  if (!nelPannello()) return;
+  panTab = tab;
+  panWk = !!wk;
+  try { localStorage.setItem(PANNELLO_KEY, tab); } catch (e) { /* niente */ }
+  for (const b of document.querySelectorAll('#pannello [data-pan]')) {
+    const on = b.dataset.pan === tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  /* Sessione: la finestra, aperta senza bloccare la pagina */
+  if (tab === 's' && !panWk) {
+    if (!sesId || !routineFor(viewKey).some(t => t.id === sesId)) { sesId = sessioneDiAdesso(); sesScelta = false; }
+    dlgSes.classList.add('dock');
+    if (dlgSes.open && dlgSes.matches(':modal')) dlgSes.close();
+    if (sesId) { paintSessione(); if (!dlgSes.open) dlgSes.show(); }
+  } else if (dlgSes.open) dlgSes.close();
+  /* Raccolta: la tendina del Task Menu, ferma a destra */
+  const dr = $('drawer');
+  dr.classList.toggle('dock', tab === 'r');
+  dr.classList.toggle('open', tab === 'r');
+  if (tab === 'r') paintDrawer();
+  /* Dieta (o la scheda del workout): la tendina di sinistra, ferma a destra */
+  const wd = $('wdrawer');
+  const wOn = tab === 'd' || panWk;
+  wd.classList.toggle('dock', wOn);
+  wd.classList.toggle('open', wOn);
+  if (wOn) { setTab(panWk ? 'w' : 'd'); }
+  $('chiudiW').textContent = panWk ? '← Sessione' : '×';
+  $('velo').hidden = true;
+  document.body.classList.remove('menu-open');
+  for (const r of rows) r.el.classList.toggle('scelto', tab === 's' && sesScelta && r.t.id === sesId);
+}
+document.querySelectorAll('#pannello [data-pan]').forEach(b =>
+  b.addEventListener('click', () => { panWk = false; mostraPannello(b.dataset.pan); }));
+
+/* Aprire o chiudere il telefono: si resta dove si era. La sessione scelta nel
+   pannello diventa la finestra, e viceversa; mai uno sfondo scuro vuoto. */
+function aggiornaLargo() {
+  const prima = nelPannello();
+  document.body.classList.toggle('largo', mqLargo.matches);
+  const ora = nelPannello();
+  if (prima === ora) { riponiPannello(); render(); return; }
+  if (ora) {
+    let tab = panTab;
+    if (dlgSes.open) { tab = 's'; sesScelta = true; }
+    else if ($('drawer').classList.contains('open')) tab = 'r';
+    else if ($('wdrawer').classList.contains('open')) tab = 'd';
+    if (dlgSes.open) dlgSes.close();
+    document.body.classList.add('conpannello');
+    mostraPannello(tab, tab === 'd' && wTab === 'w');
+    render();
+    return;
+  }
+  /* dal pannello alla finestra */
+  const scelta = panTab === 's' && sesScelta && sesId;
+  riponiPannello();
+  if (scelta) { sesId = scelta; sesScelta = true; paintSessione(); apri(dlgSes); }
+  render();
+}
+/* Il pannello si mostra o si mette via (telefono chiuso, Settimana, Storico). */
+function riponiPannello() {
+  const on = nelPannello();
+  document.body.classList.toggle('conpannello', on);
+  if (on) { mostraPannello(panTab, panWk); return; }
+  dlgSes.classList.remove('dock');
+  if (dlgSes.open && !dlgSes.matches(':modal')) dlgSes.close();
+  for (const id of ['drawer', 'wdrawer']) {
+    const d = $(id);
+    if (d.classList.contains('dock')) d.classList.remove('dock', 'open');
+  }
+  $('chiudiW').textContent = '×';
+}
+mqLargo.addEventListener('change', aggiornaLargo);
+
+/* Le tendine sul telefono aperto non si chiudono: tornano alla Sessione. */
+const openMenuVecchio = openMenu;
+openMenu = function (on) {
+  if (nelPannello()) { if (on) { panWk = false; mostraPannello('r'); } return; }
+  openMenuVecchio(on);
+};
+const openWVecchio = openW;
+openW = function (on) {
+  if (nelPannello()) {
+    if (on) mostraPannello(wTab === 'w' ? 's' : 'd', wTab === 'w');
+    else mostraPannello('s');
+    return;
+  }
+  openWVecchio(on);
+};
+
+/* --- la Dieta su un pasto --- */
+function apriDietaSu(idTappa) {
+  const t = routineFor(viewKey).find(x => x.id === idTappa);
+  setTab('d');
+  if (nelPannello()) { panWk = false; mostraPannello('d'); } else openW(true);
+  const p = t && PASTI.find(v => v.pasto === t.pasto);
+  if (p) setTimeout(() => { const r = document.querySelector('#wlist [data-pasto-riga="' + p.id + '"]'); if (r) r.scrollIntoView({ block: 'center' }); }, 60);
+}
+
+/* --- lo Storico: una vista dentro l'app (piano 5.9) --- */
+let stMese = null, stGiorno = null;
+const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
+                 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+function apriStorico() {
+  document.body.classList.add('vistastorico');
+  riponiPannello();
+  if (!stMese) stMese = monthKey(dayKey(today()));
+  caricaMese(stMese);
+  paintStorico();
+  $('bStorico').classList.add('on');
+  $('bOggi').classList.remove('on');
+  window.scrollTo(0, 0);
+}
+function chiudiStorico() {
+  document.body.classList.remove('vistastorico');
+  riponiPannello();
+  $('bStorico').classList.remove('on');
+  $('bOggi').classList.add('on');
+}
+function paintStorico() {
+  const box = $('storicoVista');
+  if (!box || !document.body.classList.contains('vistastorico')) return;
+  box.textContent = '';
+  const testa = el('div', 'sttesta');
+  const prec = el('button', 'nav', '‹'); prec.type = 'button'; prec.setAttribute('aria-label', 'Mese prima');
+  const succ = el('button', 'nav', '›'); succ.type = 'button'; succ.setAttribute('aria-label', 'Mese dopo');
+  const sposta = n => { const d = new Date(stMese + '-01T00:00:00'); d.setMonth(d.getMonth() + n); stMese = monthKey(dayKey(d)); stGiorno = null; caricaMese(stMese); paintStorico(); };
+  prec.addEventListener('click', () => sposta(-1));
+  succ.addEventListener('click', () => sposta(1));
+  testa.appendChild(prec);
+  testa.appendChild(el('h2', 'sttit', MESI_IT[+stMese.slice(5, 7) - 1] + ' ' + stMese.slice(0, 4)));
+  testa.appendChild(succ);
+  const sc = el('button', 'scarica', 'Scarica .md'); sc.type = 'button';
+  sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
+  testa.appendChild(sc);
+  box.appendChild(testa);
+  box.appendChild(el('p', 'nota stserie', 'Serie di oggi: ' + streak() + ' giorni'));
+
+  const corpo = el('div', 'stcorpo');
+  const ul = el('ul', 'stlista');
+  const giorni = storicoDays(stMese).concat(Object.keys(rapporti).filter(k => monthKey(k) === stMese))
+    .filter((k, i, a) => a.indexOf(k) === i).sort().reverse();
+  if (!giorni.length) ul.appendChild(el('li', 'nota', 'Nessun giorno registrato in questo mese.'));
+  for (const k of giorni) {
+    const d = new Date(k + 'T00:00:00');
+    const rec = records[k] || { fatte: 0, totale: 0 };
+    const v = diario[k] && typeof diario[k].voto === 'number' ? diario[k].voto.toFixed(1).replace('.', ',') : '–';
+    const nr = (rapporti[k] || []).length;
+    const li = el('li', 'stg' + (k === stGiorno ? ' on' : ''));
+    li.dataset.k = k;
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.appendChild(el('span', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate()));
+    li.appendChild(el('span', 'stvoto', v));
+    li.appendChild(el('span', 'stsp', (rec.fatte || 0) + '/' + (rec.totale || 0)));
+    const bar = el('span', 'stbar');
+    const fill = el('span', 'stfill');
+    fill.style.width = (rec.totale ? Math.round(100 * rec.fatte / rec.totale) : 0) + '%';
+    bar.appendChild(fill);
+    li.appendChild(bar);
+    li.appendChild(el('span', 'strap', nr ? nr + (nr === 1 ? ' rapporto' : ' rapporti') : '–'));
+    ul.appendChild(li);
+  }
+  corpo.appendChild(ul);
+  const det = el('div', 'stdet');
+  if (stGiorno) paintGiornoStorico(det, stGiorno);
+  else det.appendChild(el('p', 'nota', 'Tocca un giorno per vedere voto, diario, spunte e rapporti.'));
+  corpo.appendChild(det);
+  box.appendChild(corpo);
+  ul.addEventListener('click', ev => {
+    const li = ev.target.closest('li[data-k]');
+    if (!li) return;
+    stGiorno = stGiorno === li.dataset.k && !nelPannello() ? null : li.dataset.k;
+    paintStorico();
+    if (!nelPannello() && stGiorno) { const x = $('storicoVista').querySelector('.stdet'); if (x) x.scrollIntoView({ block: 'start' }); }
+  });
+}
+function paintGiornoStorico(box, k) {
+  const d = new Date(k + 'T00:00:00');
+  box.appendChild(el('h3', 'stdtit', fmtDate.format(d)));
+  const dia = diario[k] || {};
+  box.appendChild(el('p', 'stdv', 'Voto: ' + (typeof dia.voto === 'number' ? dia.voto.toFixed(1).replace('.', ',') : '–')));
+  if (dia.commento) box.appendChild(el('p', 'stdiario', dia.commento));
+  const r = routineFor(k), c = dayChecks(k);
+  const sp = el('ul', 'stsp-l');
+  for (const t of r) if (!t.linea) sp.appendChild(el('li', c[t.id] ? 'si' : 'no', (c[t.id] ? '✓ ' : '○ ') + nomeVisto(t, k)));
+  box.appendChild(el('p', 'campo-lab', 'Spunte'));
+  box.appendChild(sp);
+  const fatte = doneTasks(k), man = mancate[k] || [];
+  if (fatte.length || man.length) {
+    box.appendChild(el('p', 'campo-lab', 'Task'));
+    const tl = el('ul', 'stsp-l');
+    for (const x of fatte) tl.appendChild(el('li', 'si', '✓ ' + x.nome));
+    for (const x of man) tl.appendChild(el('li', 'no', '○ ' + x.nome));
+    box.appendChild(tl);
+  }
+  for (const rp of rapporti[k] || []) {
+    const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
+    box.appendChild(el('p', 'campo-lab', 'Rapporto' + (t ? ' · ' + nomeTappa(t) : '') + ' · ' + fmtTime.format(new Date(rp.ora))));
+    const tab = el('div', 'tab raptab-t');
+    for (const x of GWRegistro.confronto(rp)) {
+      const rr = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' }, { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' }]);
+      if (x.diverso) rr.classList.add('diversa');
+      tab.appendChild(rr);
+    }
+    box.appendChild(tab);
+    if (rp.testo) box.appendChild(el('p', 'stdiario', '«' + rp.testo + '»'));
+  }
+  const vai = el('button', 'btn', 'Apri la giornata'); vai.type = 'button';
+  vai.addEventListener('click', () => { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); });
+  box.appendChild(vai);
+}
+
+/* --- chiudere la giornata: −0,1 e +0,1 accanto al numero --- */
+function passoVoto(n) {
+  const v = Math.max(1, Math.min(10, Math.round((+$('voto').value + n) * 10) / 10));
+  $('voto').value = v;
+  paintVoto(v);
+}
+$('votoMeno').addEventListener('click', () => passoVoto(-0.1));
+$('votoPiu').addEventListener('click', () => passoVoto(0.1));
+
+/* --- la Raccolta: «Nuova task…» in cima --- */
+$('nuovaRapida').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();
+  const x = nuovaTask(ev.target.value, null, null);
+  if (!x) return;
+  ev.target.value = '';
+  render(); paintDrawer();
+  mostraUndo('Nella Raccolta: ' + x.nome, () => { tstore.tasks = tstore.tasks.filter(t => t.id !== x.id); touch(); render(); paintDrawer(); });
+});
+$('nuovaRapida').addEventListener('focus', ev => centraCampo(ev.target));
+
+/* Il campo «+ scrivi una task» nella sessione, e la tastiera che lo copre */
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    const a = document.activeElement;
+    if (a && a.matches && a.matches('.tcampo, #nuovaRapida')) a.scrollIntoView({ block: 'center' });
+  });
+}
+
+/* --- all'avvio --- */
+document.body.classList.toggle('largo', mqLargo.matches);
+window.gwPronto = true;
+$('bOggi').classList.add('on');
+setInterval(() => { paintRiga1(); paintAdesso(); }, 60000);
+
 render();
-vaiAdesso();                      /* la giornata si apre sull'ora di adesso */
+riponiPannello();
+vaiAdesso(true);                  /* la giornata si apre sull'ora di adesso */
 /* L'app dei workout parte con la Routine, nascosta nella tendina: cosi' i
    video scendono subito, appena c'e' la rete, senza aspettare di aprirla. */
 $('wframe').src = 'workout/index.html';
@@ -5583,7 +6786,7 @@ if ('serviceWorker' in navigator) {
     if (!cEra || ricarica) return;
     ricarica = true;
     const vai = () => {
-      if (document.querySelector('dialog[open]')) { setTimeout(vai, 1500); return; }
+      if (document.querySelector('dialog:modal')) { setTimeout(vai, 1500); return; }
       location.reload();
     };
     vai();

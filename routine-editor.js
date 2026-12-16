@@ -20,7 +20,7 @@
     dlg.textContent = '';
     const f = document.createElement('iframe');
     f.className = 'rtframe';
-    f.title = 'Routine editor';
+    f.title = 'Editor della routine';
     f.src = 'routine-week.html';
     dlg.appendChild(f);
     if (!dlg.open) dlg.showModal();

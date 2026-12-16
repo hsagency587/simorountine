@@ -15,7 +15,8 @@ const WK = (() => {
      telefono le colonne della tabella diventano troppo strette per leggerle. */
   const MAX_SLOT = 4;
   const SLOT_BASE = 2;
-  const ORDINALI = ['1st', '2nd', '3rd', '4th'];
+  /* si leggono e basta ("1\u00b0 workout"): nel file non vanno mai */
+  const ORDINALI = ['1\u00b0', '2\u00b0', '3\u00b0', '4\u00b0'];
 
   /* Il piano: fino a quattro caselle per giorno della settimana (0 domenica ...
      6 sabato), testo corto. Le caselle vuote in fondo non si scrivono. Anche le
@@ -40,8 +41,10 @@ const WK = (() => {
   }
 
   /* Il nome della scheda del mattino: si cambia a mano. Vuoto vuol dire quello
-     di fabbrica, e nel file non si scrive. */
-  const MATTINA_BASE = 'Morning activity';
+     di fabbrica, e nel file non si scrive: si legge e basta, per questo e' in
+     italiano. Il nome vecchio inglese resta in MORNING_ROUTINE, che serve a
+     riconoscere i file di prima. */
+  const MATTINA_BASE = 'Attivit\u00e0 del mattino';
   const validMattina = v => String(v == null ? '' : v).slice(0, 40).trim();
 
   /* Quando si vede una lista Every day:
@@ -386,7 +389,7 @@ const WK = (() => {
     const g = daChiave(k).getDay();
     const v = (pi.workout[g] || []).slice(0, pi.conti[g] || 0)[slot] || '';
     if (v === MORNING) return pi.mattina || MATTINA_BASE;
-    if (v.indexOf('__ev_') === 0) { const a = pi.altre.find(x => EV(x.id) === v); return a ? (a.nome || 'Every day') : ''; }
+    if (v.indexOf('__ev_') === 0) { const a = pi.altre.find(x => EV(x.id) === v); return a ? (a.nome || 'Ogni giorno') : ''; }
     return v;
   }
 

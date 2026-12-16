@@ -23,8 +23,8 @@
 (function () {
 
 const SEZIONI = [
-  { mia: true,  tit: 'My companies', nuovo: 'new company' },
-  { mia: false, tit: 'Clients',      nuovo: 'new client' }
+  { mia: true,  tit: 'Mie attività', nuovo: 'nuova attività' },
+  { mia: false, tit: 'Clienti',      nuovo: 'nuovo cliente' }
 ];
 
 /* un id nuovo: non deve mai finire addosso a un cliente che c'era */
@@ -52,7 +52,7 @@ function clDisegna() {
     const cassa = el('div', 'schapri rtblocco clblocco');
 
     const l = CLIENTI.filter(c => !!c.mia === sz.mia);
-    if (!l.length) cassa.appendChild(el('p', 'vuoto', 'Nobody yet'));
+    if (!l.length) cassa.appendChild(el('p', 'vuoto', 'Ancora nessuno'));
     for (const c of l) {
       const row = el('div', 'wrow');
       const n = el('input', 'wcampo');
@@ -60,21 +60,21 @@ function clDisegna() {
       n.maxLength = 60;
       n.dataset.clnome = c.id;
       n.value = c.nome;
-      n.placeholder = 'name';
-      n.setAttribute('aria-label', 'Name');
+      n.placeholder = 'nome';
+      n.setAttribute('aria-label', 'Nome');
       row.appendChild(n);
       const t = el('input', 'wcampo');
       t.type = 'text';
       t.maxLength = 30;
       t.dataset.cltag = c.id;
       t.value = c.tag || '';
-      t.placeholder = 'tag';
-      t.setAttribute('aria-label', 'Tag');
+      t.placeholder = 'targhetta';
+      t.setAttribute('aria-label', 'Targhetta');
       row.appendChild(t);
       const x = el('button', 'schx', '×');
       x.type = 'button';
       x.dataset.cltogli = c.id;
-      x.setAttribute('aria-label', 'Delete ' + c.nome);
+      x.setAttribute('aria-label', 'Elimina ' + c.nome);
       row.appendChild(x);
       cassa.appendChild(row);
     }
@@ -88,7 +88,7 @@ function clDisegna() {
     n.placeholder = sz.nuovo;
     n.setAttribute('aria-label', sz.nuovo);
     row.appendChild(n);
-    const b = el('button', 'schbtn', 'add');
+    const b = el('button', 'schbtn', 'aggiungi');
     b.type = 'button';
     b.dataset.cladd = sz.mia ? 'mia' : 'cli';
     row.appendChild(b);

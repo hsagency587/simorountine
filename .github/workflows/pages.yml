@@ -30,7 +30,9 @@ jobs:
       # e il service worker network-first non la salverebbe. Se non passa,
       # Pages non pubblica e il sito resta quello di prima.
       - name: Controlla la sintassi prima di pubblicare
-        run: node --check app.js && node --check sw.js && node --check routine-editor.js && node --check clienti-editor.js && node --check workout/dati.js && node --check workout/app.js && node --check workout/editor.js
+        run: |
+          for f in *.js workout/*.js; do node --check "$f" || exit 1; done
+          node --test tests/dati.test.js
 
       - uses: actions/configure-pages@v5
 
@@ -44,7 +46,12 @@ jobs:
             --exclude='README.md' \
             --exclude='storico' \
             --exclude='_site' \
+            --exclude='tests' \
+            --exclude='node_modules' \
             ./ _site/
+          # il numero della pubblicazione: ogni giro ha la sua cache
+          sed -i "s/gwork-rLOCALE/gwork-r${{ github.run_number }}/" _site/sw.js
+          grep -n "const CACHE" _site/sw.js
           echo "Contenuto di _site:"
           ls -la _site
 
