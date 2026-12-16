@@ -1201,41 +1201,47 @@ button.tendina:active{background-color:var(--line)}
 
 /* ---------- la giornata come un calendario ---------- */
 
-/* I colori delle categorie: fondo, scritta e bordino. Scuri di base, chiari
-   nel tema chiaro. k0 e' la sessione senza categoria. */
+/* I colori delle categorie: scritta (--kf) e bordino (--kd). Scuri di base,
+   chiari nel tema chiaro. k0 e' la sessione senza categoria.
+   Il fondo del blocco (--kb) e' la tinta della categoria sciolta nello sfondo,
+   una volta sola: 6% nel tema scuro, 8% nel chiaro. */
 :root{
-  --k0b:#171b22; --k0f:var(--text);  --k0d:#6f7a89;
-  --k1b:#1d2b4f; --k1f:#c8d6ff; --k1d:#6d90ff;
-  --k2b:#123a36; --k2f:#a9e8de; --k2d:#2fbfa9;
-  --k3b:#1f3618; --k3f:#c3e8b0; --k3d:#6cc046;
-  --k4b:#3a2f0c; --k4f:#f3dc95; --k4d:#e0b12a;
-  --k5b:#43230f; --k5f:#ffc9a6; --k5d:#f08a4b;
-  --k6b:#431a28; --k6f:#ffbfd0; --k6d:#ee6a92;
-  --k7b:#2d2150; --k7f:#d8c8ff; --k7d:#9d7af0;
-  --k8b:#262c35; --k8f:#cfd6e0; --k8d:#8b96a6;
+  --k0f:var(--text);  --k0d:#6f7a89;
+  --k1f:#c8d6ff; --k1d:#6d90ff;
+  --k2f:#a9e8de; --k2d:#2fbfa9;
+  --k3f:#c3e8b0; --k3d:#6cc046;
+  --k4f:#f3dc95; --k4d:#e0b12a;
+  --k5f:#ffc9a6; --k5d:#f08a4b;
+  --k6f:#ffbfd0; --k6d:#ee6a92;
+  --k7f:#d8c8ff; --k7d:#9d7af0;
+  --k8f:#cfd6e0; --k8d:#8b96a6;
   --cx:rgba(0,0,0,.26);
 }
 :root[data-theme="light"]{
-  --k0b:#f4f6f8; --k0f:var(--text);  --k0d:#8b96a6;
-  --k1b:#dce6ff; --k1f:#1b3a8a; --k1d:#3b6ae0;
-  --k2b:#d2f0eb; --k2f:#0d5a50; --k2d:#159a88;
-  --k3b:#def2d4; --k3f:#2f5a1a; --k3d:#4b9a2c;
-  --k4b:#fcefc4; --k4f:#6b4d04; --k4d:#c9930a;
-  --k5b:#ffe0cd; --k5f:#7a3410; --k5d:#e06a28;
-  --k6b:#fadae2; --k6f:#7d1d3a; --k6d:#d2416b;
-  --k7b:#e7ddfb; --k7f:#4a2a8c; --k7d:#7d52d9;
-  --k8b:#e2e6ec; --k8f:#323a46; --k8d:#6b7584;
+  --k0f:var(--text);  --k0d:#8b96a6;
+  --k1f:#1b3a8a; --k1d:#3b6ae0;
+  --k2f:#0d5a50; --k2d:#159a88;
+  --k3f:#2f5a1a; --k3d:#4b9a2c;
+  --k4f:#6b4d04; --k4d:#c9930a;
+  --k5f:#7a3410; --k5d:#e06a28;
+  --k6f:#7d1d3a; --k6d:#d2416b;
+  --k7f:#4a2a8c; --k7d:#7d52d9;
+  --k8f:#323a46; --k8d:#6b7584;
   --cx:rgba(255,255,255,.7);
 }
-.k0{--kb:var(--k0b);--kf:var(--k0f);--kd:var(--k0d)}
-.k1{--kb:var(--k1b);--kf:var(--k1f);--kd:var(--k1d)}
-.k2{--kb:var(--k2b);--kf:var(--k2f);--kd:var(--k2d)}
-.k3{--kb:var(--k3b);--kf:var(--k3f);--kd:var(--k3d)}
-.k4{--kb:var(--k4b);--kf:var(--k4f);--kd:var(--k4d)}
-.k5{--kb:var(--k5b);--kf:var(--k5f);--kd:var(--k5d)}
-.k6{--kb:var(--k6b);--kf:var(--k6f);--kd:var(--k6d)}
-.k7{--kb:var(--k7b);--kf:var(--k7f);--kd:var(--k7d)}
-.k8{--kb:var(--k8b);--kf:var(--k8f);--kd:var(--k8d)}
+.k0{--kf:var(--k0f);--kd:var(--k0d)}
+.k1{--kf:var(--k1f);--kd:var(--k1d)}
+.k2{--kf:var(--k2f);--kd:var(--k2d)}
+.k3{--kf:var(--k3f);--kd:var(--k3d)}
+.k4{--kf:var(--k4f);--kd:var(--k4d)}
+.k5{--kf:var(--k5f);--kd:var(--k5d)}
+.k6{--kf:var(--k6f);--kd:var(--k6d)}
+.k7{--kf:var(--k7f);--kd:var(--k7d)}
+.k8{--kf:var(--k8f);--kd:var(--k8d)}
+.k0,.k1,.k2,.k3,.k4,.k5,.k6,.k7,.k8{--kb:color-mix(in srgb, var(--kd) 6%, var(--bg))}
+:root[data-theme="light"] .k0,:root[data-theme="light"] .k1,:root[data-theme="light"] .k2,
+:root[data-theme="light"] .k3,:root[data-theme="light"] .k4,:root[data-theme="light"] .k5,
+:root[data-theme="light"] .k6,:root[data-theme="light"] .k7,:root[data-theme="light"] .k8{--kb:color-mix(in srgb, var(--kd) 8%, var(--bg))}
 
 /* la griglia: le ore a sinistra, i blocchi a destra */
 .list.cal{position:relative;margin:14px 4px 0;padding:0}
@@ -1255,14 +1261,15 @@ button.tendina:active{background-color:var(--line)}
 }
 .blk.k0{box-shadow:inset 0 0 0 1px var(--line)}
 .blk:active{filter:brightness(1.08)}
+/* la riga del titolo: 22 px (TESTA_PX in app.js) */
 .blk .row{
-  flex:0 0 auto;min-height:0;height:28px;gap:6px;padding-left:var(--s2);padding-right:var(--s2);
+  flex:0 0 auto;min-height:0;height:22px;gap:5px;padding-left:var(--s2);padding-right:var(--s2);
   cursor:pointer;
 }
 .blk .row:active{background:none}
 .blk .ttl{
-  flex:1 1 auto;min-width:0;
-  font-size:13.5px;font-weight:700;letter-spacing:0;color:inherit;
+  flex:0 1 auto;min-width:0;
+  font-size:14px;font-weight:600;letter-spacing:0;color:inherit;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .blk .row.on .ttl{color:inherit;opacity:.75}
@@ -1272,26 +1279,27 @@ button.tendina:active{background-color:var(--line)}
   background:var(--cx);font-size:10.5px;font-weight:700;line-height:17px;text-align:center;
 }
 .blk.ha-alarm .bn{background:var(--danger);color:#fff}
-.blk.corta .row{height:100%}
+.blk.corta .row{height:100%;min-height:22px}
 .blk.corta .bcorpo{display:none}
-.blk.done{opacity:.5}
+.blk.done{opacity:.7}
 .blk.ora-qui{box-shadow:0 0 0 2px var(--accent)}
 .blk.ora-qui.k0{box-shadow:0 0 0 2px var(--accent)}
 
 /* dentro il blocco: quello che non ci sta resta tagliato */
 .bcorpo{
   flex:1 1 auto;min-height:0;overflow:hidden;
-  display:flex;flex-direction:column;gap:3px;
-  padding:0 var(--s2) 4px var(--s2);
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
-          mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
+  display:flex;flex-direction:column;
+  padding:0 6px 0 4px;
 }
+/* le righe: 22 px con 2 di stacco, passo 24 (RIGA_PX in app.js) */
 .bx{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;flex:0 0 auto}
+/* un evento del calendario nel blocco: una striscia con la linea a sinistra */
 .cx{
-  display:flex;align-items:baseline;gap:6px;min-width:0;
-  padding:1px 6px;border-left:3px solid var(--accent);border-radius:4px;
+  display:flex;align-items:center;gap:6px;min-width:0;
+  height:22px;margin:0 0 0 2px;padding:0 6px 0 7px;
+  border-left:3px solid var(--accent);border-radius:4px;
   background:var(--cx);
-  font-size:12px;line-height:1.35;
+  font-size:13px;line-height:1.35;
 }
 .cx .cttl{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cx .ccli{flex:0 1 auto;max-width:38%;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1304,8 +1312,8 @@ button.tendina:active{background-color:var(--line)}
 .cx.ctask.fatta .cttl{text-decoration:line-through;opacity:.6}
 .cx.mancata{opacity:.55}
 .bnota{
-  flex:0 0 auto;margin:0;
-  font-size:12px;line-height:1.35;opacity:.85;
+  flex:0 0 auto;margin:2px 0 0;
+  font-size:12px;line-height:1.35;opacity:.8;
   white-space:pre-line;overflow-wrap:anywhere;
 }
 
@@ -1761,7 +1769,6 @@ body.settimana .foot-row{margin-top:0}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .menu.ico{width:auto;min-width:46px;height:40px;padding:0 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
 .menu.ico .icog{font-size:22px;line-height:26px}
-.menu.ico small{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap}
 #wBtn{font-size:inherit;margin-right:0}
 .statobox{position:absolute;left:var(--s3);top:calc(46px + env(safe-area-inset-top));z-index:30;
   max-width:min(340px,calc(100vw - 24px));padding:6px;border:1px solid var(--line);border-radius:10px;
@@ -1789,7 +1796,6 @@ body{padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom))}
 .bb > span{font-size:21px;line-height:24px}
 .bb.on{color:var(--accent)}
 .bb.presto{opacity:.45}
-.bb small{font-size:9px;font-weight:500}
 .bmic{pointer-events:none}
 body.trascina .barra{visibility:hidden}
 .orabtn{position:fixed;right:12px;bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 12px);z-index:16;
@@ -1803,48 +1809,55 @@ body.trascina .barra{visibility:hidden}
 .undo:popover-open{display:flex}
 
 /* --- i blocchi della giornata --- */
-.blk{background:color-mix(in srgb, var(--kb) 35%, var(--bg))}
-:root[data-theme="light"] .blk{background:color-mix(in srgb, var(--kb) 55%, var(--bg))}
-.blk .row{height:22px;gap:5px}
-.blk .ttl{flex:0 1 auto;font-size:13px;font-weight:600}
 .blk .ttl.m8{min-width:4.6em}
 .blk:not(.corta) .row .bt{margin-left:auto}
 .blk:not(.corta) .row .bn + .bt{margin-left:0}
 .blk:not(.corta) .row .bn{margin-left:auto}
-.blk.done{opacity:.7}
 .blk.scelto{box-shadow:0 0 0 2px var(--text-2)}
+.blk .bi{font-size:13px}
 .bsolo{flex:0 0 auto;font-size:11px;opacity:.8;white-space:nowrap}
-.blog{flex:0 0 auto;padding:0 5px;border:1px solid currentColor;border-radius:4px;font-size:9.5px;font-weight:700;line-height:14px;opacity:.85}
-.bcorpo{padding:0 6px 0 4px;gap:0;-webkit-mask-image:none;mask-image:none}
-.bx{gap:0}
-.cx{height:21px;align-items:center;padding:0 6px;font-size:12px;border-radius:3px;margin:0 0 0 2px}
-.tr{display:flex;align-items:center;gap:6px;height:21px;min-width:0;padding:0 2px;font-size:12.5px;position:relative}
-.tpal{flex:0 0 auto;width:13px;height:13px;border-radius:50%;border:1.5px solid currentColor;opacity:.85;position:relative;padding:0}
-/* la zona da toccare: 36 x 32 px, sporge senza spostare niente */
-.tpal::before{content:"";position:absolute;left:-12px;top:-10px;width:36px;height:32px}
-.tr.fatta .tpal{background:currentColor}
-.tpal.spenta{opacity:.35;border-style:dashed}
-.tpal:disabled{opacity:.35}
-.tnome{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.tr.fatta .tnome{text-decoration:line-through;opacity:.6}
-.tcli{flex:0 1 auto;min-width:0;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tq{flex:0 0 auto;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;font-size:12px}
-.tfr{flex:0 0 auto;min-width:28px;height:21px;margin-left:auto;border-radius:4px;font-weight:700;color:var(--accent)}
+/* l'etichetta «Rapporto» nel titolo: un riquadro tenue; la zona da toccare sporge */
+.blog{flex:0 0 auto;padding:0 5px;border:1px solid color-mix(in srgb, currentColor 45%, transparent);border-radius:4px;
+  font-size:10.5px;font-weight:600;line-height:14px;position:relative}
+.blog::before{content:"";position:absolute;inset:-4px -8px -10px}
+
+/* Una task nel blocco: una striscia con la linea verticale del colore della
+   sessione, come gli eventi del calendario. Niente pallini. */
+.tr{display:flex;align-items:center;gap:8px;height:22px;min-width:0;margin-left:2px;padding:0 6px 0 7px;
+  border-left:3px solid var(--kd);border-radius:4px;background:var(--cx);font-size:15px;position:relative}
+/* la spunta non si vede: e' la zona a sinistra della riga, 40 x 32 px */
+.tpal{position:absolute;left:-9px;top:-5px;width:40px;height:32px;padding:0;border:0;background:none;z-index:1}
+.tnome{flex:0 1 auto;min-width:0;color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+/* fatta: linea tenue, nome barrato e tenue */
+.tr.fatta{border-left-color:color-mix(in srgb, var(--kd) 35%, transparent)}
+.tr.fatta .tnome{color:var(--muted);font-weight:400;text-decoration:line-through}
+/* tornata nella Raccolta: linea tratteggiata, nome tenue */
+.tr.mancata{border-left:3px dashed color-mix(in srgb, var(--kd) 45%, transparent)}
+.tr.mancata .tnome{color:var(--muted);font-weight:400;cursor:default}
+.tcli{flex:0 1 auto;min-width:0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr.mancata .tcli{flex:0 0 auto;margin-left:auto}
+/* il numero; fatto diverso dal previsto: «40/20», il fatto in evidenza */
+.tq{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.tq.tqfatto{color:var(--muted);font-weight:500}
+.tq.tqfatto b{color:var(--text);font-weight:700}
+/* «→» e «+»: alti come la riga, la zona da toccare sporge (36 x 32) */
+.tfr{flex:0 0 auto;min-width:28px;height:22px;margin-left:auto;border-radius:4px;font-size:15px;font-weight:700;color:var(--accent);
+  position:relative;z-index:1}
+.tfr::before{content:"";position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px}
 .tq + .tfr{margin-left:4px}
-.tr.mancata{opacity:.6}
-.tr.mancata .tfr{opacity:1}
-.tadd .taddb{color:inherit;opacity:.6;font-size:12px;padding:0 4px}
-.tcampo{flex:1 1 auto;min-width:0;height:20px;padding:0 6px;border:1px solid var(--accent);border-radius:4px;
-  background:var(--bg);color:var(--text);font:inherit;font-size:12.5px}
-.tpiu{opacity:.7;font-size:12px;padding-left:22px}
+/* «+», «+N altre», il pasto, il workout: senza linea e senza fondo */
+.tr.tadd,.tr.tpiu,.tr.tcibo{border-left-color:transparent;background:none}
+.tadd .taddb{min-width:36px;height:22px;padding:0 4px;text-align:left;color:inherit;opacity:.6;font-size:14px;position:relative}
+.tadd .taddb::before{content:"";position:absolute;left:-9px;right:0;top:-5px;bottom:-5px}
+.tcampo{flex:1 1 auto;min-width:0;height:22px;padding:0 6px;border:1px solid var(--accent);border-radius:4px;
+  background:var(--bg);color:var(--text);font:inherit;font-size:15px}
+.tpiu{opacity:.7;font-size:12px}
 .tcibo{font-size:12px;opacity:.9}
 .tic{flex:0 0 auto;width:14px;text-align:center;font-size:11px}
 .tvedi{flex:0 0 auto;margin-left:auto;font-size:11px;text-decoration:underline;opacity:.8;padding:0 4px}
-.bnota{margin-top:2px;font-size:12px;opacity:.8}
 /* il blocco corto: titolo · prima task · 0/2 · ora */
-.blk.corta .row{height:100%;min-height:22px}
 .bsep{flex:0 0 auto;opacity:.6;font-size:12px}
-.bprima{flex:1 1 0;min-width:0;font-size:12px;font-weight:400;color:var(--text-2)}
+.bprima{flex:1 1 0;min-width:0;font-size:12px}
 .bvuoto{flex:1 1 0}
 .blk.corta .bi{flex:1 1 0;min-width:0}
 .blk.corta .bn,.blk.corta .bt{flex:0 0 auto}
@@ -1872,19 +1885,24 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .sesred{margin-top:var(--s3);padding:var(--s2) var(--s3);border:1px solid rgba(255,69,58,.4);border-radius:var(--radius);background:rgba(255,69,58,.06)}
 
 /* --- la sessione --- */
+/* aprendola il fuoco va sulla finestra: il contorno resta sui bottoni, non attorno a tutto */
+#sessione:focus-visible{outline:none}
 .sesmenu{flex:0 0 auto;width:36px;height:32px;font-size:18px}
 .sestabs{display:flex;gap:6px;margin:6px 0 4px}
-.sestabs .chip{min-height:28px;padding:0 12px;font-size:12.5px}
+.sestabs .chip{min-height:32px;padding:0 12px;font-size:12.5px}
 #sessione .seslista{max-height:48vh;overflow-y:auto;margin:4px 0 0;padding:0;list-style:none}
-.trs{height:auto;min-height:36px;padding:2px 0;font-size:14px;border-bottom:1px solid var(--line)}
-.trs .tpal{width:18px;height:18px}
-.trs .tpal::before{left:-9px;top:-7px}
-.trs .tnome{flex:1 1 auto}
-.trs .more{flex:0 0 auto;width:30px;height:30px}
+/* le task nella sessione: righe da 40 px; una sopra l'altra fanno una linea
+   verticale continua, del colore della sessione */
+.trs{height:auto;min-height:40px;margin:0;padding:2px 0 2px 9px;border-left:3px solid var(--kd);border-radius:0;
+  background:none;border-bottom:1px solid var(--line)}
+.trs .tnome{flex:1 1 auto;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:18px}
+.trs .tpal{left:-3px;top:0;width:40px;height:100%}
+.trs .more{flex:0 0 auto;width:36px;height:36px}
 .qbox{flex:0 0 auto;display:inline-flex;align-items:center;margin-left:auto;border:1px solid var(--line);border-radius:6px}
-.qb{width:30px;height:28px;font-size:16px;font-weight:700;color:var(--text-2)}
-.qn{min-width:34px;height:28px;font-weight:700;font-variant-numeric:tabular-nums}
-.qin{width:64px;height:28px;margin-left:auto;padding:0 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+.trs .tq + .qbox{margin-left:4px}
+.qb{width:34px;height:32px;font-size:16px;font-weight:700;color:var(--text-2)}
+.qn{min-width:38px;height:32px;padding:0 4px;font-weight:700;font-variant-numeric:tabular-nums}
+.qin{width:64px;height:32px;margin-left:auto;padding:0 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
 .sescampo{margin:6px 0 0;display:flex}
 .sescampo .tcampo{height:36px;font-size:14px;border-color:var(--line)}
 .sesbtn{position:sticky;bottom:0;margin:var(--s3) calc(-1 * var(--s4)) 0;padding:var(--s2) var(--s4);background:var(--surface);
@@ -2077,37 +2095,7 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .tq.tqfatto.giu{color:var(--giallo)}
 .ideabtn .btn{flex:0 0 auto;white-space:nowrap}
 
-/* ---------- microfoni delle sezioni, rapporto del workout, sveglia, blocchi leggibili ---------- */
-
-/* i colori dei blocchi piu' tenui: il fondo e' la tinta della categoria
-   sciolta nello sfondo; il bordino a sinistra resta a tinta piena */
-.k0,.k1,.k2,.k3,.k4,.k5,.k6,.k7,.k8{--kb:color-mix(in srgb, var(--kd) 15%, var(--bg))}
-:root[data-theme="light"] .k1,:root[data-theme="light"] .k2,:root[data-theme="light"] .k3,
-:root[data-theme="light"] .k4,:root[data-theme="light"] .k5,:root[data-theme="light"] .k6,
-:root[data-theme="light"] .k7,:root[data-theme="light"] .k8{--kb:color-mix(in srgb, var(--kd) 13%, var(--bg))}
-.k0{--kb:var(--bg-2, color-mix(in srgb, var(--text) 5%, var(--bg)))}
-
-/* le task: piu' grandi, con la scritta normale (non tinta) */
-.blk .ttl{font-size:14px}
-.blk .row{height:28px}
-.cx{height:26px;font-size:13px}
-.tr{height:26px;font-size:15px;gap:8px}
-.tnome{color:var(--text);font-weight:500}
-.tr.fatta .tnome{opacity:.55}
-/* niente pallini: la task ha la linea verticale sottile, del colore della sessione,
-   come prima del Rilascio A; la linea resta il punto da toccare per spuntare */
-.tpal{width:3px;height:16px;border:0;border-radius:2px;background:currentColor;opacity:.5}
-.tpal::before{left:-16px;top:-8px;width:36px;height:32px}
-.tr.fatta .tpal{background:currentColor;opacity:.2}
-.tpal.spenta{background:none;width:0;border-left:2px dashed currentColor;border-radius:0;opacity:.35}
-.trs .tpal{width:3px;height:22px}
-.trs .tpal::before{left:-16px;top:-5px}
-.tcli{font-size:12.5px}
-.tq{font-size:14px;color:var(--text)}
-.tfr{height:26px;font-size:15px}
-.tadd .taddb{font-size:14px}
-.tcampo{height:24px;font-size:15px}
-.blk .bi{font-size:13px}
+/* ---------- i microfoni delle sezioni, la sveglia ---------- */
 
 /* il microfono piccolo: stessa icona di quello centrale */
 .micpic{flex:0 0 auto;width:36px;height:36px;padding:0;border:0;border-radius:50%;
@@ -2138,7 +2126,7 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .rapwk-box{margin-top:4px}
 
 /* la sveglia: l'ora vera accanto a quella fissa */
-.sveglia-vera{flex:0 0 auto;width:100px;height:22px;margin-left:6px;padding:0 4px;
+.sveglia-vera{flex:0 0 auto;width:100px;height:28px;margin-left:6px;padding:0 4px;
   border:1px solid color-mix(in srgb, currentColor 45%, transparent);border-radius:4px;
   background:transparent;color:inherit;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
 .sveglia-vera:disabled{opacity:.5}

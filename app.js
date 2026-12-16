@@ -1127,35 +1127,41 @@ function taskNode(x, on, key) {
   return li;
 }
 
-/* Una task lasciata indietro: a mezzanotte e' tornata nel serbatoio, ma il
-   giorno la ricorda com'era, non fatta. Si guarda e basta: la casella e'
-   spenta per sempre, e lockRow la lascia stare. */
-function ghostNode(x, id) {
-  const li = el('li', 'ev task mancata');
-  const bar = el('div', 'evrow');
-  const l = el('div', 'row');
-  l.appendChild(el('span', 'ttl', x.nome));
-  l.appendChild(el('span', 'twhen', 'nella Raccolta'));
-  bar.appendChild(l);
-  li.appendChild(bar);
+/* Una task lasciata indietro: a mezzanotte e' tornata nella Raccolta, ma il
+   giorno la ricorda com'era, non fatta. Si guarda e basta: la linea e'
+   tratteggiata, niente spunta. Uguale nel blocco e nella sessione; nel blocco
+   di ieri, se si puo' ancora, «→» la porta a oggi (indice: il suo posto fra
+   le mancate del giorno). */
+function rigaMancata(x, indice) {
+  const li = el('li', 'tr mancata');
+  li.appendChild(el('span', 'tnome', x.nome));
+  if (indice != null) {
+    const f = el('button', 'tfr', '→');
+    f.type = 'button';
+    f.dataset.az = 'oggi';
+    f.dataset.mancata = indice;
+    f.setAttribute('aria-label', 'Porta a oggi');
+    li.appendChild(f);
+  } else li.appendChild(el('span', 'tcli', 'nella Raccolta'));
   return li;
 }
 
 let renderedDay = null;           /* il giorno "oggi" dell'ultimo disegno */
 
 /* La giornata e' un calendario: ogni sessione e' un blocco alto quanto dura.
-   Con 64 pixel per ora, mezz'ora tiene il nome e la casella; quello che non
-   ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
-const ORA_PX = 80;
+   Con 72 pixel per ora, mezz'ora (36 px) tiene il titolo e una riga; quello
+   che non ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
+const ORA_PX = 72;
 let grigliaDa = 360;              /* da che ora parte la griglia disegnata (minuti) */
 const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 
 /* --- la giornata (piano 5.4) ---------------------------------------------
-   Un blocco e' alto quanto dura (64 px l'ora). La riga del titolo e' alta 22
-   px; sotto, righe da 21 px: eventi, task da fare (A, B, C), task fatte,
-   «+ aggiungi…», il pasto o il workout, la nota. Quello che non ci sta diventa
-   «+N altre», e un tocco apre la sessione. */
-const TESTA_PX = 26, RIGA_PX = 26;
+   Un blocco e' alto quanto dura (72 px l'ora). La riga del titolo e' alta 22
+   px (TESTA_PX); sotto, righe da 22 px con 2 di stacco, cioe' un passo di 24
+   (RIGA_PX): eventi, task da fare (A, B, C), task fatte, «+», il pasto o il
+   workout, la nota. Quello che non ci sta diventa «+N altre», e un tocco apre
+   la sessione. Le due misure sono le stesse di styles.css (.blk .row, .tr). */
+const TESTA_PX = 22, RIGA_PX = 24;
 
 /* le task di un blocco: da fare per rank e, a parita', la messa prima; poi le fatte */
 const perRankCreata = (a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)
@@ -1226,7 +1232,10 @@ function chipNode(e) {
   return li;
 }
 
-/* Una task nel blocco: pallino, nome, cliente in grigio, numero, «→». */
+/* Una task nel blocco: una striscia con la linea verticale del colore della
+   sessione; nome, cliente in grigio, numero, «→». La spunta (.tpal) non si
+   vede: e' la zona a sinistra della riga. Se il fatto e' diverso dal previsto
+   il numero e' «40/20», col fatto in evidenza. */
 function rigaTask(e, k, g, fatta, freccia, ro) {
   const x = e.task;
   const li = el('li', 'tr' + (fatta ? ' fatta' : ''));
@@ -1245,7 +1254,9 @@ function rigaTask(e, k, g, fatta, freccia, ro) {
   const cli = clienteCorto(x.cliente);
   if (cli) li.appendChild(el('span', 'tcli', cli));
   if (x.qFatto && x.q && x.qFatto !== x.q) {
-    const tq = el('span', 'tq tqfatto' + (x.qFatto > x.q ? ' su' : ' giu'), x.qFatto + '/' + x.q);
+    const tq = el('span', 'tq tqfatto');
+    tq.appendChild(el('b', null, String(x.qFatto)));
+    tq.appendChild(document.createTextNode('/' + x.q));
     tq.title = 'fatti ' + x.qFatto + ', previsti ' + x.q;
     li.appendChild(tq);
   } else if (x.q || x.qFatto) li.appendChild(el('span', 'tq', String(x.q || x.qFatto)));
@@ -1581,27 +1592,14 @@ function render() {
     if (!stretta || end - x.da >= 60) row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
     li.appendChild(row);
 
-    /* il corpo: quante righe da 21 px ci stanno */
+    /* il corpo: quante righe (passo RIGA_PX) ci stanno */
     const posto = Math.max(0, Math.floor((alto - TESTA_PX) / RIGA_PX));
     const prima = [];
     for (const e of evs) if (!e.task && !e.mancata) prima.push(() => chipNode(e));
     /* ieri: le task lasciate indietro, con «→» se si possono ancora portare a oggi */
     for (const e of evs) {
       if (!e.mancata) continue;
-      prima.push(() => {
-        const li2 = el('li', 'tr mancata');
-        li2.appendChild(el('span', 'tpal spenta'));
-        li2.appendChild(el('span', 'tnome', e.mancata.nome));
-        if (portabili.has(e.mancata)) {
-          const f = el('button', 'tfr', '→');
-          f.type = 'button';
-          f.dataset.az = 'oggi';
-          f.dataset.mancata = (mancate[viewKey] || []).indexOf(e.mancata);
-          f.setAttribute('aria-label', 'Porta a oggi');
-          li2.appendChild(f);
-        } else li2.appendChild(el('span', 'tcli', 'nella Raccolta'));
-        return li2;
-      });
+      prima.push(() => rigaMancata(e.mancata, portabili.has(e.mancata) ? (mancate[viewKey] || []).indexOf(e.mancata) : null));
     }
     for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
     for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
@@ -5633,15 +5631,26 @@ function logRoutine(testo) {
   r.log = [{ q: new Date().toISOString(), t: String(testo).slice(0, 200) }].concat(r.log || []).slice(0, 200);
 }
 
-/* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯ */
+/* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯.
+   Se il fatto e' diverso dal previsto, a sinistra dei bottoni c'e' «40/»:
+   il numero fatto; cambiare il previsto a mano lo toglie. */
 function rigaTaskSes(e, k, g, fatta, freccia, ro) {
   const li = rigaTask(e, k, g, fatta, freccia, ro);
   li.classList.add('trs');
   const x = e.task;
   const vecchio = li.querySelector('.tq');
-  if (vecchio) vecchio.remove();
+  const diverso = !!(x.qFatto && x.q && x.qFatto !== x.q);
+  if (vecchio && !(diverso && ro)) vecchio.remove();
   const fr = li.querySelector('.tfr');
-  if (x.q && !ro) {
+  if (diverso && ro) { /* resta «40/20», come nel blocco */ }
+  else if (x.q && !ro) {
+    if (diverso) {
+      const tq = el('span', 'tq tqfatto');
+      tq.appendChild(el('b', null, String(x.qFatto)));
+      tq.appendChild(document.createTextNode('/'));
+      tq.title = 'fatti ' + x.qFatto + ', previsti ' + x.q;
+      li.insertBefore(tq, fr);
+    }
     const qb = el('span', 'qbox');
     const meno = el('button', 'qb', '−'); meno.type = 'button'; meno.dataset.az = 'qmeno';
     meno.setAttribute('aria-label', 'Uno in meno');
@@ -5715,11 +5724,12 @@ function paintSessione() {
 
   const ul = $('sesLista');
   ul.textContent = '';
+  ul.className = 'evs seslista k' + (t.col || 0);     /* la linea delle task ha il colore della sessione */
   const tb = taskDelBlocco(evs, c);
   for (const e of evs) if (!e.task && !e.mancata) ul.appendChild(eventNode(e, !!c[e.id]));
   for (const e of tb.da) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, false, frecciaDi(viewKey, end, false), ro));
   for (const e of tb.fatte) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, true, '', ro));
-  for (const e of evs) if (e.mancata) ul.appendChild(ghostNode(e.mancata, e.id));
+  for (const e of evs) if (e.mancata) { const m = rigaMancata(e.mancata, null); m.classList.add('trs'); ul.appendChild(m); }
   ul.hidden = !evs.length;
   const puo = t.gws != null && canSchedule(viewKey);
   $('sesVuoto').hidden = true;
@@ -5882,7 +5892,11 @@ $('sesLista').addEventListener('click', ev => {
       case 'spunta': spuntaTask(id, g, viewKey); return;
       case 'apri': openEditor(id); return;
       case 'qmeno': case 'qpiu':
-        if (x && x.q) { x.q = Math.max(1, Math.min(GWQuantita.MAX, x.q + (az.dataset.az === 'qpiu' ? 1 : -1))); touch(); render(); }
+        if (x && x.q) {
+          x.q = Math.max(1, Math.min(GWQuantita.MAX, x.q + (az.dataset.az === 'qpiu' ? 1 : -1)));
+          delete x.qFatto;        /* il numero l'ho cambiato a mano: quello dettato non vale piu' */
+          touch(); render();
+        }
         return;
       case 'qnum': scriviNumero(az, x); return;
       case 'ora':
@@ -5911,8 +5925,8 @@ function scriviNumero(b, x) {
     if (fatto) return;
     fatto = true;
     const n = parseInt(inp.value, 10);
-    if (!inp.value.trim()) delete x.q;
-    else if (n >= 1 && n <= GWQuantita.MAX) x.q = n;
+    if (!inp.value.trim()) { delete x.q; delete x.qFatto; }
+    else if (n >= 1 && n <= GWQuantita.MAX) { x.q = n; delete x.qFatto; }
     touch(); render();
   };
   inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { fatto = true; render(); } });
