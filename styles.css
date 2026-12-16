@@ -1760,7 +1760,7 @@ body.settimana .foot-row{margin-top:0}
 .riga1{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:600;color:var(--text-2);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .menu.ico{width:auto;min-width:46px;height:40px;padding:0 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
-.menu.ico .icog{font-size:19px;line-height:22px}
+.menu.ico .icog{font-size:22px;line-height:26px}
 .menu.ico small{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap}
 #wBtn{font-size:inherit;margin-right:0}
 .statobox{position:absolute;left:var(--s3);top:calc(46px + env(safe-area-inset-top));z-index:30;
@@ -1786,7 +1786,7 @@ body{padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom))}
   background:var(--bg);border-top:1px solid var(--line)}
 .bb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   font-size:11px;font-weight:600;color:var(--muted);line-height:1.1}
-.bb > span{font-size:17px;line-height:20px}
+.bb > span{font-size:21px;line-height:24px}
 .bb.on{color:var(--accent)}
 .bb.presto{opacity:.45}
 .bb small{font-size:9px;font-weight:500}
@@ -2022,16 +2022,19 @@ body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, b
 .undoaltro{text-decoration:underline}
 
 /* il microfono, al centro della barra e sopra le finestre (popover) */
-.mic{position:fixed;inset:auto;margin:0;padding:0;border:0;left:50%;transform:translateX(-50%);
-  bottom:calc(env(safe-area-inset-bottom) + (var(--barra) - 46px) / 2);z-index:71;
-  width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--bg);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  box-shadow:0 4px 14px rgba(0,0,0,.35);overflow:visible}
+.mic{position:fixed;inset:auto;margin:0;padding:0;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + (var(--barra) - 44px) / 2);z-index:71;
+  width:44px;height:44px;border-radius:50%;background:var(--bg);color:var(--accent);
+  border:2px solid var(--accent);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
+.mic:active{background:color-mix(in srgb, var(--accent) 14%, var(--bg))}
 .mic:not(:popover-open){display:none}
-.micico{font-size:20px;line-height:22px}
+.micico{width:22px;height:22px;display:block}
+.micico svg{width:100%;height:100%;display:block}
 .mict{font-size:10px;font-weight:700;line-height:11px;font-variant-numeric:tabular-nums}
 .mict:empty{display:none}
-.mic.registra{background:var(--danger);color:#fff;animation:micpulsa 1.2s ease-in-out infinite}
+.mic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
+.mic.registra .micico{width:16px;height:16px}
 .mic.lavora{opacity:.75}
 @keyframes micpulsa{50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--danger) 30%, transparent)}}
 body.trascina .mic{visibility:hidden}
@@ -2048,3 +2051,22 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 /* il blocco toccato dalla voce si illumina per un secondo */
 .luce{animation:luce 1s ease-out}
 @keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* il rapporto dettato nella sessione: il microfono con il bordo colorato,
+   il rapporto breve a punti, il numero fatto contro il previsto */
+.sesmic{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 var(--s2);padding:10px 14px;
+  border:2px solid var(--accent);border-radius:12px;background:none;color:var(--accent);font-size:14px;font-weight:600}
+.sesmic[hidden]{display:none}
+.sesmicico{width:22px;height:22px;flex:0 0 auto}
+.sesmicico svg{width:100%;height:100%;display:block}
+.sesmic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
+.sesmic.lavora{opacity:.7}
+.sesmic:disabled{opacity:.4}
+.rappunti{margin:0 0 var(--s2);padding:0 0 0 18px;font-size:13.5px;line-height:1.45;color:var(--text)}
+.rappunti[hidden]{display:none}
+.rappunti li{margin:2px 0}
+.rappunti li.tolte{list-style:none;margin-left:-18px;font-size:12.5px;color:var(--muted)}
+.tq.tqfatto{font-variant-numeric:tabular-nums}
+.tq.tqfatto.su{color:var(--accent)}
+.tq.tqfatto.giu{color:var(--giallo)}
+.ideabtn .btn{flex:0 0 auto;white-space:nowrap}

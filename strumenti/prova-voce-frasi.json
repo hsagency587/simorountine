@@ -267,11 +267,11 @@
     },
     {
       "n": 31,
-      "frase": "oggi a merenda ho mangiato una banana invece dello yogurt",
+      "frase": "l'idea dell'offerta per le palestre chiudila, ormai è fatta",
       "atteso": [
-        { "tipo": "cambia_dieta", "giorno": "2026-12-16", "pasto_id": "snack-mattina", "testo": "~banana" }
+        { "tipo": "chiudi_idea", "idea_id": "2026-12-13-p82mq" }
       ],
-      "perche": "«merenda» = Merenda + Fireblood, solo oggi"
+      "perche": "un'idea chiusa si cancella (Simone, mercoledì 16 dicembre 2026)"
     },
     {
       "n": 32,
@@ -329,11 +329,11 @@
     },
     {
       "n": 38,
-      "frase": "ah e per quei video da 60 secondi alla fine ci metto la chiamata all'azione per l'audit gratuito",
+      "frase": "l'idea dei video delle heatmap falla diventare una tasca per domani nel power up",
       "atteso": [
-        { "tipo": "aggiorna_idea", "idea_id": "2026-12-16-k3f9a" }
+        { "tipo": "idea_task", "idea_id": "2026-12-16-k3f9a", "giorno": "2026-12-17", "tappa_id": "power-up" }
       ],
-      "perche": "aggiungere all'idea di 10 minuti fa che parla della stessa cosa, senza nominarla"
+      "perche": "lo sviluppo di un'idea diventa una task (Simone, mercoledì 16 dicembre 2026)"
     },
     {
       "n": 39,

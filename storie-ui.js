@@ -187,13 +187,6 @@ function paintStorie() {
   cerca.setAttribute('aria-label', 'Cerca nelle storie');
   cerca.addEventListener('input', () => { storieTesto = cerca.value; paintListaStorie(box); });
   box.appendChild(cerca);
-  const fil = el('div', 'chips filtri');
-  for (const [k, lab] of [['tutte', 'Tutte'], ['bozze', 'Bozze'], ['foto', 'Da foto'], ['dettate', 'Dettate']]) {
-    const b = el('button', 'chip' + (storieFiltro === k ? ' on' : ''), lab); b.type = 'button';
-    b.addEventListener('click', () => { storieFiltro = k; paintStorie(); });
-    fil.appendChild(b);
-  }
-  box.appendChild(fil);
   const corpo = el('div', 'stcorpo');
   corpo.appendChild(el('ul', 'stlista storielista'));
   const det = el('div', 'stdet');
@@ -210,7 +203,7 @@ function paintListaStorie(box) {
   if (!ul) return;
   ul.textContent = '';
   const l = GWStorie.filtra(storieDati.indice, storieFiltro, storieTesto, id => storieDati.testi[id]);
-  if (!l.length && storieDati.indice.some(v => !v.tolto)) ul.appendChild(el('li', 'nota', 'Nessuna storia con questo filtro.'));
+  if (!l.length && storieDati.indice.some(v => !v.tolto)) ul.appendChild(el('li', 'nota', 'Nessuna storia trovata.'));
   for (const v of l) {
     const li = el('li', 'idearow' + (v.id === storiaAperta ? ' on' : ''));
     const t = el('div', 'ideatesto');

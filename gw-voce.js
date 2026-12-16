@@ -115,9 +115,11 @@
        routine → [{id, dow, nome, da, a, cat}], categorie → [{id, nome}],
        idee → [{id, titolo, minuti_fa}], pasti(k) → [{id, nome, testo, solo_oggi}],
        esercizi(k) → [{scheda_id, slot, nome, esercizi: [{id, nome, q}]}] } */
-  function contesto(fonte, frase) {
+  function contesto(fonte, frase, opz) {
     const oggi = fonte.oggi;
     const giorni = giorniNominati(frase, oggi);
+    const ses = opz && opz.sessione;
+    if (ses && ses.giorno && giorni.indexOf(ses.giorno) < 0) giorni.push(ses.giorno);
     /* di corpo anche se nomina un esercizio dei giorni detti */
     const corpo = parlaDiCorpo(frase) || giorni.some(k => (fonte.esercizi(k) || []).some(s =>
       (s.esercizi || []).some(e => somiglianza(e.nome, frase) >= 0.5)));
@@ -148,8 +150,9 @@
       clienti: (fonte.clienti || []).map(c => c.id + ' · ' + c.nome),
       categorie: (fonte.categorie || []).map(c => c.id + ' · ' + c.nome),
       routine: (fonte.routine || []).map(s => s.id + ' · ' + GIORNI[s.dow] + ' · ' + ora(s.da) + '-' + ora(s.a) + ' · ' + s.nome + (s.cat ? ' · ' + s.cat : '')),
-      idee: (fonte.idee || []).slice(0, 5).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
+      idee: (fonte.idee || []).slice(0, 15).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
     };
+    if (ses && ses.giorno && ses.tappa_id) out.rapporto_della_sessione = { giorno: ses.giorno, tappa_id: ses.tappa_id, nome: ses.nome || '' };
     return out;
   }
 
@@ -158,7 +161,7 @@
   const TIPI = ['aggiungi_task', 'togli_tappa_giorno', 'metti_tappa_giorno', 'cambia_routine',
                 'aggiungi_sessione_routine', 'togli_sessione_routine', 'cambia_esercizio', 'cambia_dieta',
                 'sposta_task', 'completa_task', 'togli_task', 'rapporto', 'idea', 'aggiorna_idea',
-                'storia', 'domanda'];
+                'storia', 'idea_task', 'chiudi_idea', 'domanda'];
 
   const STRUMENTO = {
     name: 'azioni',
@@ -194,7 +197,7 @@
               pasto_id: { type: 'string' },
               testo: { type: 'string' },
               task_id: { type: 'string' },
-              fatto: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, q: { type: 'integer' } }, required: ['nome'] } },
+              fatto: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, q: { type: 'integer' }, task_id: { type: 'string', description: 'la task del blocco o della raccolta che corrisponde' } }, required: ['nome'] } },
               titolo: { type: 'string' },
               testo_ordinato: { type: 'string' },
               progetto: { type: 'string' },
@@ -236,14 +239,21 @@
     '- cambia_esercizio: scheda_id ed esercizio_id dal contesto, con = il nuovo esercizio, serie = le serie se dette (es. «4x8»).',
     '- cambia_dieta: pasto_id dal contesto, testo = il pasto nuovo scritto bene. «stasera» = la cena; «a pranzo» = il pranzo.',
     '',
-    'Rapporto (quello che ha fatto, con i numeri):',
-    '- «ho fatto i due follow up ma 40 outreach» → rapporto con fatto = [{nome, q}], un elemento per ogni cosa fatta, con il nome della task prevista se corrisponde. tappe_id: il blocco nominato; se non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri.',
-    '- Il rapporto non spunta le task: non aggiungere completa_task se non lo chiede.',
+    'Rapporto (quello che ha fatto in una sessione, con i numeri):',
+    '- «ho fatto i due follow up ma 40 outreach», «nella sessione ho fatto…», «rapporto: …» → una sola azione rapporto.',
+    '- fatto = un elemento per ogni cosa fatta: nome, q = il numero fatto davvero (se lo dice), task_id = la task che corrisponde. Cerca prima fra le task del blocco, poi nella raccolta: se nomina una task della raccolta, metti il suo task_id (verra\' portata nel blocco). Se non corrisponde a nessuna task, niente task_id (diventa una task nuova, gia\' fatta). Il nome senza il numero.',
+    '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
+    '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Niente frasi lunghe, niente commenti tuoi.',
+    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri.',
+    '- Con rapporto_della_sessione nel contesto, la frase e\' il rapporto di quella sessione: rispondi con l\'azione rapporto, salvo che chieda chiaramente altro.',
+    '- Non aggiungere completa_task o togli_task per le cose del rapporto: le fa gia\' il rapporto.',
     '',
     'Idee e storie:',
     '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; progetto se e\' chiaro; tag al massimo 5; punti = le cose concrete da fare che contiene, se ci sono.',
     '- Aggiungi a un\'idea che c\'e\' (aggiorna_idea) solo se la frase la nomina, oppure se l\'idea e\' di meno di 20 minuti fa e parla della stessa cosa. Nel dubbio crea un\'idea nuova.',
-    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).'
+    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).',
+    '- «l\'idea X diventa una task», «fai una task dall\'idea X» → idea_task con idea_id (giorno e tappa_id se dice dove; se no va nella raccolta).',
+    '- «chiudi l\'idea X», «l\'idea X e\' fatta/chiusa» → chiudi_idea con idea_id: l\'idea si cancella.'
   ].join('\n');
 
   /* --------------------------------------------------------- i controlli --- */
@@ -333,6 +343,22 @@
           if (!giornoOk(g || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
           if (!Array.isArray(a.fatto) || !a.fatto.length) { no(a, 'niente di fatto'); continue; }
           if ((a.tappe_id || []).some(id => !blocco(g || ctx.oggi, id))) { no(a, 'blocco che non c\'e\''); continue; }
+          /* una task_id inventata non si scarta l'azione: si toglie l'id e
+             la cosa fatta diventa una task nuova */
+          a.fatto = a.fatto.filter(x => x && String(x.nome || '').trim())
+            .map(x => (x.task_id && !ctx.task.has(x.task_id) ? Object.assign({}, x, { task_id: undefined }) : x));
+          if (!a.fatto.length) { no(a, 'niente di fatto'); continue; }
+          break;
+        case 'idea_task':
+          if (!ctx.idee.has(a.idea_id)) { no(a, 'idea che non c\'e\''); continue; }
+          if (g != null || a.tappa_id != null) {
+            if (!giornoOk(g)) { no(a, 'giorno fuori dal programma'); continue; }
+            const b = blocco(g, a.tappa_id);
+            if (!b || !b.task) { no(a, 'blocco che non c\'e\' o senza task'); continue; }
+          }
+          break;
+        case 'chiudi_idea':
+          if (!ctx.idee.has(a.idea_id)) { no(a, 'idea che non c\'e\''); continue; }
           break;
         case 'idea':
           if (!String(a.titolo || '').trim() || !String(a.testo_ordinato || '').trim()) { no(a, 'idea vuota'); continue; }
@@ -406,7 +432,8 @@
 
   /* Il modello: torna { ok, azioni } o { ok:false, errore }. */
   async function capisci(o) {
-    const testo = 'CONTESTO:\n' + JSON.stringify(o.contesto) + '\n\nFRASE DETTATA:\n' + o.frase;
+    const testo = 'CONTESTO:\n' + JSON.stringify(o.contesto) + '\n\n'
+      + (o.contesto && o.contesto.rapporto_della_sessione ? 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + o.contesto.rapporto_della_sessione.tappa_id + ':\n' : 'FRASE DETTATA:\n') + o.frase;
     const r = await anthropic(o, {
       model: o.modello || MODELLI.sonnet,
       max_tokens: 4000,

@@ -1244,7 +1244,11 @@ function rigaTask(e, k, g, fatta, freccia, ro) {
   li.appendChild(n);
   const cli = clienteCorto(x.cliente);
   if (cli) li.appendChild(el('span', 'tcli', cli));
-  if (x.q) li.appendChild(el('span', 'tq', String(x.q)));
+  if (x.qFatto && x.q && x.qFatto !== x.q) {
+    const tq = el('span', 'tq tqfatto' + (x.qFatto > x.q ? ' su' : ' giu'), x.qFatto + '/' + x.q);
+    tq.title = 'fatti ' + x.qFatto + ', previsti ' + x.q;
+    li.appendChild(tq);
+  } else if (x.q || x.qFatto) li.appendChild(el('span', 'tq', String(x.q || x.qFatto)));
   if (freccia) {
     const f = el('button', 'tfr', '→');
     f.type = 'button';
@@ -1258,7 +1262,8 @@ function rigaTask(e, k, g, fatta, freccia, ro) {
 /* La riga «+ aggiungi…»: un tocco e diventa un campo, nello stesso punto. */
 function rigaAggiungi(g) {
   const li = el('li', 'tr tadd');
-  const b = el('button', 'taddb', '+ aggiungi…');
+  const b = el('button', 'taddb', '+');
+  b.setAttribute('aria-label', 'Aggiungi una task');
   b.type = 'button';
   b.dataset.az = 'aggiungi';
   b.dataset.gws = g;
@@ -1733,7 +1738,7 @@ function paintDate() {
   const readOnly = !isEditable(viewKey);
   rel.classList.toggle('ro', readOnly);
   rel.textContent = readOnly                     ? 'sola lettura'
-            : viewKey === dayKey(t0)             ? 'oggi'
+            : viewKey === dayKey(t0)             ? ''
             : viewKey === dayKey(shift(t0, -1))  ? 'ieri'
             : viewKey === dayKey(shift(t0,  1))  ? 'domani'
             :                                      'fra ' + fraQuanti(viewKey) + ' giorni';
@@ -2440,6 +2445,8 @@ function validTask(x) {
   if (evento) { out.evento = evento; out.ora = typeof x.ora === 'string' ? x.ora : ''; }
   /* il numero letto dal nome («20 outreach») e l'ora dell'ultima modifica */
   if (Number.isInteger(x.q) && x.q >= 1 && x.q <= GWQuantita.MAX) out.q = x.q;
+  /* il numero fatto davvero, dal rapporto della sessione («40» di «20 outreach») */
+  if (Number.isInteger(x.qFatto) && x.qFatto >= 1 && x.qFatto <= GWQuantita.MAX) out.qFatto = x.qFatto;
   if (typeof x.agg === 'string' && !isNaN(Date.parse(x.agg))) out.agg = x.agg;
   /* spuntata dal menu' senza giorno: quando, per sapere quando sparisce */
   if (!giorno && !evento && typeof x.fatta === 'string' && !isNaN(Date.parse(x.fatta))) out.fatta = x.fatta;
@@ -5549,8 +5556,9 @@ const dlgSes = (() => {
 
   /* la nota: testo fisso, piccolo. Si scrive solo col tasto Modifica. */
   const nh = el('div', 'sesnota-head');
-  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Note'));
-  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Modifica');
+  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', ''));
+  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', '✎');
+  ne.setAttribute('aria-label', 'Modifica la nota');
   ne.type = 'button';
   nh.appendChild(ne);
   pt.appendChild(nh);
@@ -5574,12 +5582,19 @@ const dlgSes = (() => {
 
   const pr = nodo('section', 'sespag', 'sesPagR');
   pr.hidden = true;
+  /* il microfono del rapporto: quello che detti cambia le task del blocco
+     e scrive il rapporto breve (voce-ui.js) */
+  const sm = nodo('button', 'sesmic', 'sesMic');
+  sm.type = 'button';
+  sm.innerHTML = '<span class="sesmicico" aria-hidden="true"></span><span class="sesmict">Detta cosa hai fatto</span>';
+  pr.appendChild(sm);
+  pr.appendChild(nodo('ul', 'rappunti', 'sesRapPunti'));
   pr.appendChild(nodo('div', 'raptab', 'sesRapTab'));
   pr.appendChild(nodo('p', 'nota', 'sesRapNota'));
   const rt = nodo('textarea', 'commento', 'sesRapTesto');
   rt.rows = 2;
   rt.maxLength = 2000;
-  rt.placeholder = 'scrivi il rapporto… es. 40 outreach e 2 follow up';
+  rt.placeholder = 'oppure scrivilo… es. 40 outreach e 2 follow up';
   pr.appendChild(rt);
   const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva il rapporto');
   rs.type = 'button';
@@ -5703,7 +5718,7 @@ function paintSessione() {
   for (const e of evs) if (e.mancata) ul.appendChild(ghostNode(e.mancata, e.id));
   ul.hidden = !evs.length;
   const puo = t.gws != null && canSchedule(viewKey);
-  $('sesVuoto').hidden = evs.length > 0;
+  $('sesVuoto').hidden = true;
   $('sesVuoto').textContent = t.gws != null ? 'Ancora nessuna task qui.' : 'Nessun evento qui.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
@@ -5746,10 +5761,18 @@ function paintRapporto(t, evs, c) {
   }
   if (!righe.length) tab.appendChild(tabRiga([{ t: 'Nessuna task nel blocco', cls: 'vuota' }]));
   box.appendChild(tab);
-  $('sesRapNota').textContent = ultimo ? '«' + ultimo.testo + '» · ' + fmtTime.format(new Date(ultimo.ora)) : 'Scrivi cosa hai fatto: i pezzi si separano con la virgola o con «e».';
+  /* il rapporto breve, a punti */
+  const pu = $('sesRapPunti');
+  pu.textContent = '';
+  for (const p of (ultimo && ultimo.punti) || []) pu.appendChild(el('li', null, p));
+  if (ultimo && (ultimo.tolte || []).length) pu.appendChild(el('li', 'tolte', 'Non fatte, tornate nella Raccolta: ' + ultimo.tolte.join(', ')));
+  pu.hidden = !pu.children.length;
+  $('sesRapNota').textContent = ultimo ? '«' + ultimo.testo + '» · ' + fmtTime.format(new Date(ultimo.ora)) : '';
+  $('sesRapNota').hidden = !ultimo;
   const ro = !isEditable(k);
   $('sesRapTesto').hidden = ro;
   $('sesRapSalva').hidden = ro;
+  $('sesMic').hidden = ro;
   const ul = $('sesRapVecchi');
   ul.textContent = '';
   for (const v of vecchi.slice(0, -1).reverse()) ul.appendChild(el('li', null, fmtTime.format(new Date(v.ora)) + ' · ' + v.testo));
@@ -5759,6 +5782,8 @@ function salvaRapporto() {
   const k = viewKey, id = sesId;
   const testo = $('sesRapTesto').value.trim();
   if (!testo || !id || !isEditable(k)) return;
+  /* con le chiavi della voce lo scritto fa come il dettato */
+  if (typeof rapportoScritto === 'function' && rapportoScritto(testo)) { $('sesRapTesto').value = ''; return; }
   const i = routineFor(k).findIndex(t => t.id === id);
   if (i < 0) return;
   const evs = childrenOf(k)[i] || [];
@@ -5788,7 +5813,7 @@ $('sesTabR').addEventListener('click', () => { sesPag = 'r'; paintSessione(); })
 function paintNotaModo(scrivi) {
   $('sesNota').hidden = !scrivi;
   $('sesNotaTesto').hidden = scrivi;
-  $('sesNotaEdit').textContent = scrivi ? 'Salva' : 'Modifica';
+  $('sesNotaEdit').textContent = scrivi ? 'Salva' : '✎';
 }
 $('sesNotaEdit').addEventListener('click', () => {
   if ($('sesNota').hidden) {
@@ -6820,6 +6845,11 @@ function paintGiornoStorico(box, k) {
       const rr = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' }, { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' }]);
       if (x.diverso) rr.classList.add('diversa');
       tab.appendChild(rr);
+    }
+    if ((rp.punti || []).length) {
+      const pu = el('ul', 'rappunti');
+      for (const p of rp.punti) pu.appendChild(el('li', null, p));
+      box.appendChild(pu);
     }
     box.appendChild(tab);
     if (rp.testo) box.appendChild(el('p', 'stdiario', '«' + rp.testo + '»'));

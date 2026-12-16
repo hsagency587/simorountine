@@ -55,7 +55,7 @@ function fonteVoce() {
     clienti: CLIENTI.map(c => ({ id: c.id, nome: c.nome })),
     categorie: w.cats.map(c => ({ id: c.id, nome: c.name })),
     routine: w.sess.filter(s => !s.linea).map(s => ({ id: s.id, dow: s.day, nome: s.t, da: s.da, a: s.a, cat: cat(s.cat) })),
-    idee: (typeof ideeVive === 'function' ? ideeVive() : []).slice(0, 5).map(i => ({
+    idee: (typeof ideeVive === 'function' ? ideeVive() : []).slice(0, 15).map(i => ({
       id: i.id, titolo: i.titolo, minuti_fa: Math.round((Date.now() - Date.parse(i.agg || i.creata)) / 60000) })),
     pasti: k => PASTI.map(p => {
       const d = GWDate.pastoDel(cambiDate[k], p.id, tstore.dieta[p.id] || '');
@@ -104,7 +104,7 @@ function promptTrascrizione() {
 /* ----------------------------------------- le copie per Annulla (foto) --- */
 
 function Foto() {
-  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, idea: {}, storia: {} };
+  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, man: {}, idea: {}, storia: {} };
 }
 const copia = v => v == null ? null : JSON.parse(JSON.stringify(v));
 function fotoTask(f, id) {
@@ -171,6 +171,11 @@ function rimettiFoto(f) {
   for (const k of Object.keys(f.rap)) {
     if (f.rap[k]) rapporti[k] = f.rap[k]; else delete rapporti[k];
     writeStore(RAPPORTI_KEY, rapporti);
+    segnaLog(k);
+  }
+  for (const k of Object.keys(f.man || {})) {
+    if (f.man[k]) mancate[k] = f.man[k]; else delete mancate[k];
+    writeStore(MANCATE_KEY, mancate);
     segnaLog(k);
   }
   for (const id of Object.keys(f.idea)) if (typeof rimettiIdea === 'function') rimettiIdea(id, f.idea[id]);
@@ -341,18 +346,34 @@ function eseguiAzione(a, f, frase) {
       const bl = (a.tappe_id || []).length ? a.tappe_id.map(id => bloccoDa(k, id)).filter(Boolean) : bloccoRapporto(k);
       if (!bl.length) return { errore: 'nessun blocco per il rapporto' };
       if (!(k in f.rap)) f.rap[k] = copia(rapporti[k] || null);
-      const figli = childrenOf(k);
-      const previsto = [];
-      for (const b of bl) for (const e of figli[b.i] || []) if (e.task) previsto.push(e.task);
+      const esito = rapportoNelBlocco(k, bl, a, f);
       const ora = new Date().toISOString();
       const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid), ora: ora,
-                  previsto: GWRegistro.previsto(previsto),
-                  fatto: a.fatto.map(x => ({ nome: String(x.nome).trim(), q: Number.isInteger(x.q) && x.q > 0 ? x.q : 1 })),
-                  testo: frase, agg: ora, voce: true };
+                  previsto: esito.previsto, fatto: esito.fatto, testo: frase, agg: ora, voce: true };
+      const punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, 8);
+      if (punti.length) r.punti = punti;
+      if (esito.tolte.length) r.tolte = esito.tolte;
       rapporti[k] = (rapporti[k] || []).concat([r]);
       writeStore(RAPPORTI_KEY, rapporti);
       segnaLog(k);
-      return { dice: 'rapporto ' + bl.map(b => b.nome).join(', '), blocco: { k: k, sid: bl[0].id } };
+      return { dice: 'rapporto ' + bl.map(b => b.nome).join(', ') + (esito.tolte.length ? ' · tolte: ' + esito.tolte.join(', ') : ''),
+               blocco: { k: k, sid: bl[0].id }, rapporto: { k: k, sid: bl[0].id } };
+    }
+    case 'idea_task': {
+      if (!(a.idea_id in f.idea)) f.idea[a.idea_id] = copia(ideaDi(a.idea_id));
+      const b = a.giorno ? bloccoDa(a.giorno, a.tappa_id) : null;
+      const r = ideaDiventaTask(a.idea_id, b ? { k: a.giorno, g: b.gws } : null);
+      if (!r) return { errore: 'idea che non c\'e\'' };
+      f.task[r.x.id] = null;
+      return { dice: 'task dall\'idea: ' + r.x.nome, blocco: b ? { k: a.giorno, sid: b.id } : null };
+    }
+    case 'chiudi_idea': {
+      const i = ideaDi(a.idea_id);
+      if (!i) return { errore: 'idea che non c\'e\'' };
+      if (!(a.idea_id in f.idea)) f.idea[a.idea_id] = copia(i);
+      idee[a.idea_id] = { id: a.idea_id, tolto: true, agg: new Date().toISOString() };
+      segnaIdea(a.idea_id);
+      return { dice: 'idea chiusa: ' + i.titolo };
     }
     case 'idea': {
       const i = creaIdea(a, frase);
@@ -371,6 +392,70 @@ function eseguiAzione(a, f, frase) {
     }
   }
   return { errore: 'azione non eseguita' };
+}
+
+/* Il rapporto dentro il blocco (Simone, mercoledi' 16 dicembre 2026):
+   - le task nominate restano, spuntate, col numero fatto davvero;
+   - una task nominata che sta nella Raccolta (o in un altro giorno) entra nel
+     blocco, spuntata;
+   - una cosa fatta che non e' una task diventa una task nuova, spuntata;
+   - le task del blocco non nominate e non ancora fatte escono: tornano nella
+     Raccolta e il giorno le ricorda come mancate (riga grigia; domani sono fra
+     le «rimaste ieri»).
+   Un giorno chiuso alle spunte non cambia: resta solo il registro.
+   Torna { previsto, fatto, tolte }. */
+function rapportoNelBlocco(k, bl, a, f) {
+  const figli = childrenOf(k);
+  const nel = [];
+  for (const b of bl) for (const e of figli[b.i] || []) if (e.task && !e.task.evento) nel.push({ x: e.task, g: routineFor(k)[b.i].gws });
+  const previsto = GWRegistro.previsto(nel.map(o => o.x));
+  const qDi = v => Number.isInteger(v) && v > 0 && v <= GWQuantita.MAX ? v : null;
+  const fatto = [], tolte = [];
+  if (!isEditable(k)) {
+    for (const v of a.fatto) fatto.push({ nome: String(v.nome).trim(), q: qDi(v.q) || 1 });
+    return { previsto: previsto, fatto: fatto, tolte: tolte };
+  }
+  const casa = bl[0];
+  const g0 = routineFor(k)[casa.i].gws;
+  const nominate = new Set();
+  for (const v of a.fatto) {
+    const q = qDi(v.q);
+    let x = v.task_id ? findTask(v.task_id) : null;
+    if (x && x.evento) x = null;
+    if (x && nominate.has(x.id)) continue;
+    if (x) {
+      fotoTask(f, x.id); fotoSpunte(f, x);
+      const dentro = nel.find(o => o.x.id === x.id);
+      let g = dentro ? dentro.g : g0;
+      if (!dentro) mettiIn(x, { k: k, g: g0, nome: casa.nome });
+      if (q) x.qFatto = q; else delete x.qFatto;
+      setCheck(k, chiaveTask(x, g), true);
+    } else {
+      x = nuovaTask(String(v.nome).trim().slice(0, 120), k, g0);
+      if (!x) continue;
+      f.task[x.id] = null;
+      if (q) { x.q = q; x.qFatto = q; }
+      setCheck(k, chiaveTask(x, g0), true);
+    }
+    nominate.add(x.id);
+    fatto.push({ nome: x.nome, q: q || 1 });
+  }
+  const spunte = dayChecks(k);
+  const fuori = nel.filter(o => !nominate.has(o.x.id) && !spunte[chiaveTask(o.x, o.g)]);
+  if (fuori.length) {
+    if (!(k in f.man)) f.man[k] = copia(mancate[k] || null);
+    for (const o of fuori) {
+      fotoTask(f, o.x.id); fotoSpunte(f, o.x);
+      togliSpunte(o.x);
+      if (!mancate[k]) mancate[k] = [];
+      mancate[k].push({ id: o.x.id, nome: o.x.nome, rank: o.x.rank, gws: [o.g] });
+      o.x.giorno = null; o.x.gws = null; delete o.x.fatta;
+      tolte.push(o.x.nome);
+    }
+    writeStore(MANCATE_KEY, mancate);
+  }
+  touch();
+  return { previsto: previsto, fatto: fatto, tolte: tolte };
 }
 
 /* Il testo del banner: «Fatto: 2 task su domani · idea: Sito». */
@@ -448,11 +533,11 @@ function annullaDettato(k, id) {
 
 /* testo → azioni → controlli → esecuzione → banner → registro. Torna
    { stato: 'ok'|'domanda'|'niente'|'errore', errore? } */
-async function eseguiFrase(frase, origine) {
+async function eseguiFrase(frase, origine, opz) {
   const chiaveA = leggiLS(ANTH_KEY);
   if (!chiaveA) return { stato: 'errore', errore: 'chiavi' };
   const oggi = dayKey(today());
-  const ctx = GWVoce.contesto(fonteVoce(), frase);
+  const ctx = GWVoce.contesto(fonteVoce(), frase, opz);
   const r = await GWVoce.capisci({ chiave: chiaveA, modello: modelloScelto(), contesto: ctx, frase: frase });
   if (!r.ok) return { stato: 'errore', errore: r.errore };
   const ctl = GWVoce.controlla(r.azioni, ctxControlli(oggi));
@@ -480,6 +565,8 @@ async function eseguiFrase(frase, origine) {
     if (typeof paintIdee === 'function') paintIdee();
     if (typeof paintStorie === 'function') paintStorie();
     illumina(esiti.map(e => e.blocco));
+    const rap = esiti.find(e => e.rapporto);
+    if (rap && typeof paintSessione === 'function' && sesId && rap.rapporto.k === viewKey) paintSessione();
   }
   const no = ctl.scartate.length ? ' · ' + ctl.scartate.length + ' non fatta: ' + ctl.scartate.map(s => s.motivo).join('; ') : '';
   if (domande.length && !esiti.length) {
@@ -510,11 +597,12 @@ async function rileggiAttesa() {
 }
 
 /* Un audio nuovo: subito in IndexedDB, poi si lavora. */
-async function nuovoAudio(blob, origine) {
+async function nuovoAudio(blob, origine, sessione) {
   const id = GWVoce.nuovoId(dayKey(today()), 'a');
   const c = GWVoce.controllaAudio(blob.size);
   const x = { id: id, audio: blob, tipo: blob.type || 'audio/webm', byte: blob.size, quando: new Date().toISOString(),
               origine: origine || 'mic', stato: c.ok ? 'attesa' : 'grande' };
+  if (sessione) x.sessione = sessione;
   try { await GWVoce.audio.metti(x); } catch (e) { /* senza IndexedDB si prova lo stesso */ }
   await rileggiAttesa();
   if (!c.ok) { avvisoGrande(x); return; }
@@ -568,7 +656,7 @@ async function lavora(x) {
       rec.testo = t.testo; rec.errore = '';
       await GWVoce.audio.metti(rec).catch(() => {});
     }
-    const r = await eseguiFrase(rec.testo, rec.origine);
+    const r = await eseguiFrase(rec.testo, rec.origine, rec.sessione ? { sessione: rec.sessione } : undefined);
     if (r.stato === 'errore') {
       rec.stato = 'attesa'; rec.errore = r.errore; rec.tentativi = (rec.tentativi || 0) + 1;
       await GWVoce.audio.metti(rec).catch(() => {});
@@ -643,9 +731,14 @@ function statoVoce() {
 
 /* ------------------------------------------------------ il microfono --- */
 
+/* l'icona del microfono, a linee: prende il colore del tasto */
+const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
+
 let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream } */
 
 function paintMic() {
+  paintMicSessione();
   const m = $('mic');
   if (!m) return;
   m.classList.toggle('registra', !!reg);
@@ -661,7 +754,7 @@ function paintMic() {
   }
 }
 
-async function avviaMic() {
+async function avviaMic(sessione) {
   if (reg) { fermaMic(); return; }
   if (!navigator.mediaDevices || !window.MediaRecorder) { mostraUndo('Questo browser non registra l\'audio.', null, null, 6000); return; }
   let stream;
@@ -670,7 +763,7 @@ async function avviaMic() {
   const tipi = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const tipo = tipi.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
-  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null };
+  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null, sessione: sessione || null };
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) reg && reg.pezzi.push(ev.data); };
   rec.onstop = () => {
     const r = reg;
@@ -680,7 +773,7 @@ async function avviaMic() {
     if (r.lock) r.lock.release().catch(() => {});
     paintMic();
     const blob = new Blob(r.pezzi, { type: rec.mimeType || tipo || 'audio/webm' });
-    if (blob.size > 0) nuovoAudio(blob, 'mic');
+    if (blob.size > 0) nuovoAudio(blob, r.sessione ? 'sessione' : 'mic', r.sessione);
   };
   rec.start(1000);
   reg.timer = setInterval(paintMic, 500);
@@ -688,6 +781,47 @@ async function avviaMic() {
   try { if (navigator.wakeLock) reg.lock = await navigator.wakeLock.request('screen'); } catch (e) { /* niente */ }
   paintMic();
 }
+/* Il microfono dentro la linguetta Rapporto della sessione: quello che detti
+   e' il rapporto di quella sessione (rapportoNelBlocco). */
+function sessioneAperta() {
+  if (typeof sesId === 'undefined' || !sesId) return null;
+  /* sesId e' l'id della tappa del giorno; al modello va l'id del blocco */
+  const b = blocchiDi(viewKey).find(x => x.tid === sesId);
+  return b ? { giorno: viewKey, tappa_id: b.id, nome: b.nome } : null;
+}
+function paintMicSessione() {
+  const b = $('sesMic');
+  if (!b) return;
+  const mio = !!(reg && reg.sessione);
+  b.classList.toggle('registra', mio);
+  b.classList.toggle('lavora', !reg && lavorando);
+  b.disabled = !!reg && !mio;
+  const t = b.querySelector('.sesmict');
+  if (mio) {
+    const s = Math.floor((Date.now() - reg.inizio) / 1000);
+    t.textContent = 'Ferma · ' + Math.floor(s / 60) + ':' + pad(s % 60);
+  } else t.textContent = lavorando ? 'Lavoro…' : 'Detta cosa hai fatto';
+}
+function avviaMicSessione() {
+  if (reg) { if (reg.sessione) fermaMic(); return; }
+  const s = sessioneAperta();
+  if (!s) return;
+  avviaMic(s);
+}
+
+/* Il rapporto scritto nella sessione, con le chiavi: va al modello come il
+   dettato. Senza chiavi torna false e resta il rapporto semplice. */
+function rapportoScritto(testo) {
+  if (!leggiLS(ANTH_KEY)) return false;
+  const s = sessioneAperta();
+  if (!s) return false;
+  lavorando = true; paintMic();
+  eseguiFrase(testo, 'scritto', { sessione: s }).then(r => {
+    if (r.stato === 'errore') mostraUndo('Rapporto non eseguito (' + spiegaErrore(r.errore) + ').', null, null, 8000);
+  }).finally(() => { lavorando = false; paintMic(); });
+  return true;
+}
+
 function fermaMic() {
   if (reg && reg.rec.state !== 'inactive') reg.rec.stop();
 }
@@ -698,8 +832,8 @@ function creaMic() {
   m.id = 'mic';
   m.className = 'mic';
   m.setAttribute('popover', 'manual');
-  m.innerHTML = '<span class="micico" aria-hidden="true">🎙</span><span class="mict"></span>';
-  m.addEventListener('click', avviaMic);
+  m.innerHTML = '<span class="micico" aria-hidden="true">' + MIC_SVG + '</span><span class="mict"></span>';
+  m.addEventListener('click', () => avviaMic());
   document.body.appendChild(m);
   if (typeof m.showPopover === 'function') { try { m.showPopover(); } catch (e) { /* niente */ } }
   paintMic();
@@ -760,6 +894,10 @@ async function dalCondividi() {
 /* ------------------------------------------------------------- avvio --- */
 
 creaMic();
+if ($('sesMic')) {
+  $('sesMic').querySelector('.sesmicico').innerHTML = MIC_SVG;
+  $('sesMic').addEventListener('click', avviaMicSessione);
+}
 agganciaImpostazioni();
 rileggiAttesa().then(() => { dalCondividi(); setTimeout(() => riprovaAttesa(false), 3000); });
 window.addEventListener('online', () => riprovaAttesa(false));
