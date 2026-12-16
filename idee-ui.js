@@ -7,7 +7,7 @@
 
 const IDEE_KEY = 'gwork-idee-v1';
 let idee = readStore(IDEE_KEY);             /* id → idea (anche le tolte, 30 giorni) */
-let ideaAperta = null, ideeTesto = '', ideeScelti = [], ideeSel = new Set(), ideaOriginale = false;
+let ideaAperta = null, ideeTesto = '', ideeSel = new Set(), ideaOriginale = false;
 
 const ideeMensile = new GWFile.Mensile({
   prefisso: 'ideas/', radice: 'idee', deposito: deposito,
@@ -76,7 +76,7 @@ function paintIdee() {
   if (!box || !document.body.classList.contains('vistaidee')) return;
   box.textContent = '';
   const tutte = ideeVive();
-  const lista = GWIdee.cerca(tutte, ideeTesto, ideeScelti);
+  const lista = GWIdee.cerca(tutte, ideeTesto);
   const stretto = !nelLargo();
   if (ideaAperta && !ideaDi(ideaAperta)) ideaAperta = null;
 
@@ -126,7 +126,7 @@ function paintListaIdee(box, tutte) {
   const ul = box.querySelector('.ideelista');
   if (!ul) return;
   ul.textContent = '';
-  const lista = GWIdee.cerca(tutte, ideeTesto, ideeScelti);
+  const lista = GWIdee.cerca(tutte, ideeTesto);
   if (!lista.length && tutte.length) ul.appendChild(el('li', 'nota', 'Nessuna idea trovata.'));
   for (const i of lista) {
     const li = el('li', 'idearow' + (i.id === ideaAperta ? ' on' : ''));

@@ -111,8 +111,32 @@
     return (tasks || []).map(x => ({ task: x.id, nome: x.nome, q: x.q || 1 }));
   }
 
-  /* Le righe Previsto → Fatto, unite per nome (senza maiuscole e accenti) */
+  /* senza maiuscole e accenti */
   const norma = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+  /* Un testo diviso a frasi: a capo, punto e virgola, punto seguito da spazio.
+     Via il punto in fondo, via i pezzi vuoti. */
+  const frasi = t => String(t || '').split(/\n+|;\s*|\.\s+/)
+    .map(p => p.trim().replace(/\.+$/, '').trim()).filter(Boolean);
+
+  /* I punti di un rapporto: la fonte sola per la sessione, il workout, lo
+     Storico, la ricerca e «Scarica .md». Al massimo 5 righe.
+     - i punti scritti dal modello; se mancano, il testo diviso a frasi (nel
+       workout la nota);
+     - workout con la scheda seguita: «Scheda seguita» in testa;
+     - workout con la scheda non seguita e niente da dire: «Scheda non seguita». */
+  const MAX_PUNTI = 5;
+  function puntiDi(rp) {
+    if (!rp) return [];
+    const w = rp.workout || null;
+    let p = (Array.isArray(rp.punti) ? rp.punti : []).map(x => String(x || '').trim()).filter(Boolean);
+    if (!p.length) p = frasi(w ? w.nota : rp.testo);
+    if (w && w.seguita === true && !p.some(x => norma(x).indexOf('scheda seguita') >= 0)) p = ['Scheda seguita'].concat(p);
+    if (w && w.seguita === false && !p.length) p = ['Scheda non seguita'];
+    return p.slice(0, MAX_PUNTI);
+  }
+
+  /* PROVVISORIO: serve ancora alla tabella vecchia, si toglie con lei */
   function confronto(r) {
     const righe = [];
     const per = new Map();
@@ -131,7 +155,7 @@
     return righe;
   }
 
-  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, confronto, norma };
+  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, confronto, norma, frasi, puntiDi, MAX_PUNTI };
   root.GWRegistro = GWRegistro;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWRegistro;
 })(typeof window !== 'undefined' ? window : globalThis);

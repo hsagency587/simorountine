@@ -6720,7 +6720,7 @@ function paintStorico() {
       const sd = el('details', 'stsettd');
       sd.open = stAperte.has(lun);
       sd.addEventListener('toggle', () => { if (sd.open) stAperte.add(lun); else stAperte.delete(lun); });
-      sd.appendChild(el('summary', 'stsettt', GWStorico.riga({ da: lun, a: GWStorico.domenica(lun), voto: null, percentuale: null, numeri: [] }).titolo));
+      sd.appendChild(el('summary', 'stsettt', GWStorico.titolo(lun)));
       lista = el('ul', 'stlista');
       sd.appendChild(lista);
       ul.appendChild(sd);

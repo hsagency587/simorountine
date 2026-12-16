@@ -6,7 +6,7 @@
 
 const STORIE_KEY = 'gwork-storie-v1';
 let storieDati = (() => { const v = readStore(STORIE_KEY); return { indice: Array.isArray(v.indice) ? v.indice : [], testi: v.testi && typeof v.testi === 'object' ? v.testi : {} }; })();
-let storiaAperta = null, storieFiltro = 'tutte', storieTesto = '';
+let storiaAperta = null, storieTesto = '';
 const salvaStorieLocale = () => writeStore(STORIE_KEY, storieDati);
 
 const storie = new GWStorie.Storie({
@@ -202,7 +202,7 @@ function paintListaStorie(box) {
   const ul = box.querySelector('.storielista');
   if (!ul) return;
   ul.textContent = '';
-  const l = GWStorie.filtra(storieDati.indice, storieFiltro, storieTesto, id => storieDati.testi[id]);
+  const l = GWStorie.filtra(storieDati.indice, 'tutte', storieTesto, id => storieDati.testi[id]);
   if (!l.length && storieDati.indice.some(v => !v.tolto)) ul.appendChild(el('li', 'nota', 'Nessuna storia trovata.'));
   for (const v of l) {
     const li = el('li', 'idearow' + (v.id === storiaAperta ? ' on' : ''));

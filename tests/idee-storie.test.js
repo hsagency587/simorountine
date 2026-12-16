@@ -8,12 +8,13 @@ const F = require('../gw-file.js');
 const I = require('../gw-idee.js');
 const S = require('../gw-storie.js');
 const ST = require('../gw-storico.js');
+const R = require('../gw-registro.js');
 
-test('idee: crea, aggiungi senza perdere l\'originale, cerca senza accenti, filtri per uso', () => {
+test('idee: crea, aggiungi senza perdere l\'originale, cerca senza accenti nel titolo e nel testo', () => {
   const d = new Date(2026, 11, 16, 15, 10);
   const a = I.crea({ titolo: 'Sito personale', testo_ordinato: 'Voglio un sito mio.', progetto: 'Sito', tag: ['web', '#Web', 'brand'], punti: ['Comprare il dominio'] }, 'voglio un sito mio eh', d);
   assert.ok(a.id.startsWith('2026-12-16-'));
-  assert.deepEqual(a.tag, ['web', 'brand']);
+  assert.ok(!('tag' in a) && !('progetto' in a), 'progetto e tag non si creano piu\'');
   assert.equal(a.punti[0].testo, 'Comprare il dominio');
   const b = I.aggiungi(a, { aggiunta_ordinata: 'Con una pagina per la città.', punti: ['Scrivere la pagina'] }, 'con una pagina per la citta', d);
   assert.match(b.testo_originale, /voglio un sito mio eh\n\ncon una pagina/);
@@ -23,12 +24,14 @@ test('idee: crea, aggiungi senza perdere l\'originale, cerca senza accenti, filt
   const l = I.vive(m);
   assert.equal(l.length, 2);
   assert.equal(I.cerca(l, 'CITTA').length, 2);
-  assert.equal(I.cerca(l, '', [{ tipo: 'progetto', nome: 'sito' }]).length, 1);
-  assert.equal(I.cerca(l, '', [{ tipo: 'tag', nome: 'brand' }, { tipo: 'progetto', nome: 'Scrittura' }]).length, 1);
-  const f = I.filtri(l, d);
-  assert.equal(f[0].tipo, 'progetto');
-  assert.equal(f.find(x => x.tipo === 'tag').nome, 'brand');   // usato 2 volte
-  assert.match(I.perClaude([b]), /## Sito personale[\s\S]*- Scrivere la pagina/);
+  assert.equal(I.cerca(l, '').length, 2);
+  assert.equal(I.cerca(l, 'libro').length, 1);
+  assert.equal(I.cerca(l, 'Scrittura').length, 0, 'il progetto non si cerca piu\'');
+  assert.equal(typeof I.filtri, 'undefined');
+  const vecchia = Object.assign({}, b, { progetto: 'Sito', tag: ['web'] });
+  const md = I.perClaude([vecchia]);
+  assert.match(md, /## Sito personale[\s\S]*- Scrivere la pagina/);
+  assert.ok(!/progetto|tag:/.test(md), '«Copia per Claude» non stampa progetto e tag');
 });
 
 test('storie: pagine in fondo con il segno, parole, filtri', () => {
@@ -93,24 +96,57 @@ test('storie: salvate cifrate, unite con l\'altra copia, la piu\' recente vince'
   assert.equal(dec.storie.length, 2);
 });
 
-test('storico: ricerca nei rapporti e totali della settimana', () => {
+test('storico: la ricerca guarda punti, nota del workout, testo e cose fatte; il nome della settimana', () => {
   const rapporti = {
     '2026-12-14': [{ id: 'r1', testo: 'fatti 40 outreach e il Loom', fatto: [{ nome: 'Outreach', q: 40 }, { nome: 'Loom', q: 1 }] }],
-    '2026-12-16': [{ id: 'r2', testo: 'follow up', fatto: [{ nome: 'Outreach', q: 100 }, { nome: 'Loom', q: 8 }] }],
+    '2026-12-16': [{ id: 'r2', testo: 'follow up', fatto: [{ nome: 'Outreach', q: 100 }, { nome: 'Loom', q: 8 }] },
+                   { id: 'r4', testo: 'frase grezza', punti: ['Microaudit per il dentista', 'Fattura fatta'], fatto: [] },
+                   { id: 'r5', testo: 'ho fatto la scheda ma', fatto: [], workout: { scheda: 'Gambe', seguita: false, nota: 'Squat: solo 3 serie. Affondi saltati', esercizi: [] } }],
     '2026-12-22': [{ id: 'r3', testo: 'altra settimana', fatto: [{ nome: 'Outreach', q: 5 }] }]
   };
   const h = ST.cerca(rapporti, 'OUTREACH');
   assert.deepEqual(h.map(x => x.k), ['2026-12-22', '2026-12-16', '2026-12-14']);
   assert.deepEqual(h[2].pezzi.filter(p => p.si).map(p => p.t), ['outreach']);
-  const s = ST.settimana({
-    diario: { '2026-12-14': { voto: 7 }, '2026-12-15': { voto: 7.4 }, '2026-12-16': { voto: 9 } },
-    records: { '2026-12-14': { fatte: 8, totale: 10 }, '2026-12-15': { fatte: 5, totale: 6 } },
-    rapporti: rapporti, chiuso: k => k !== '2026-12-16'
-  }, '2026-12-17');
-  assert.equal(s.da, '2026-12-14');
-  assert.equal(s.a, '2026-12-20');
-  assert.equal(s.voto, 7.2);                 // solo i giorni chiusi
-  assert.equal(s.percentuale, 81);           // 13/16
-  assert.deepEqual(s.numeri, [{ nome: 'Outreach', q: 140 }, { nome: 'Loom', q: 9 }]);
-  assert.deepEqual(ST.riga(s), { titolo: 'Settimana 14–20 dic', testo: 'voto 7,2 · 81% · Outreach 140 · Loom 9' });
+  /* nei punti */
+  const p = ST.cerca(rapporti, 'microaudit');
+  assert.equal(p.length, 1);
+  assert.equal(p[0].r.id, 'r4');
+  assert.equal(p[0].dove, 'punto');
+  assert.deepEqual(p[0].pezzi.filter(x => x.si).map(x => x.t), ['Microaudit']);
+  /* nella nota del workout (qui e' anche un punto: la nota divisa a frasi) */
+  const w = ST.cerca(rapporti, 'affondi');
+  assert.equal(w.length, 1);
+  assert.equal(w[0].r.id, 'r5');
+  assert.equal(w[0].pezzi.map(x => x.t).join(''), 'Affondi saltati');
+  /* la data di partenza */
+  assert.deepEqual(ST.cerca(rapporti, 'outreach', '2026-12-20').map(x => x.k), ['2026-12-22']);
+  assert.equal(ST.cerca(rapporti, '  ').length, 0);
+  /* il nome della settimana, senza la parola «Settimana» */
+  assert.equal(ST.titolo('2026-12-17'), '14–20 dic');
+  assert.equal(ST.titolo('2026-12-14'), '14–20 dic');
+  assert.equal(ST.titolo('2026-12-02'), '30 nov–6 dic');
+  assert.equal(ST.giornoBreve('2026-12-16'), 'mer 16 dic');
+  assert.equal(typeof ST.settimana, 'undefined');
+  assert.equal(typeof ST.riga, 'undefined');
+});
+
+test('rapporto: i punti da una fonte sola (GWRegistro.puntiDi), al massimo 5', () => {
+  /* 1. i punti scritti dal modello, puliti */
+  assert.deepEqual(R.puntiDi({ punti: [' 2 follow up fatti ', '', '40 outreach'], testo: 'frase grezza' }), ['2 follow up fatti', '40 outreach']);
+  /* 1b. senza punti: il testo diviso a frasi, senza il punto in fondo */
+  assert.deepEqual(R.puntiDi({ testo: 'Fatti 40 outreach. Poi il Loom; niente altro.\nFine.' }), ['Fatti 40 outreach', 'Poi il Loom', 'niente altro', 'Fine']);
+  /* 2. workout con la scheda seguita: «Scheda seguita» in testa, una volta sola */
+  assert.deepEqual(R.puntiDi({ testo: 'ho seguito la scheda', workout: { seguita: true, nota: '' } }), ['Scheda seguita']);
+  assert.deepEqual(R.puntiDi({ workout: { seguita: true, nota: 'Gambe pesanti.' } }), ['Scheda seguita', 'Gambe pesanti']);
+  assert.deepEqual(R.puntiDi({ punti: ['Scheda seguita tutta'], workout: { seguita: true } }), ['Scheda seguita tutta']);
+  /* 3. workout con la scheda non seguita: quello che e' cambiato, o «Scheda non seguita» */
+  assert.deepEqual(R.puntiDi({ testo: 'x', workout: { seguita: false, nota: 'Squat: solo 3 serie.' } }), ['Squat: solo 3 serie']);
+  assert.deepEqual(R.puntiDi({ testo: 'x', workout: { seguita: false, nota: '' } }), ['Scheda non seguita']);
+  /* la nota scritta senza chiavi (seguita non si sa) */
+  assert.deepEqual(R.puntiDi({ testo: 'gambe pesanti oggi', workout: { seguita: null, nota: 'gambe pesanti oggi' } }), ['gambe pesanti oggi']);
+  /* 4. al massimo 5 */
+  assert.equal(R.puntiDi({ punti: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }).length, 5);
+  assert.deepEqual(R.puntiDi({ punti: ['a', 'b', 'c', 'd', 'e'], workout: { seguita: true } }), ['Scheda seguita', 'a', 'b', 'c', 'd']);
+  assert.deepEqual(R.puntiDi(null), []);
+  assert.deepEqual(R.puntiDi({}), []);
 });
