@@ -2094,7 +2094,14 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .tr{height:26px;font-size:15px;gap:8px}
 .tnome{color:var(--text);font-weight:500}
 .tr.fatta .tnome{opacity:.55}
-.tpal{width:16px;height:16px}
+/* niente pallini: la task ha la linea verticale sottile, del colore della sessione,
+   come prima del Rilascio A; la linea resta il punto da toccare per spuntare */
+.tpal{width:3px;height:16px;border:0;border-radius:2px;background:currentColor;opacity:.5}
+.tpal::before{left:-16px;top:-8px;width:36px;height:32px}
+.tr.fatta .tpal{background:currentColor;opacity:.2}
+.tpal.spenta{background:none;width:0;border-left:2px dashed currentColor;border-radius:0;opacity:.35}
+.trs .tpal{width:3px;height:22px}
+.trs .tpal::before{left:-16px;top:-5px}
 .tcli{font-size:12.5px}
 .tq{font-size:14px;color:var(--text)}
 .tfr{height:26px;font-size:15px}
