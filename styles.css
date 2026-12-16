@@ -1891,6 +1891,8 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .sestabs{display:flex;gap:6px;margin:6px 0 4px}
 .sestabs .chip{min-height:32px;padding:0 12px;font-size:12.5px}
 #sessione .seslista{max-height:48vh;overflow-y:auto;margin:4px 0 0;padding:0;list-style:none}
+/* la lista della sessione ha gia' la linea delle task: via il binario grigio di .evs, sarebbe una seconda linea */
+.seslista::before{content:none}
 /* le task nella sessione: righe da 40 px; una sopra l'altra fanno una linea
    verticale continua, del colore della sessione */
 .trs{height:auto;min-height:40px;margin:0;padding:2px 0 2px 9px;border-left:3px solid var(--kd);border-radius:0;

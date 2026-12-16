@@ -192,8 +192,10 @@ with sync_playwright() as p:
                prima: !!tq && !!qb && tq.getBoundingClientRect().right <= qb.getBoundingClientRect().left + 1, previsto: r.querySelector('.qn').textContent,
                spunta: [Math.round(p.width), Math.round(p.height)], meno: mis(r.querySelector('.qb')), num: mis(r.querySelector('.qn')), more: mis(r.querySelector('.more')),
                mancata: m ? m.innerText.replace(/\\s+/g, ' ').trim() : '', mancataLinea: m ? getComputedStyle(m).borderLeftStyle : '',
-               vecchia: !!document.querySelector('#sesLista .ev.task.mancata'), colore: document.getElementById('sesLista').className }; }''', info)
+               vecchia: !!document.querySelector('#sesLista .ev.task.mancata'), colore: document.getElementById('sesLista').className,
+               binario: getComputedStyle(document.getElementById('sesLista'), '::before').content }; }''', info)
     controlla(ses['alto'] >= 40 and ses['linea'] == ['3px', 'solid'], 'nella sessione le task sono righe da 40 px con la linea verticale: ' + json.dumps([ses['alto'], ses['linea']]))
+    controlla(ses['binario'] == 'none', 'nella sessione la linea e\' una sola: niente seconda linea grigia accanto (' + ses['binario'] + ')')
     controlla(ses['fatto'] == '40/' and ses['grassetto'] == '40' and ses['prima'] and ses['previsto'] == '20', 'il numero fatto si legge accanto ai bottoni: «40/» [− 20 +]')
     controlla(ses['spunta'][0] >= 40 and ses['spunta'][1] >= 40 and ses['meno'] == [34, 32] and ses['num'][1] == 32 and ses['more'] == [36, 36],
               'i tocchi nella sessione: spunta %s, − %s, ⋯ %s' % (ses['spunta'], ses['meno'], ses['more']))
