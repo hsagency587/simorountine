@@ -1240,13 +1240,11 @@ function schedaDi(t, k) {
 const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
 
-/* Il blocco del workout ha una scheda quel giorno? Serve il nome nel piano e
-   la scheda scritta (il Wing Chun, o un «Workout 1» senza nome, non ce
-   l'hanno): senza, il rapporto di quel blocco e' a punti, come in una
-   sessione senza task. */
+/* Il blocco del workout ha una scheda quel giorno (un nome nel piano)? Un
+   «Workout 1» o un «Wing Chun» senza scheda non ce l'ha: il rapporto di quel
+   blocco e' a punti, come in una sessione senza task. */
 function haScheda(k, slot) {
-  const n = slot != null ? workoutDi(k, slot) : '';
-  return !!(n && tstore.wk && tstore.wk.schede && tstore.wk.schede[n]);
+  return slot != null && !!workoutDi(k, slot);
 }
 
 /* quanti esercizi ha la scheda di quel workout */
@@ -5636,19 +5634,23 @@ const dlgSes = (() => {
 
   /* la nota: testo fisso, piccolo, con la matita sulla stessa riga (si scrive
      solo con la matita). Nella stessa riga, a destra, «Dalla Raccolta» (nel
-     workout «Apri il workout»): una riga sola invece di due. */
+     workout «Apri il workout»): una riga sola invece di due. I bottoni stanno
+     prima del testo e a destra (float): una nota lunga gli gira intorno e
+     sotto di loro torna larga quanto la finestra. */
   const nh = nodo('div', 'sesnota-head', 'sesNotaRiga');
-  nh.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
+  const naz = nodo('span', 'sesnota-az');
   const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', '✎');
   ne.setAttribute('aria-label', 'Modifica la nota');
   ne.type = 'button';
-  nh.appendChild(ne);
+  naz.appendChild(ne);
   const piu = nodo('button', 'btn piccolo', 'sesPiu', 'Dalla Raccolta');
   piu.type = 'button';
   const sch = nodo('button', 'btn piccolo', 'sesScheda', 'Apri il workout');
   sch.type = 'button';
-  nh.appendChild(piu);
-  nh.appendChild(sch);
+  naz.appendChild(piu);
+  naz.appendChild(sch);
+  nh.appendChild(naz);
+  nh.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   pt.appendChild(nh);
   const ta = nodo('textarea', 'commento', 'sesNota');
   ta.rows = 4;
@@ -5838,14 +5840,11 @@ function paintSessione() {
 }
 
 /* Il nome di un rapporto, per lo Storico e per «Scarica .md»: nel workout la
-   scheda; altrimenti i blocchi del rapporto, uniti con « + ». Un blocco del
-   workout senza scheda scritta ha il nome del piano («Wing Chun»), come
-   quando e' solo segnato fatto. */
+   scheda; altrimenti i blocchi del rapporto, uniti con « + ». */
 function nomeRapporto(rp, k) {
   if (rp.workout && rp.workout.scheda) return rp.workout.scheda;
   const r = routineFor(k);
-  const nome = t => (t.slot != null && mostra.w && workoutDi(k, t.slot)) || nomeTappa(t);
-  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nome(t) : ''; })
+  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
     .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i);
   return nomi.join(' + ') || 'Rapporto';
 }
@@ -6999,7 +6998,7 @@ function paintStorico() {
   riempiSettimane(ul);
   /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
      possono restare aperti; la pagina non si sposta (overflow-anchor:none su
-     .stsettimane: se no Chrome la sposta quando la cima del giorno e' sopra
+     #storicoVista: se no Chrome la sposta quando la cima del giorno e' sopra
      lo schermo) */
   const tocca = ev => {
     const li = ev.target.closest('li.stg[data-k]');

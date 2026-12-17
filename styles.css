@@ -1672,10 +1672,13 @@ body.settimana .foot-row{margin-top:0}
 #sessione .seslab{margin-top:var(--s3);margin-bottom:var(--s1)}
 /* la riga della nota: testo, matita e a destra «Dalla Raccolta» / «Apri il
    workout» (32 px). La matita e la prima riga del testo stanno al centro
-   dei bottoni; una nota lunga scende sotto, i bottoni restano in alto */
-#sessione .sesnota-head{margin-top:var(--s2);min-height:32px}
-#sessione .sesnota-head .btn{flex:0 0 auto;white-space:nowrap;background:none}
-#sessione .sesnota-head .sesnota-edit{margin-top:5px}
+   dei bottoni; una nota lunga gira intorno ai bottoni (float) e sotto torna
+   larga quanto la finestra */
+#sessione .sesnota-head{display:flow-root;margin-top:var(--s2);min-height:32px}
+#sessione .sesnota-head[hidden]{display:none}
+#sessione .sesnota-az{float:right;display:flex;align-items:center;gap:8px;margin:0 0 0 8px}
+#sessione .sesnota-az .btn{flex:0 0 auto;white-space:nowrap;background:none}
+#sessione .sesnota-az .sesnota-edit{margin-left:0}
 #sessione .sesnota-head .sesnota-testo{padding-top:7px}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 #pescaNuova{min-height:32px}
@@ -1972,8 +1975,10 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .stcima .cercaidee{flex:1 1 0;min-width:0;width:auto;margin:0 0 0 4px;min-height:36px;height:36px}
 /* le settimane a tendina. Quando un giorno si allarga la pagina resta ferma
    sotto il dito: senza overflow-anchor:none Chrome la sposta se la cima del
-   giorno e' sopra lo schermo */
-.stsettimane{margin-top:8px;overflow-anchor:none}
+   giorno e' sopra lo schermo, o se sotto il giorno si vede «Scarica .md»
+   (per questo la regola e' su tutta la vista, non solo sulle settimane) */
+#storicoVista{overflow-anchor:none}
+.stsettimane{margin-top:8px}
 .stsettimane > .nota{margin:var(--s3) 6px}
 .stsettd{border-bottom:1px solid var(--line)}
 /* la tendina resta fissa sotto la barra in alto (52 px nello Storico) mentre
@@ -2004,7 +2009,7 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
    giorno lungo resta a vista sopra la barra in basso finche' non si arriva
    in fondo al giorno, e i punti le passano sotto, mai sotto il solo bottone */
 .stpiede{position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;
-  margin:0 -6px -6px;padding:6px;background:var(--surface-2);border-top:1px solid var(--line)}
+  margin:0 -6px -6px;padding:6px;background:var(--surface-2)}
 .stvai{flex:0 0 auto}
 /* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
 .stg.on .stvai{background:var(--surface)}

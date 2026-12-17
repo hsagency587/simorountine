@@ -126,8 +126,9 @@ if (typeof paintStorie === 'function') {
 (function micWorkout() {
   const tab = $('tabD');
   if (!tab) return;
-  /* il blocco del workout di oggi */
-  const oggiWk = () => { const k = dayKey(today()); return { k: k, b: blocchiDi(k).find(x => x.slot != null) || null }; };
+  /* il blocco del workout di oggi: il primo con la scheda; se nessuno ce l'ha, il primo */
+  const oggiWk = () => { const k = dayKey(today()), bb = blocchiDi(k).filter(x => x.slot != null);
+    return { k: k, b: bb.find(x => haScheda(k, x.slot)) || bb[0] || null }; };
   const m = micPiccolo(() => { const o = oggiWk(); return 'workout:' + o.k + ':' + (o.b ? o.b.slot : ''); },
     'Detta il rapporto del workout o un cambio degli esercizi', 'workout',
     /* oggi quel blocco non ha una scheda: il dettato e' il suo rapporto a
