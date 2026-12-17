@@ -28,7 +28,6 @@
     if (fatte.length || mancate.length) g.task = { fatte: fatte.slice(), mancate: mancate.slice() };
     if (s.rapporti[k] && s.rapporti[k].length) g.rapporti = s.rapporti[k].slice();
     if (s.voce && s.voce[k] && s.voce[k].length) g.voce = s.voce[k].slice();
-    if (s.sveglie && s.sveglie[k]) g.sveglia = String(s.sveglie[k]);
     if (!Object.keys(g).length && !s.agg[k]) return null;
     g.agg = s.agg[k] || new Date(0).toISOString();
     return g;
@@ -45,14 +44,13 @@
     set(s.mancate, g.task && g.task.mancate ? g.task.mancate.slice() : null);
     set(s.rapporti, g.rapporti ? g.rapporti.slice() : null);
     if (s.voce) set(s.voce, g.voce ? g.voce.slice() : null);
-    if (s.sveglie) { if (g.sveglia) s.sveglie[k] = String(g.sveglia); else delete s.sveglie[k]; }
     s.agg[k] = g.agg;
   }
 
   /* I giorni di un mese che hanno qualcosa (o un agg) */
   function mese(s, m) {
     const giorni = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.sveglie, s.agg])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.agg])
       for (const k of Object.keys(mappa || {})) if (k.slice(0, 7) === m) giorni.add(k);
     const out = {};
     for (const k of Array.from(giorni).sort()) {
@@ -65,7 +63,7 @@
   /* I mesi che hanno almeno un giorno */
   function mesi(s) {
     const set = new Set();
-    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce, s.sveglie])
+    for (const mappa of [s.checks, s.records, s.diario, s.archivio, s.mancate, s.rapporti, s.voce])
       for (const k of Object.keys(mappa || {})) set.add(k.slice(0, 7));
     return Array.from(set).sort();
   }
@@ -111,36 +109,27 @@
     return (tasks || []).map(x => ({ task: x.id, nome: x.nome, q: x.q || 1 }));
   }
 
-  /* senza maiuscole e accenti */
+  /* Le righe Previsto → Fatto, unite per nome (senza maiuscole e accenti) */
   const norma = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-
-  /* Un testo diviso a frasi: a capo, punto e virgola, punto seguito da spazio.
-     Via il punto in fondo, via i pezzi vuoti. */
-  const frasi = t => String(t || '').split(/\n+|;\s*|\.\s+/)
-    .map(p => p.trim().replace(/\.+$/, '').trim()).filter(Boolean);
-
-  /* I punti di un rapporto: la fonte sola per la sessione, il workout, lo
-     Storico, la ricerca e «Scarica .md». Al massimo 5 righe.
-     - i punti scritti dal modello (oltre i 5 si tagliano: li ha chiesti brevi);
-     - se mancano, il testo diviso a frasi (nel workout la nota): li' niente si
-       perde, oltre i 5 restano i primi 4 e il resto sta nel quinto, unito
-       con « · »;
-     - workout con la scheda seguita: «Scheda seguita» in testa;
-     - workout con la scheda non seguita e niente da dire: «Scheda non seguita». */
-  const MAX_PUNTI = 5;
-  function puntiDi(rp) {
-    if (!rp) return [];
-    const w = rp.workout || null;
-    let p = (Array.isArray(rp.punti) ? rp.punti : []).map(x => String(x || '').trim()).filter(Boolean);
-    const dalTesto = !p.length;
-    if (dalTesto) p = frasi(w ? w.nota : rp.testo);
-    if (w && w.seguita === true && !p.some(x => norma(x).indexOf('scheda seguita') >= 0)) p = ['Scheda seguita'].concat(p);
-    if (w && w.seguita === false && !p.length) p = ['Scheda non seguita'];
-    if (dalTesto && p.length > MAX_PUNTI) return p.slice(0, MAX_PUNTI - 1).concat([p.slice(MAX_PUNTI - 1).join(' · ')]);
-    return p.slice(0, MAX_PUNTI);
+  function confronto(r) {
+    const righe = [];
+    const per = new Map();
+    for (const p of r.previsto || []) {
+      const k = norma(p.nome);
+      const x = { nome: p.nome, previsto: p.q, fatto: null };
+      per.set(k, x); righe.push(x);
+    }
+    for (const f of r.fatto || []) {
+      const k = norma(f.nome);
+      const x = per.get(k);
+      if (x) x.fatto = (x.fatto || 0) + (f.q || 1);
+      else { const n = { nome: f.nome, previsto: null, fatto: f.q || 1 }; per.set(k, n); righe.push(n); }
+    }
+    for (const x of righe) x.diverso = x.previsto !== x.fatto;
+    return righe;
   }
 
-  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, norma, frasi, puntiDi, MAX_PUNTI };
+  const GWRegistro = { BACKUP_KEY, giorno, applica, mese, mesi, conta, migra, previsto, confronto, norma };
   root.GWRegistro = GWRegistro;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWRegistro;
 })(typeof window !== 'undefined' ? window : globalThis);

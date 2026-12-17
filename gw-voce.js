@@ -110,22 +110,16 @@
   /* ------------------------------------------------------ il contesto --- */
 
   /* fonte: quello che l'app sa, in forma semplice.
-     { oggi, ora, blocchi(k) → [{id, nome, da, a, task:bool}], taskDi(k) → [{id, nome, q, qFatto, blocco, fatta}],
+     { oggi, ora, blocchi(k) → [{id, nome, da, a, task:bool}], taskDi(k) → [{id, nome, q, blocco, fatta}],
        raccolta() → [{id, nome, rank, q, agg, creata, indietro}], clienti → [{id, nome}],
        routine → [{id, dow, nome, da, a, cat}], categorie → [{id, nome}],
        idee → [{id, titolo, minuti_fa}], pasti(k) → [{id, nome, testo, solo_oggi}],
        esercizi(k) → [{scheda_id, slot, nome, esercizi: [{id, nome, q}]}] } */
-  function contesto(fonte, frase, ambito) {
+  function contesto(fonte, frase) {
     const oggi = fonte.oggi;
-    const tipo = ambito && AMBITI[ambito.tipo] ? ambito.tipo : null;
-    if (tipo === 'idee' || tipo === 'storie') return contestoSezione(fonte, tipo, ambito);
     const giorni = giorniNominati(frase, oggi);
-    /* il rapporto dettato o scritto nella sessione aperta (ambito.sessione) */
-    const ses = ambito && ambito.sessione;
-    if (ses && ses.giorno && giorni.indexOf(ses.giorno) < 0) giorni.push(ses.giorno);
-    if (tipo === 'workout' && ambito.giorno && nelProgramma(ambito.giorno, oggi) && giorni.indexOf(ambito.giorno) < 0) giorni.push(ambito.giorno);
     /* di corpo anche se nomina un esercizio dei giorni detti */
-    const corpo = tipo === 'workout' || parlaDiCorpo(frase) || giorni.some(k => (fonte.esercizi(k) || []).some(s =>
+    const corpo = parlaDiCorpo(frase) || giorni.some(k => (fonte.esercizi(k) || []).some(s =>
       (s.esercizi || []).some(e => somiglianza(e.nome, frase) >= 0.5)));
     const desc = k => {
       const d = daChiave(k);
@@ -138,7 +132,7 @@
         const g = {
           data: k, quale: desc(k),
           blocchi: (fonte.blocchi(k) || []).map(b => b.id + ' · ' + ora(b.da) + '-' + ora(b.a) + ' · ' + b.nome + (b.task ? '' : ' · (senza task)')),
-          task: (fonte.taskDi(k) || []).map(x => x.id + ' · ' + x.nome + (x.q ? ' · q ' + x.q : '') + (x.qFatto ? ' · fatti ' + x.qFatto : '') + ' · blocco ' + x.blocco + (x.fatta ? ' · fatta' : ''))
+          task: (fonte.taskDi(k) || []).map(x => x.id + ' · ' + x.nome + (x.q ? ' · q ' + x.q : '') + ' · blocco ' + x.blocco + (x.fatta ? ' · fatta' : ''))
         };
         if (k === oggi || corpo) {
           g.pasti = (fonte.pasti(k) || []).map(p => p.id + ' · ' + p.nome + ' · ' + (p.testo || '—') + (p.solo_oggi ? ' · (cambiato solo quel giorno)' : ''));
@@ -154,36 +148,8 @@
       clienti: (fonte.clienti || []).map(c => c.id + ' · ' + c.nome),
       categorie: (fonte.categorie || []).map(c => c.id + ' · ' + c.nome),
       routine: (fonte.routine || []).map(s => s.id + ' · ' + GIORNI[s.dow] + ' · ' + ora(s.da) + '-' + ora(s.a) + ' · ' + s.nome + (s.cat ? ' · ' + s.cat : '')),
-      idee: (fonte.idee || []).slice(0, 15).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
+      idee: (fonte.idee || []).slice(0, 5).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
     };
-    /* rapporto_della_sessione: la frase e' il rapporto di quel blocco.
-       sessione_aperta: un comando generale (il microfono centrale) dettato
-       con quella sessione davanti */
-    if (ses && ses.giorno && ses.tappa_id) out[ses.aperta ? 'sessione_aperta' : 'rapporto_della_sessione'] = { giorno: ses.giorno, tappa_id: ses.tappa_id, nome: ses.nome || '' };
-    if (tipo) {
-      out.microfono = DESCR_AMBITO[tipo];
-      /* al microfono di una sezione serve solo la sua parte */
-      delete out.routine; delete out.categorie; delete out.idee;
-      if (tipo === 'workout') {
-        delete out.raccolta; delete out.clienti;
-        for (const g of out.giorni) { delete g.task; delete g.pasti; }
-        if (ambito.giorno && ambito.scheda_id) out.workout_aperto = { giorno: ambito.giorno, scheda_id: ambito.scheda_id };
-      }
-    }
-    return out;
-  }
-
-  /* Idee e Storie: il loro microfono non ha bisogno della giornata. */
-  function contestoSezione(fonte, tipo, ambito) {
-    const d = daChiave(fonte.oggi);
-    const out = { adesso: { data: fonte.oggi, ora: fonte.ora, giorno: GIORNI[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()] },
-                  microfono: DESCR_AMBITO[tipo] };
-    if (tipo === 'idee') {
-      out.idee = (fonte.idee || []).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa');
-      if (ambito.idea) out.aperta = { id: ambito.idea.id, titolo: ambito.idea.titolo, testo: String(ambito.idea.testo || '').slice(0, 6000) };
-    } else if (ambito.storia) {
-      out.aperta = { id: ambito.storia.id, titolo: ambito.storia.titolo, testo: String(ambito.storia.testo || '').slice(0, 12000) };
-    }
     return out;
   }
 
@@ -192,22 +158,7 @@
   const TIPI = ['aggiungi_task', 'togli_tappa_giorno', 'metti_tappa_giorno', 'cambia_routine',
                 'aggiungi_sessione_routine', 'togli_sessione_routine', 'cambia_esercizio', 'cambia_dieta',
                 'sposta_task', 'completa_task', 'togli_task', 'rapporto', 'idea', 'aggiorna_idea',
-                'storia', 'idea_task', 'chiudi_idea', 'domanda', 'rapporto_workout', 'aggiorna_storia'];
-
-  /* I microfoni delle sezioni: ognuno fa solo le sue azioni. Quello centrale
-     (nessun ambito) le fa tutte. */
-  const AMBITI = {
-    raccolta: ['aggiungi_task', 'sposta_task', 'completa_task', 'togli_task', 'domanda'],
-    idee: ['idea', 'aggiorna_idea', 'idea_task', 'chiudi_idea', 'domanda'],
-    storie: ['storia', 'aggiorna_storia', 'domanda'],
-    workout: ['rapporto_workout', 'cambia_esercizio', 'domanda']
-  };
-  const DESCR_AMBITO = {
-    raccolta: 'il microfono della Raccolta: solo task (nuove, spostate, fatte, tolte). Senza giorno detto, la task va nella raccolta.',
-    idee: 'il microfono delle Idee: solo idee nuove, da aggiornare, da trasformare in task (la task va nella Raccolta) o da chiudere.',
-    storie: 'il microfono delle Storie: solo storie nuove o da cambiare.',
-    workout: 'il microfono del Workout: solo il rapporto del workout e i cambi degli esercizi.'
-  };
+                'storia', 'domanda'];
 
   const STRUMENTO = {
     name: 'azioni',
@@ -243,14 +194,14 @@
               pasto_id: { type: 'string' },
               testo: { type: 'string' },
               task_id: { type: 'string' },
-              fatto: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, q: { type: 'integer' }, task_id: { type: 'string', description: 'la task del blocco o della raccolta che corrisponde' } }, required: ['nome'] } },
+              fatto: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, q: { type: 'integer' } }, required: ['nome'] } },
               titolo: { type: 'string' },
               testo_ordinato: { type: 'string' },
+              progetto: { type: 'string' },
+              tag: { type: 'array', items: { type: 'string' } },
               punti: { type: 'array', items: { type: 'string' } },
               idea_id: { type: 'string' },
-              aggiunta_ordinata: { type: 'string' },
-              seguita: { type: 'boolean', description: 'per rapporto_workout: true se ha fatto la scheda com\'era' },
-              storia_id: { type: 'string' }
+              aggiunta_ordinata: { type: 'string' }
             },
             required: ['tipo']
           }
@@ -285,30 +236,14 @@
     '- cambia_esercizio: scheda_id ed esercizio_id dal contesto, con = il nuovo esercizio, serie = le serie se dette (es. «4x8»).',
     '- cambia_dieta: pasto_id dal contesto, testo = il pasto nuovo scritto bene. «stasera» = la cena; «a pranzo» = il pranzo.',
     '',
-    'Rapporto (quello che ha fatto in una sessione, con i numeri):',
-    '- «ho fatto i due follow up ma 40 outreach», «nella sessione ho fatto…», «rapporto: …» → una sola azione rapporto.',
-    '- fatto = un elemento per ogni cosa fatta: nome, q = il numero fatto davvero (se lo dice), task_id = la task che corrisponde. Cerca prima fra le task del blocco, poi nella raccolta: se nomina una task della raccolta, metti il suo task_id (verra\' portata nel blocco). Se non corrisponde a nessuna task, niente task_id (diventa una task nuova, gia\' fatta). Il nome senza il numero. Se la task ha gia\' «fatti N» (un rapporto di prima) e dice «altri M», q = N + M.',
-    '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
-    '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Ogni riga al massimo 40 caratteri (6-7 parole): deve stare in una riga sul telefono. Niente frasi lunghe, niente commenti tuoi. Niente ripetizioni: una cosa, una riga.',
-    '- Se il blocco del rapporto e\' «(senza task)» (una routine, un pasto): metti solo punti, con fatto vuoto. Li\' non si creano task.',
-    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri; con rapporto_della_sessione sempre il giorno della sessione. Se il contesto ha sessione_aperta (la sessione che Simone ha davanti) e la frase e\' un rapporto che non nomina un altro blocco: quel blocco e quel giorno.',
-    '- Con rapporto_della_sessione nel contesto, la frase e\' il rapporto di quella sessione: rispondi con l\'azione rapporto, salvo che chieda chiaramente altro.',
-    '- Non aggiungere completa_task o togli_task per le cose del rapporto: le fa gia\' il rapporto.',
+    'Rapporto (quello che ha fatto, con i numeri):',
+    '- «ho fatto i due follow up ma 40 outreach» → rapporto con fatto = [{nome, q}], un elemento per ogni cosa fatta, con il nome della task prevista se corrisponde. tappe_id: il blocco nominato; se non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri.',
+    '- Il rapporto non spunta le task: non aggiungere completa_task se non lo chiede.',
     '',
     'Idee e storie:',
-    '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; punti = le cose concrete da fare che contiene, se ci sono.',
+    '- Un pensiero da sviluppare, un progetto, un\'idea (non una cosa da fare oggi) → idea: titolo breve, testo_ordinato = tutto quello che ha detto, in italiano pulito e ordinato a paragrafi, senza perdere niente; progetto se e\' chiaro; tag al massimo 5; punti = le cose concrete da fare che contiene, se ci sono.',
     '- Aggiungi a un\'idea che c\'e\' (aggiorna_idea) solo se la frase la nomina, oppure se l\'idea e\' di meno di 20 minuti fa e parla della stessa cosa. Nel dubbio crea un\'idea nuova.',
-    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).',
-    '- «l\'idea X diventa una task», «fai una task dall\'idea X» → idea_task con idea_id (giorno e tappa_id se dice dove; se no va nella raccolta).',
-    '- «chiudi l\'idea X», «l\'idea X e\' fatta/chiusa» → chiudi_idea con idea_id: l\'idea si cancella.',
-    '- Cambiare una storia che c\'e\' (aggiorna_storia, storia_id dal contesto): «aggiungi…», «continua…» → aggiunta_ordinata = il testo da mettere in fondo, pulito. «correggi…», «cambia… in…», «togli…» → testo = la storia intera gia\' corretta, uguale in tutto il resto.',
-    '',
-    'Rapporto del workout:',
-    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: quello di workout_aperto se c\'e\'; se no oggi, salvo che dica ieri. Se dice piu\' cose, mettile anche in punti (al massimo 4 righe corte, ognuna al massimo 40 caratteri).',
-    '- Il rapporto del workout non cambia la scheda: cambia_esercizio solo se chiede di cambiare un esercizio.',
-    '',
-    'Microfoni delle sezioni:',
-    '- Se il contesto ha «microfono», la frase arriva da quel microfono: fai solo le azioni di quella sezione. «aperta» (idea o storia) e\' quella che Simone ha davanti: «aggiungi», «cambia», «correggi» senza nome valgono per quella. Se la frase chiede altro, una «domanda» che dica di usare il microfono centrale.'
+    '- «storia», «racconto», «scrivi la storia di oggi» → storia con titolo e testo (il testo dettato, pulito, senza riassumere).'
   ].join('\n');
 
   /* --------------------------------------------------------- i controlli --- */
@@ -316,32 +251,15 @@
   /* Ogni azione si ricontrolla: gli id devono esistere, i giorni stare fra ieri
      e fra 60 giorni. ctx = { oggi, blocchi(k) → [{id, task}], task: Set id,
      sess: Set id, categorie: Set id, clienti: Set id, idee: Set id,
-     pasti: Set id, schede: { scheda_id: Set esercizio_id }, ambito?,
-     sessione?: { giorno, tappa_id, aperta? } (il rapporto della sessione
-     aperta; con aperta: la sessione davanti a un comando generale),
-     workout?: { giorno, scheda_id } (il blocco del workout aperto) }.
+     pasti: Set id, schede: { scheda_id: Set esercizio_id } }.
      Torna { buone: [], scartate: [{ azione, motivo }] }. */
   function controlla(azioni, ctx) {
     const buone = [], scartate = [];
     const no = (a, m) => scartate.push({ azione: a, motivo: m });
     const giornoOk = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && nelProgramma(k, ctx.oggi);
     const blocco = (k, id) => (ctx.blocchi(k) || []).find(b => b.id === id) || null;
-    const permesse = ctx.ambito && AMBITI[ctx.ambito] ? AMBITI[ctx.ambito] : null;
     for (const a of Array.isArray(azioni) ? azioni : []) {
       if (!a || TIPI.indexOf(a.tipo) < 0) { no(a, 'azione sconosciuta'); continue; }
-      if (permesse && permesse.indexOf(a.tipo) < 0) { no(a, 'non è di questo microfono: usa quello centrale'); continue; }
-      /* il rapporto dettato dentro una sessione (un blocco del workout che
-         quel giorno non ha una scheda, o un'altra sessione): se il modello
-         risponde col rapporto del workout di un'altra scheda, resta il
-         rapporto a punti di quella sessione, non va sotto l'altra scheda */
-      const sesRap = ctx.sessione && !ctx.sessione.aperta && ctx.sessione.giorno && ctx.sessione.tappa_id ? ctx.sessione : null;
-      if (a.tipo === 'rapporto_workout' && sesRap) {
-        const pp = (Array.isArray(a.punti) ? a.punti : []).map(x => String(x || '').trim()).filter(Boolean);
-        const t = String(a.testo || '').trim();
-        a.tipo = 'rapporto'; a.tappe_id = [sesRap.tappa_id]; a.giorno = sesRap.giorno; a.fatto = [];
-        a.punti = pp.length ? pp : t ? [t] : a.seguita === true ? ['Scheda seguita'] : [];
-        delete a.scheda_id; delete a.seguita; delete a.testo;
-      }
       const g = a.giorno;
       switch (a.tipo) {
         case 'aggiungi_task':
@@ -411,46 +329,10 @@
           if (typeof a.testo !== 'string') { no(a, 'manca il pasto'); continue; }
           if (g != null && !giornoOk(g)) { no(a, 'giorno fuori dal programma'); continue; }
           break;
-        case 'rapporto': {
-          /* dettato o scritto dentro una sessione aperta: senza giorno e
-             senza blocco valgono quelli della sessione, non oggi. Anche
-             l'«oggi» messo dal modello vale il giorno della sessione, se il
-             blocco e' il suo o se oggi quel blocco non c'e' (come per il
-             rapporto del workout, piu' sotto) */
-          const ses = ctx.sessione && ctx.sessione.giorno && ctx.sessione.tappa_id ? ctx.sessione : null;
-          if (ses) {
-            const vuote = !(Array.isArray(a.tappe_id) && a.tappe_id.length);
-            if (vuote) a.tappe_id = [ses.tappa_id];
-            const sua = a.tappe_id.every(id => id === ses.tappa_id);
-            const oggiNo = a.giorno === ctx.oggi && a.tappe_id.some(id => !blocco(ctx.oggi, id)) &&
-              a.tappe_id.every(id => blocco(ses.giorno, id));
-            if (!a.giorno || (a.giorno === ctx.oggi && (sua || oggiNo))) a.giorno = ses.giorno;
-          }
-          const k = a.giorno || ctx.oggi;
-          if (!giornoOk(k)) { no(a, 'giorno fuori dal programma'); continue; }
-          if ((a.tappe_id || []).some(id => !blocco(k, id))) { no(a, 'blocco che non c\'e\''); continue; }
-          /* una task_id inventata non si scarta l'azione: si toglie l'id e
-             la cosa fatta diventa una task nuova */
-          a.fatto = (Array.isArray(a.fatto) ? a.fatto : []).filter(x => x && String(x.nome || '').trim())
-            .map(x => (x.task_id && !ctx.task.has(x.task_id) ? Object.assign({}, x, { task_id: undefined }) : x));
-          /* senza cose fatte il rapporto vale lo stesso se ha i punti
-             (un blocco senza task: una routine, un pasto) */
-          const punti = (Array.isArray(a.punti) ? a.punti : []).filter(x => String(x || '').trim());
-          if (!a.fatto.length && !punti.length) { no(a, 'niente di fatto'); continue; }
-          break;
-        }
-        case 'idea_task':
-          if (!ctx.idee.has(a.idea_id)) { no(a, 'idea che non c\'e\''); continue; }
-          /* dal microfono delle Idee la task va sempre nella Raccolta */
-          if (ctx.ambito === 'idee') { delete a.giorno; delete a.tappa_id; break; }
-          if (g != null || a.tappa_id != null) {
-            if (!giornoOk(g)) { no(a, 'giorno fuori dal programma'); continue; }
-            const b = blocco(g, a.tappa_id);
-            if (!b || !b.task) { no(a, 'blocco che non c\'e\' o senza task'); continue; }
-          }
-          break;
-        case 'chiudi_idea':
-          if (!ctx.idee.has(a.idea_id)) { no(a, 'idea che non c\'e\''); continue; }
+        case 'rapporto':
+          if (!giornoOk(g || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
+          if (!Array.isArray(a.fatto) || !a.fatto.length) { no(a, 'niente di fatto'); continue; }
+          if ((a.tappe_id || []).some(id => !blocco(g || ctx.oggi, id))) { no(a, 'blocco che non c\'e\''); continue; }
           break;
         case 'idea':
           if (!String(a.titolo || '').trim() || !String(a.testo_ordinato || '').trim()) { no(a, 'idea vuota'); continue; }
@@ -464,22 +346,6 @@
           break;
         case 'domanda':
           if (!String(a.testo || '').trim()) { no(a, 'domanda vuota'); continue; }
-          break;
-        case 'rapporto_workout':
-          /* dettato o scritto dentro il blocco di un workout: senza un giorno
-             detto (o con «oggi» messo dal modello) vale il giorno di quel
-             blocco, non oggi; una scheda che non c'e' diventa la sua */
-          if (ctx.workout && ctx.workout.giorno) {
-            if (!a.giorno || a.giorno === ctx.oggi) a.giorno = ctx.workout.giorno;
-            if (!ctx.schede[a.scheda_id] && ctx.workout.scheda_id) a.scheda_id = ctx.workout.scheda_id;
-          }
-          if (!giornoOk(a.giorno || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
-          if (!ctx.schede[a.scheda_id]) { no(a, 'scheda che non c\'e\''); continue; }
-          if (a.seguita !== true && !String(a.testo || '').trim()) { no(a, 'niente da scrivere nel rapporto'); continue; }
-          break;
-        case 'aggiorna_storia':
-          if (!ctx.storie || !ctx.storie.has(a.storia_id)) { no(a, 'storia che non c\'e\''); continue; }
-          if (!String(a.aggiunta_ordinata || '').trim() && !String(a.testo || '').trim()) { no(a, 'niente da cambiare'); continue; }
           break;
       }
       buone.push(a);
@@ -540,8 +406,7 @@
 
   /* Il modello: torna { ok, azioni } o { ok:false, errore }. */
   async function capisci(o) {
-    const testo = 'CONTESTO:\n' + JSON.stringify(o.contesto) + '\n\n'
-      + (o.contesto && o.contesto.rapporto_della_sessione ? 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + o.contesto.rapporto_della_sessione.tappa_id + ':\n' : 'FRASE DETTATA:\n') + o.frase;
+    const testo = 'CONTESTO:\n' + JSON.stringify(o.contesto) + '\n\nFRASE DETTATA:\n' + o.frase;
     const r = await anthropic(o, {
       model: o.modello || MODELLI.sonnet,
       max_tokens: 4000,
@@ -618,7 +483,7 @@
   /* un id che comincia dalla data locale, cosi' il mese si legge dall'id */
   const nuovoId = (k, p) => (p || '') + k + '-' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
 
-  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, AMBITI, DESCR_AMBITO, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
+  const GWVoce = { MAX_AUDIO, MAX_RACCOLTA, MODELLI, TIPI, STRUMENTO, ISTRUZIONI, GROQ_URL, ANTHROPIC_URL,
                    norma, minuti, ora, sposta, nelProgramma, giorniNominati, parlaDiCorpo, somiglianza,
                    scegliRaccolta, contesto, controlla, trascrivi, capisci, leggiFoto, controllaAudio,
                    estensione, audio, foto, nuovoId, chiave };

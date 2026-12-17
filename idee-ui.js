@@ -7,7 +7,7 @@
 
 const IDEE_KEY = 'gwork-idee-v1';
 let idee = readStore(IDEE_KEY);             /* id → idea (anche le tolte, 30 giorni) */
-let ideaAperta = null, ideeTesto = '', ideeSel = new Set(), ideaOriginale = false;
+let ideaAperta = null, ideeTesto = '', ideeScelti = [], ideeSel = new Set(), ideaOriginale = false;
 
 const ideeMensile = new GWFile.Mensile({
   prefisso: 'ideas/', radice: 'idee', deposito: deposito,
@@ -76,7 +76,7 @@ function paintIdee() {
   if (!box || !document.body.classList.contains('vistaidee')) return;
   box.textContent = '';
   const tutte = ideeVive();
-  const lista = GWIdee.cerca(tutte, ideeTesto);
+  const lista = GWIdee.cerca(tutte, ideeTesto, ideeScelti);
   const stretto = !nelLargo();
   if (ideaAperta && !ideaDi(ideaAperta)) ideaAperta = null;
 
@@ -109,14 +109,32 @@ function paintIdee() {
   cerca.addEventListener('input', () => { ideeTesto = cerca.value; paintListaIdee(box, tutte); });
   box.appendChild(cerca);
 
+  const fil = el('div', 'chips filtri');
+  const tutteB = el('button', 'chip' + (ideeScelti.length ? '' : ' on'), 'Tutte'); tutteB.type = 'button';
+  tutteB.addEventListener('click', () => { ideeScelti = []; paintIdee(); });
+  fil.appendChild(tutteB);
+  for (const f of GWIdee.filtri(tutte)) {
+    const on = ideeScelti.some(x => x.tipo === f.tipo && GWIdee.norma(x.nome) === GWIdee.norma(f.nome));
+    const b = el('button', 'chip' + (on ? ' on' : '') + (f.tipo === 'tag' ? ' tag' : ''), (f.tipo === 'tag' ? '#' : '') + f.nome);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (on) ideeScelti = ideeScelti.filter(x => !(x.tipo === f.tipo && GWIdee.norma(x.nome) === GWIdee.norma(f.nome)));
+      else {
+        /* un progetto solo, piu' tag */
+        if (f.tipo === 'progetto') ideeScelti = ideeScelti.filter(x => x.tipo !== 'progetto');
+        ideeScelti.push({ tipo: f.tipo, nome: f.nome });
+      }
+      paintIdee();
+    });
+    fil.appendChild(b);
+  }
+  box.appendChild(fil);
 
   const corpo = el('div', 'stcorpo');
   corpo.appendChild(el('ul', 'stlista ideelista'));
   const det = el('div', 'stdet ideadet');
   if (ideaAperta) paintIdea(det, ideaDi(ideaAperta));
-  else if (!tutte.length) det.appendChild(el('p', 'nota', 'Nessuna idea. Detta col microfono, o «+ Scrivi».'));
-  /* niente scritta al suo posto («Tocca un'idea per aprirla.»): la colonna resta vuota */
-  else det.hidden = true;
+  else det.appendChild(el('p', 'nota', tutte.length ? 'Tocca un\'idea per aprirla.' : 'Nessuna idea. Detta col microfono, o «+ Scrivi».'));
   corpo.appendChild(det);
   box.appendChild(corpo);
   paintListaIdee(box, tutte);
@@ -128,8 +146,8 @@ function paintListaIdee(box, tutte) {
   const ul = box.querySelector('.ideelista');
   if (!ul) return;
   ul.textContent = '';
-  const lista = GWIdee.cerca(tutte, ideeTesto);
-  if (!lista.length && tutte.length) ul.appendChild(el('li', 'nota', 'Nessuna idea trovata.'));
+  const lista = GWIdee.cerca(tutte, ideeTesto, ideeScelti);
+  if (!lista.length && tutte.length) ul.appendChild(el('li', 'nota', 'Nessuna idea con questi filtri.'));
   for (const i of lista) {
     const li = el('li', 'idearow' + (i.id === ideaAperta ? ' on' : ''));
     const sel = el('input', 'ideasel');
@@ -140,8 +158,7 @@ function paintListaIdee(box, tutte) {
     li.appendChild(sel);
     const t = el('div', 'ideatesto');
     t.appendChild(el('b', 'ideatit', i.titolo));
-    /* «✓ task» solo se la task c'e' ancora (eliminata o archiviata: l'idea torna libera) */
-    const meta = new Date(i.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + (i.task && findTask(i.task) ? ' · ✓ task' : '');
+    const meta = [new Date(i.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }), i.progetto].concat((i.tag || []).map(x => '#' + x)).filter(Boolean).join(' · ');
     t.appendChild(el('small', 'ideameta', meta));
     t.appendChild(el('span', 'ideariga', String(i.testo_ordinato || '').split('\n')[0].slice(0, 120)));
     li.appendChild(t);
@@ -155,6 +172,21 @@ function paintListaIdee(box, tutte) {
 function paintIdea(box, i) {
   if (!i) return;
   box.appendChild(el('h3', 'stdtit', i.titolo));
+  const meta = el('div', 'chips ideachips');
+  const pr = el('button', 'chip', i.progetto ? i.progetto : '+ progetto'); pr.type = 'button';
+  pr.addEventListener('click', () => modificaIdea(i.id));
+  meta.appendChild(pr);
+  for (const t of i.tag || []) {
+    const b = el('button', 'chip tag', '#' + t); b.type = 'button';
+    b.addEventListener('click', () => modificaIdea(i.id));
+    meta.appendChild(b);
+  }
+  if ((i.tag || []).length < 5) {
+    const b = el('button', 'chip tag', '+ tag'); b.type = 'button';
+    b.addEventListener('click', () => modificaIdea(i.id));
+    meta.appendChild(b);
+  }
+  box.appendChild(meta);
   box.appendChild(el('p', 'nota', 'Creata ' + fmtDate.format(new Date(i.creata)) + ' · ' + fmtTime.format(new Date(i.creata))));
   const testo = el('div', 'ideacorpo', ideaOriginale ? i.testo_originale : i.testo_ordinato);
   box.appendChild(testo);
@@ -181,16 +213,17 @@ function paintIdea(box, i) {
   md.addEventListener('click', () => modificaIdea(i.id));
   const cp = el('button', 'btn piccolo', 'Copia per Claude'); cp.type = 'button';
   cp.addEventListener('click', () => copiaPerClaude([i], cp));
-  /* spento solo finche' la task nata dall'idea esiste: se viene eliminata il
-     bottone si riaccende (a voce si controlla allo stesso modo) */
-  const gia = !!(i.task && findTask(i.task));
-  const tk = el('button', 'btn piccolo', gia ? '✓ è una task' : 'Idea → Task'); tk.type = 'button';
-  tk.disabled = gia;
-  tk.addEventListener('click', () => ideaInTask(i.id, tk));
-  const ch = el('button', 'btn piccolo', '✓ Chiudi'); ch.type = 'button';
-  ch.setAttribute('aria-label', 'Chiudi l\'idea: si cancella');
-  ch.addEventListener('click', () => chiudiIdea(i.id));
-  bt.appendChild(tk); bt.appendChild(ch); bt.appendChild(og); bt.appendChild(md); bt.appendChild(cp);
+  const tg = el('button', 'btn piccolo rosso', 'Elimina'); tg.type = 'button';
+  tg.addEventListener('click', () => {
+    if (tg.textContent !== 'Sicuro?') { tg.textContent = 'Sicuro?'; return; }
+    const prima = copia(i);
+    idee[i.id] = { id: i.id, tolto: true, agg: new Date().toISOString() };
+    segnaIdea(i.id);
+    ideaAperta = null;
+    paintIdee();
+    mostraUndo('Idea eliminata: ' + i.titolo, () => { rimettiIdea(i.id, prima); paintIdee(); });
+  });
+  bt.appendChild(og); bt.appendChild(md); bt.appendChild(cp); bt.appendChild(tg);
   box.appendChild(bt);
 }
 
@@ -199,10 +232,14 @@ function modificaIdea(id) {
   if (!i) return;
   chiediCampi('Idea', [
     { k: 'titolo', lab: 'Titolo', val: i.titolo, max: 120 },
+    { k: 'progetto', lab: 'Progetto', val: i.progetto, max: 60 },
+    { k: 'tag', lab: 'Tag (separati da virgola, al massimo 5)', val: (i.tag || []).join(', '), max: 200 },
     { k: 'testo', lab: 'Testo', tipo: 'area', val: i.testo_ordinato, righe: 10 }
   ], r => {
     const x = copia(idee[id]);
     x.titolo = r.titolo.trim() || x.titolo;
+    x.progetto = r.progetto.trim();
+    x.tag = GWIdee.pulisciTag(r.tag.split(','));
     x.testo_ordinato = r.testo;
     x.agg = new Date().toISOString();
     idee[id] = x;
@@ -214,11 +251,13 @@ function modificaIdea(id) {
 function scriviIdea() {
   chiediCampi('Nuova idea', [
     { k: 'titolo', lab: 'Titolo', max: 120 },
+    { k: 'progetto', lab: 'Progetto', max: 60 },
+    { k: 'tag', lab: 'Tag (separati da virgola)', max: 200 },
     { k: 'testo', lab: 'Testo', tipo: 'area', righe: 10 }
   ], r => {
     if (!r.titolo.trim() && !r.testo.trim()) return;
     const i = creaIdea({ titolo: r.titolo.trim() || r.testo.trim().split('\n')[0].slice(0, 60), testo_ordinato: r.testo,
-                         }, r.testo);
+                         progetto: r.progetto, tag: r.tag.split(',') }, r.testo);
     ideaAperta = i.id;
     paintIdee();
   });
@@ -233,7 +272,6 @@ function puntoInTask(id, pid, bottone) {
     const i = ideaDi(id);
     const p = i && (i.punti || []).find(x => x.id === pid);
     if (!p) return;
-    const era = v === 'o' ? sessioneFatta(dove) : null;
     const x = nuovaTask(p.testo.slice(0, 120), v === 'o' ? dove.k : null, v === 'o' ? dove.g : null);
     if (!x) return;
     const y = copia(i);
@@ -250,68 +288,9 @@ function puntoInTask(id, pid, bottone) {
       z.agg = new Date().toISOString();
       idee[id] = z;
       segnaIdea(id);
-      if (era) setCheck(dove.k, era, true);
       touch(); render(); paintDrawer(); paintIdee();
     });
   });
-}
-
-/* La sessione di quel blocco e' gia' segnata fatta? Torna il suo id, o null.
-   Una task messa li' la riapre (riapriSessione): «Annulla» toglie la task e
-   deve rimettere anche quella spunta. dove: { k, g } di bloccoAdesso. */
-function sessioneFatta(dove) {
-  if (!dove) return null;
-  const t = routineFor(dove.k).find(r => r.gws === dove.g);
-  return t && dayChecks(dove.k)[t.id] ? t.id : null;
-}
-
-/* L'idea intera diventa una task: il titolo e' il nome, il testo la
-   descrizione. Nella Raccolta, oppure oggi nel blocco di adesso. */
-function ideaInTask(id, bottone) {
-  const dove = bloccoAdesso();
-  const voci = [{ k: 'r', lab: 'Raccolta' }];
-  if (dove) voci.push({ k: 'o', lab: 'Oggi · ' + dove.nome });
-  apriTendina(bottone, voci, v => {
-    const era = v === 'o' ? sessioneFatta(dove) : null;
-    const r = ideaDiventaTask(id, v === 'o' ? dove : null);
-    if (!r) return;
-    render(); paintDrawer(); paintIdee();
-    mostraUndo('Task: ' + r.x.nome + (v === 'o' ? ' in ' + dove.nome : ' nella Raccolta'), () => {
-      tstore.tasks = tstore.tasks.filter(t => t.id !== r.x.id);
-      rimettiIdea(id, r.prima);
-      if (era) setCheck(dove.k, era, true);
-      touch(); render(); paintDrawer(); paintIdee();
-    });
-  });
-}
-/* anche per la voce: torna { x, prima } o null */
-function ideaDiventaTask(id, dove) {
-  const i = ideaDi(id);
-  if (!i) return null;
-  /* il titolo resta com'e': «3 video per il sito» non diventa «video per il sito» con q 3 */
-  const x = nuovaTask(String(i.titolo).slice(0, 120), dove ? dove.k : null, dove ? dove.g : null, true);
-  if (!x) return null;
-  x.desc = String(i.testo_ordinato || '').slice(0, 4000);
-  const prima = copia(i);
-  const y = copia(i);
-  y.task = x.id;
-  y.agg = new Date().toISOString();
-  idee[id] = y;
-  segnaIdea(id);
-  touch();
-  return { x: x, prima: prima };
-}
-
-/* Un'idea chiusa si cancella: «Annulla» resta 15 secondi, come a voce. */
-function chiudiIdea(id) {
-  const i = ideaDi(id);
-  if (!i) return;
-  const prima = copia(i);
-  idee[id] = { id: id, tolto: true, agg: new Date().toISOString() };
-  segnaIdea(id);
-  if (ideaAperta === id) ideaAperta = null;
-  paintIdee();
-  mostraUndo('Idea chiusa: ' + i.titolo, () => { rimettiIdea(id, prima); paintIdee(); }, null, 15000);
 }
 
 async function copiaPerClaude(lista, bottone) {

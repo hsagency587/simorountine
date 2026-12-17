@@ -832,9 +832,7 @@ function childrenOf(k) {
   const sess = sessioneDelPosto(k);
   return g.map((evs, i) => evs
     .concat(t[i].map(x => ({ id: chiaveTask(x, sess[i]), task: x })))
-    /* una mancata che e' di nuovo nel blocco (rimessa a mano, o nominata in un
-       rapporto dopo) non si mostra: sarebbe la stessa task detta due volte */
-    .concat(m.filter(x => gwsDi(x.gws).indexOf(sess[i]) >= 0 && !t[i].some(y => y.id === x.id))
+    .concat(m.filter(x => gwsDi(x.gws).indexOf(sess[i]) >= 0)
              .map((x, n) => ({ id: 'mancata:' + k + ':' + i + ':' + n, mancata: x }))));
 }
 
@@ -881,6 +879,20 @@ function refreshRecords() {
   writeStore(RECORDS_KEY, records);
 }
 
+/* La serie come stava quel giorno: zero se il giorno stesso non e' completo. */
+function streakAt(k) {
+  const complete = x => !!(records[x] && records[x].completo);
+  let d = new Date(k + 'T00:00:00'), n = 0;
+  while (complete(dayKey(d))) { n++; d = shift(d, -1); }
+  return n;
+}
+
+function streak() {
+  const t = today();
+  /* oggi non ancora chiuso non azzera la serie: si guarda a ieri */
+  return streakAt(dayKey(t)) || streakAt(dayKey(shift(t, -1)));
+}
+
 /* ------------------------------------------------------------ storico --- */
 
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
@@ -898,13 +910,12 @@ const hasTrace = k => !!((records[k] && records[k].fatte > 0) || diario[k]
                          || (archivio[k] && archivio[k].length)
                          || (mancate[k] && mancate[k].length));
 
-function storicoDays(m, suo) {
+function storicoDays(m) {
   const set = {};
-  const mio = suo || (k => monthKey(k) === m);
-  for (const k of Object.keys(records))  if (mio(k) && hasTrace(k)) set[k] = 1;
-  for (const k of Object.keys(diario))   if (mio(k)) set[k] = 1;
-  for (const k of Object.keys(archivio)) if (mio(k)) set[k] = 1;
-  for (const k of Object.keys(mancate))  if (mio(k)) set[k] = 1;
+  for (const k of Object.keys(records))  if (monthKey(k) === m && hasTrace(k)) set[k] = 1;
+  for (const k of Object.keys(diario))   if (monthKey(k) === m) set[k] = 1;
+  for (const k of Object.keys(archivio)) if (monthKey(k) === m) set[k] = 1;
+  for (const k of Object.keys(mancate))  if (monthKey(k) === m) set[k] = 1;
   return Object.keys(set).sort();
 }
 
@@ -927,79 +938,37 @@ function doneTasks(k) {
   return (archivio[k] || []).concat(vive).sort(byRank);
 }
 
-/* L'ora della sveglia come si legge: «6:40», senza lo zero davanti. */
-const oraSveglia = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] + ':' + m[2] : ''; };
-
-/* I workout segnati fatti quel giorno («Segna fatto» sul blocco), col nome
-   della scheda di quel giorno, senza « ●». [{ id, nome }] */
-function workoutFatti(k) {
-  const c = dayChecks(k);
-  if (!Object.keys(c).length) return [];
-  return routineFor(k).filter(t => t.slot != null && c[t.id])
-    .map(t => ({ id: t.id, nome: (mostra.w && workoutDi(k, t.slot)) || nomeTappa(t) }));
-}
-
-/* I rapporti di un giorno come si leggono nello Storico e in «Scarica .md»:
-   in ordine d'ora, quelli della stessa sessione (gli stessi blocchi) insieme,
-   con i punti in fila. Si uniscono per blocchi, non per nome: due sessioni
-   diverse con lo stesso nome, o due sessioni tolte dalla routine (tutte e due
-   «Rapporto»), restano due gruppi. In fondo i workout segnati fatti senza un
-   rapporto: il nome della scheda e, sulla stessa riga, «fatto» (Simone: «se
-   mi sono allenato e cosa ho fatto»).
-   [{ chi, nome, punti, scheda, fatto }] */
-function rapportiDelGiorno(k) {
-  const gruppi = [];
-  const rps = (rapporti[k] || []).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
-  for (const rp of rps) {
-    const nome = nomeRapporto(rp, k);
-    const chi = (rp.tappe || []).join('+') || nome;
-    let g = gruppi.find(x => x.chi === chi);
-    if (!g) { g = { chi: chi, nome: nome, punti: [], scheda: null }; gruppi.push(g); }
-    for (const p of GWRegistro.puntiDi(rp)) g.punti.push(p);
-    if (rp.workout && Array.isArray(rp.workout.esercizi)) g.scheda = rp.workout.esercizi;
-  }
-  for (const w of workoutFatti(k)) {
-    if (rps.some(rp => (rp.tappe || []).indexOf(w.id) >= 0) || gruppi.some(g => g.nome === w.nome)) continue;
-    gruppi.push({ nome: w.nome, punti: [], scheda: null, fatto: true });
-  }
-  return gruppi;
-}
-
 /* Un mese, un file. I giorni uno sotto l'altro invece che in tabella: cosi' si
-   legge ordinato sul telefono anche senza niente che interpreti il Markdown.
-   Dentro: la sveglia, il voto e il commento, i rapporti a punti (del workout
-   anche la scheda), le task fatte e quelle lasciate indietro. suo(k), se
-   c'e', dice quali giorni entrano (lo Storico: le settimane intere della
-   pagina); senza, i giorni del mese. */
-function monthMarkdown(m, suo) {
-  const set = {};
-  const mio = suo || (k => monthKey(k) === m);
-  for (const k of storicoDays(m, mio)) set[k] = 1;
-  for (const k of Object.keys(rapporti)) if (mio(k) && rapporti[k].length) set[k] = 1;
-  for (const k of Object.keys(sveglie))  if (mio(k) && oraSveglia(sveglie[k])) set[k] = 1;
-  const days   = Object.keys(set).sort();
+   legge ordinato sul telefono anche senza niente che interpreti il Markdown. */
+function monthMarkdown(m) {
+  const days   = storicoDays(m);
+  const chiuse = days.filter(isClosed);
+
+  let voti = 0, pct = 0;
+  for (const k of chiuse) voti += diario[k].voto;
+  for (const k of days)   pct  += (records[k] ? records[k].percentuale : 0);
 
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const out = ['# Storico G Work — ' + monthName(m)];
+  const out = ['# Storico G Work — ' + monthName(m), ''];
+
+  out.push('Giorni con attività: ' + days.length
+    + ' · giorni chiusi: ' + chiuse.length
+    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1).replace('.', ',') : '')
+    + (days.length   ? ' · completamento medio: ' + Math.round(pct / days.length) + '%' : ''));
 
   for (const k of days) {
+    const r = records[k] || { fatte: 0, totale: 0, percentuale: 0 };
     const d = isClosed(k) ? diario[k] : null;
-    const sv = oraSveglia(sveglie[k]);
 
     out.push('', '---', '');
     out.push('## ' + cap(fmtLong.format(new Date(k + 'T00:00:00'))));
-    const riga = [sv ? 'Sveglia ' + sv : '', d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : ''].filter(Boolean).join(' · ');
-    if (riga) out.push('', riga);
+    out.push('');
+    out.push((d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : 'Giornata non chiusa')
+      + ' · ' + r.percentuale + '% (' + r.fatte + ' su ' + r.totale + ')'
+      + ' · serie ' + streakAt(k));
 
     const c = d && String(d.commento || '').trim();
     if (c) out.push('', c);
-
-    for (const g of rapportiDelGiorno(k)) {
-      out.push('', '### ' + g.nome + (g.fatto ? ' · fatto' : ''));
-      for (const p of g.punti) out.push('- ' + p);
-      const es = (g.scheda || []).filter(e => e && e.nome);
-      if (es.length) out.push('', 'Scheda: ' + es.map(e => e.nome + (e.q ? ' ' + e.q : '')).join(' · '));
-    }
 
     const fatte = doneTasks(k);
     if (fatte.length) {
@@ -1158,42 +1127,35 @@ function taskNode(x, on, key) {
   return li;
 }
 
-/* Una task lasciata indietro: a mezzanotte e' tornata nella Raccolta, ma il
-   giorno la ricorda com'era, non fatta. Si guarda e basta: la linea e'
-   tratteggiata, niente spunta. Uguale nel blocco e nella sessione; nel blocco
-   di ieri, se si puo' ancora, «→» la porta a oggi (indice: il suo posto fra
-   le mancate del giorno). */
-function rigaMancata(x, indice) {
-  const li = el('li', 'tr mancata');
-  li.appendChild(el('span', 'tnome', x.nome));
-  if (indice != null) {
-    const f = el('button', 'tfr', '→');
-    f.type = 'button';
-    f.dataset.az = 'oggi';
-    f.dataset.mancata = indice;
-    f.setAttribute('aria-label', 'Porta a oggi');
-    li.appendChild(f);
-  } else li.appendChild(el('span', 'tcli', 'nella Raccolta'));
+/* Una task lasciata indietro: a mezzanotte e' tornata nel serbatoio, ma il
+   giorno la ricorda com'era, non fatta. Si guarda e basta: la casella e'
+   spenta per sempre, e lockRow la lascia stare. */
+function ghostNode(x, id) {
+  const li = el('li', 'ev task mancata');
+  const bar = el('div', 'evrow');
+  const l = el('div', 'row');
+  l.appendChild(el('span', 'ttl', x.nome));
+  l.appendChild(el('span', 'twhen', 'nella Raccolta'));
+  bar.appendChild(l);
+  li.appendChild(bar);
   return li;
 }
 
 let renderedDay = null;           /* il giorno "oggi" dell'ultimo disegno */
 
 /* La giornata e' un calendario: ogni sessione e' un blocco alto quanto dura.
-   Con 72 pixel per ora, mezz'ora (36 px) tiene il titolo e una riga; quello
-   che non ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
-const ORA_PX = 72;
+   Con 64 pixel per ora, mezz'ora tiene il nome e la casella; quello che non
+   ci sta non si mostra, e si legge aprendo la sessione con un tocco. */
+const ORA_PX = 64;
 let grigliaDa = 360;              /* da che ora parte la griglia disegnata (minuti) */
 const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
 
 /* --- la giornata (piano 5.4) ---------------------------------------------
-   Un blocco e' alto quanto dura (72 px l'ora). La riga del titolo e' alta 22
-   px (TESTA_PX); sotto, righe da 22 px con 2 di stacco, cioe' un passo di 24
-   (RIGA_PX): eventi, task da fare (A, B, C), task fatte, «+», il pasto o il
-   workout, la nota. Quello che non ci sta diventa «+N altre», e un tocco apre
-   la sessione. Le due misure sono le stesse di styles.css (.blk .row, .tr).
-   La nota ha righe da 16 px (NOTA_PX, .bnota): se ne mostrano solo di intere. */
-const TESTA_PX = 22, RIGA_PX = 24, NOTA_PX = 16;
+   Un blocco e' alto quanto dura (64 px l'ora). La riga del titolo e' alta 22
+   px; sotto, righe da 21 px: eventi, task da fare (A, B, C), task fatte,
+   «+ aggiungi…», il pasto o il workout, la nota. Quello che non ci sta diventa
+   «+N altre», e un tocco apre la sessione. */
+const TESTA_PX = 22, RIGA_PX = 21;
 
 /* le task di un blocco: da fare per rank e, a parita', la messa prima; poi le fatte */
 const perRankCreata = (a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)
@@ -1243,13 +1205,6 @@ function schedaDi(t, k) {
 const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
 
-/* Il blocco del workout ha una scheda quel giorno (un nome nel piano)? Un
-   «Workout 1» o un «Wing Chun» senza scheda non ce l'ha: il rapporto di quel
-   blocco e' a punti, come in una sessione senza task. */
-function haScheda(k, slot) {
-  return slot != null && !!workoutDi(k, slot);
-}
-
 /* quanti esercizi ha la scheda di quel workout */
 function eserciziDi(nome) {
   const sc = nome && tstore.wk && tstore.wk.schede ? tstore.wk.schede[nome] : null;
@@ -1271,10 +1226,7 @@ function chipNode(e) {
   return li;
 }
 
-/* Una task nel blocco: una striscia con la linea verticale (--accent, come
-   nella v55); nome, cliente in grigio, numero, «→». La spunta (.tpal) non si
-   vede: e' la zona a sinistra della riga. Se il fatto e' diverso dal previsto
-   il numero e' «40/20», col fatto in evidenza. */
+/* Una task nel blocco: pallino, nome, cliente in grigio, numero, «→». */
 function rigaTask(e, k, g, fatta, freccia, ro) {
   const x = e.task;
   const li = el('li', 'tr' + (fatta ? ' fatta' : ''));
@@ -1292,13 +1244,7 @@ function rigaTask(e, k, g, fatta, freccia, ro) {
   li.appendChild(n);
   const cli = clienteCorto(x.cliente);
   if (cli) li.appendChild(el('span', 'tcli', cli));
-  if (x.qFatto && x.q && x.qFatto !== x.q) {
-    const tq = el('span', 'tq tqfatto');
-    tq.appendChild(el('b', null, String(x.qFatto)));
-    tq.appendChild(document.createTextNode('/' + x.q));
-    tq.title = 'fatti ' + x.qFatto + ', previsti ' + x.q;
-    li.appendChild(tq);
-  } else if (x.q || x.qFatto) li.appendChild(el('span', 'tq', String(x.q || x.qFatto)));
+  if (x.q) li.appendChild(el('span', 'tq', String(x.q)));
   if (freccia) {
     const f = el('button', 'tfr', '→');
     f.type = 'button';
@@ -1312,8 +1258,7 @@ function rigaTask(e, k, g, fatta, freccia, ro) {
 /* La riga «+ aggiungi…»: un tocco e diventa un campo, nello stesso punto. */
 function rigaAggiungi(g) {
   const li = el('li', 'tr tadd');
-  const b = el('button', 'taddb', '+');
-  b.setAttribute('aria-label', 'Aggiungi una task');
+  const b = el('button', 'taddb', '+ aggiungi…');
   b.type = 'button';
   b.dataset.az = 'aggiungi';
   b.dataset.gws = g;
@@ -1355,9 +1300,8 @@ function centraCampo(inp) {
 }
 
 /* Una task nuova dal testo: nome e numero letti dalla stessa regola (5.4). */
-function nuovaTask(testo, k, g, intero) {
-  /* intero: il titolo resta com'e' (un'idea che diventa task), senza leggere il numero */
-  const q = intero ? { nome: String(testo || '').trim(), q: null } : GWQuantita.leggi(testo);
+function nuovaTask(testo, k, g) {
+  const q = GWQuantita.leggi(testo);
   if (!q.nome) return null;
   const x = { id: newId(), creata: new Date().toISOString(), nome: q.nome, desc: '', rank: 'B',
               cliente: null, giorno: k || null, gws: k != null && g != null ? [g] : null };
@@ -1475,8 +1419,7 @@ function rigaCorta(row, x, k, tb, end, stretta) {
   const tot = tb.n, fatte = tb.fatte.length;
   if (tot && !stretta) {
     if (tb.da.length) {
-      /* il «·» davanti e' della task stessa (.bprima::before): quando la
-         task non ha posto sparisce anche lui, non resta da solo */
+      row.appendChild(el('span', 'bsep', '·'));
       const n = el('span', 'tnome bprima', tb.da[0].task.nome);
       n.dataset.az = 'apri';
       n.dataset.task = tb.da[0].task.id;
@@ -1632,18 +1575,30 @@ function render() {
     if (!stretta || end - x.da >= 60) row.appendChild(el('span', 'bt', oraDa(x.da) + '–' + oraDa(end)));
     li.appendChild(row);
 
-    /* il corpo: quante righe (passo RIGA_PX) ci stanno */
+    /* il corpo: quante righe da 21 px ci stanno */
     const posto = Math.max(0, Math.floor((alto - TESTA_PX) / RIGA_PX));
     const prima = [];
     for (const e of evs) if (!e.task && !e.mancata) prima.push(() => chipNode(e));
-    for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
-    for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
-    /* in fondo, come nella sessione: le task tornate nella Raccolta (ieri con
-       «→», se si possono ancora portare a oggi) */
+    /* ieri: le task lasciate indietro, con «→» se si possono ancora portare a oggi */
     for (const e of evs) {
       if (!e.mancata) continue;
-      prima.push(() => rigaMancata(e.mancata, portabili.has(e.mancata) ? (mancate[viewKey] || []).indexOf(e.mancata) : null));
+      prima.push(() => {
+        const li2 = el('li', 'tr mancata');
+        li2.appendChild(el('span', 'tpal spenta'));
+        li2.appendChild(el('span', 'tnome', e.mancata.nome));
+        if (portabili.has(e.mancata)) {
+          const f = el('button', 'tfr', '→');
+          f.type = 'button';
+          f.dataset.az = 'oggi';
+          f.dataset.mancata = (mancate[viewKey] || []).indexOf(e.mancata);
+          f.setAttribute('aria-label', 'Porta a oggi');
+          li2.appendChild(f);
+        } else li2.appendChild(el('span', 'tcli', 'nella Raccolta'));
+        return li2;
+      });
     }
+    for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
+    for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
     const dopo = [];
     /* il campo appena usato resta aperto: la riga «+ aggiungi» c'e' sempre */
     const forza = !!(campoAperto && campoAperto.casa === 'blk' && campoAperto.k === viewKey && campoAperto.g === x.gws);
@@ -1669,14 +1624,9 @@ function render() {
     let usate = 0;
     const libere = Math.max(forza ? 1 : 0, posto - (forza ? 1 : 0));
     if (prima.length > libere) {
-      /* non entrano tutte. Col contatore nel titolo («0/4») si mostrano tante
-         righe quante ne entrano: il numero e' gia' detto li', e un tocco sul
-         blocco apre la sessione con tutte. Senza contatore (solo eventi)
-         l'ultima riga dice quante ne restano */
-      const conta = tb.n > 0;
-      const n = conta ? libere : Math.max(0, libere - 1);
+      const n = Math.max(0, libere - 1);
       for (let j = 0; j < n; j++) ul.appendChild(prima[j]());
-      if (!conta && (libere > 0 || !forza)) ul.appendChild(el('li', 'tr tpiu', '+' + (prima.length - n) + ' altre'));
+      if (libere > 0 || !forza) ul.appendChild(el('li', 'tr tpiu', '+' + (prima.length - n) + ' altre'));
       if (forza) ul.appendChild(rigaAggiungi(x.gws));
       usate = posto;
     } else {
@@ -1687,13 +1637,8 @@ function render() {
     }
     const corpo = el('div', 'bcorpo');
     if (ul.childNodes.length) corpo.appendChild(ul);
-    /* la nota sta nel posto che resta, a righe intere: mai una riga tagliata a meta' */
-    const righeNota = Math.floor((alto - TESTA_PX - usate * RIGA_PX - 2) / NOTA_PX);
-    if (x.nota && righeNota > 0) {
-      const pn = el('p', 'bnota', x.nota);
-      pn.style.maxHeight = righeNota * NOTA_PX + 'px';
-      corpo.appendChild(pn);
-    }
+    /* la nota sta nel posto che resta: un blocco senza task non e' piu' una scatola vuota */
+    if (x.nota && usate < posto) corpo.appendChild(el('p', 'bnota', x.nota));
     if (corpo.childNodes.length) li.appendChild(corpo);
 
     list.appendChild(li);
@@ -1788,7 +1733,7 @@ function paintDate() {
   const readOnly = !isEditable(viewKey);
   rel.classList.toggle('ro', readOnly);
   rel.textContent = readOnly                     ? 'sola lettura'
-            : viewKey === dayKey(t0)             ? ''
+            : viewKey === dayKey(t0)             ? 'oggi'
             : viewKey === dayKey(shift(t0, -1))  ? 'ieri'
             : viewKey === dayKey(shift(t0,  1))  ? 'domani'
             :                                      'fra ' + fraQuanti(viewKey) + ' giorni';
@@ -1842,6 +1787,11 @@ function syncDerived() {
 
   refreshRecords();
   paintMesi();
+
+  const n = streak();
+  const s = $('streak');
+  s.textContent = 'serie ' + n;
+  s.classList.toggle('hot', n > 0);
 }
 
 /* firma dell'elenco: non si ridisegna a ogni spunta. Parte da null perche' la
@@ -2090,8 +2040,6 @@ function menuTask(id, g, bottone) {
     else if (v === 'elimina') eliminaTask(id);
     else if (v === 'fatta') {
       for (const sx of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, sx), !fatta);
-      /* riaperta: il numero fatto dettato nel rapporto non vale piu' (come in spuntaTask) */
-      if (fatta && x.qFatto) { delete x.qFatto; touch(); }
       render(); paintDrawer();
     }
   });
@@ -2126,23 +2074,8 @@ function clickFigli(ev) {
   b.closest('.ev').querySelector('.desc').hidden = open;
 }
 
-/* La zona della spunta sporge sopra e sotto la riga (40 x 32 su righe a passo
-   24), quindi quelle di due task vicine si sovrappongono: vale la riga sotto
-   il dito, non l'ultima disegnata. Senza un punto (Invio, Spazio) vale la sua. */
-function rigaSottoIlDito(tr, ev) {
-  if (!tr || !ev.clientY) return tr;
-  let meglio = tr, d = Infinity;
-  for (const r of tr.parentNode.children) {
-    const q = r.getBoundingClientRect();
-    const dist = ev.clientY < q.top ? q.top - ev.clientY : ev.clientY > q.bottom ? ev.clientY - q.bottom : 0;
-    if (dist < d) { d = dist; meglio = r; }
-  }
-  return meglio;
-}
-
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
-   eventi per intero, e la spunta. Il blocco del Workout e i blocchi senza
-   task (Sveglia, routine, pasti) si aprono sul rapporto. */
+   eventi per intero, e la spunta. */
 $('list').addEventListener('click', ev => {
   if (Date.now() - dragFinitoAlle < 400) return;
   const t = ev.target;
@@ -2155,7 +2088,7 @@ $('list').addEventListener('click', ev => {
     const tr = az.closest('.tr[data-task]');
     const id = az.dataset.task || (tr && tr.dataset.task);
     switch (az.dataset.az) {
-      case 'spunta': { const r = rigaSottoIlDito(tr, ev); if (r && r.dataset.task) spuntaTask(r.dataset.task, +r.dataset.gws, viewKey); return; }
+      case 'spunta': if (tr) spuntaTask(id, +tr.dataset.gws, viewKey); return;
       case 'apri': if (id) { openEditor(id); return; } break;
       case 'ora':
         apriTendina(az, [{ k: 'ora', lab: '→ Ora' }, { k: 'domani', lab: '→ Domani' }], v => portaAvanti(id, v));
@@ -2173,36 +2106,25 @@ $('list').addEventListener('click', ev => {
       case 'aggiungi': apriCampoBlocco(az); return;
       case 'log': if (blk) openSessione(blk.dataset.tappa, 'rapporto'); return;
       case 'vedi': if (blk) apriDietaSu(blk.dataset.tappa); return;
+      case 'ses': if (blk) openSessione(blk.dataset.tappa); return;
     }
   }
   if (!blk) return;
-  /* il blocco del Workout si apre sul suo rapporto: la scheda del giorno, i
-     punti, il campo e il microfono («il rapporto del workout lo voglio nella
-     parte del workout che vedo se lo clicco»). Il piano dei workout resta sul
-     tasto in alto e su «Apri il workout» nella linguetta Task. Un blocco
-     senza task non ha niente nella linguetta Task: si apre anche lui sul
-     rapporto (campo e microfono subito). */
+  /* un blocco Workout apre subito la scheda di oggi; il resto, la sessione */
   const x = routineFor(viewKey).find(r => r.id === blk.dataset.tappa);
-  openSessione(blk.dataset.tappa, x && (x.slot != null || x.gws == null) ? 'rapporto' : undefined);
+  if (x && x.slot != null && !t.closest('.tr')) { apriWorkoutDi(x); return; }
+  openSessione(blk.dataset.tappa);
 });
 
-/* La spunta di una task (la zona a sinistra della riga): la segna fatta, o la
-   riapre. Arriva il banner. Riaperta a mano, il numero fatto dettato nel
-   rapporto non vale piu' («40/20» su una task non fatta sarebbe falso). */
+/* Il pallino di una task: la spunta, o la riapre. Arriva il banner. */
 function spuntaTask(id, g, k) {
   const x = findTask(id);
   if (!x || !isEditable(k)) return;
   const key = chiaveTask(x, g);
   const on = !dayChecks(k)[key];
-  const qf = x.qFatto;
   setCheck(k, key, on);
-  if (!on && qf) { delete x.qFatto; touch(); }
   render(); paintDrawer();
-  mostraUndo((on ? 'Fatta: ' : 'Riaperta: ') + x.nome, () => {
-    setCheck(k, key, !on);
-    if (!on && qf) { x.qFatto = qf; touch(); }
-    render(); paintDrawer();
-  });
+  mostraUndo((on ? 'Fatta: ' : 'Riaperta: ') + x.nome, () => { setCheck(k, key, !on); render(); paintDrawer(); });
 }
 
 /* Un blocco saltato oggi: un tocco lo rimette. */
@@ -2215,6 +2137,14 @@ function rimettiSaltata(k, sid) {
   salvaCambiData(k, { sess: sess });
   render();
   mostraUndo('Rimesso nella giornata', () => { salvaCambiData(k, { sess: prima }); render(); });
+}
+
+/* Dal blocco Workout alla scheda di oggi: la tendina sul telefono chiuso, il
+   pannello sul telefono aperto. */
+function apriWorkoutDi(x) {
+  sesId = x.id;
+  setTab('w');
+  openW(true);
 }
 
 function goTo(d) {
@@ -2363,16 +2293,14 @@ const RAPPORTI_KEY = 'gwork-rapporti-v1';
 const LOGAGG_KEY   = 'gwork-logagg-v1';
 const OV_KEY       = 'gwork-overrides-v1';
 const VOCE_KEY     = 'gwork-voce-v1';         /* i dettati, giorno per giorno (logs.voce[]) */
-const SVEGLIE_KEY  = 'gwork-sveglie-v1';      /* l'ora vera della sveglia, giorno per giorno (logs.sveglia) */
 let rapporti  = readStore(RAPPORTI_KEY);
-let sveglie   = readStore(SVEGLIE_KEY);
 let dettati   = readStore(VOCE_KEY);
 let logAgg    = readStore(LOGAGG_KEY);
 let cambiDate = readStore(OV_KEY);
 let salvaAuto = null;             /* il salvataggio automatico, acceso all'avvio */
 
 const regStore = () => ({ checks: checks, records: records, diario: diario, archivio: archivio,
-                          mancate: mancate, rapporti: rapporti, voce: dettati, sveglie: sveglie, agg: logAgg });
+                          mancate: mancate, rapporti: rapporti, voce: dettati, agg: logAgg });
 const deposito = GWFile.Deposito();
 const logMensile = new GWFile.Mensile({
   prefisso: 'logs/', radice: 'giorni', deposito: deposito,
@@ -2382,7 +2310,6 @@ const logMensile = new GWFile.Mensile({
     writeStore(CHECKS_KEY, checks); writeStore(RECORDS_KEY, records); writeStore(DIARIO_KEY, diario);
     writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate);
     writeStore(RAPPORTI_KEY, rapporti); writeStore(LOGAGG_KEY, logAgg); writeStore(VOCE_KEY, dettati);
-    writeStore(SVEGLIE_KEY, sveglie);
     daRidisegnare = true;
   },
   prima: () => assicuraBackup(),
@@ -2513,8 +2440,6 @@ function validTask(x) {
   if (evento) { out.evento = evento; out.ora = typeof x.ora === 'string' ? x.ora : ''; }
   /* il numero letto dal nome («20 outreach») e l'ora dell'ultima modifica */
   if (Number.isInteger(x.q) && x.q >= 1 && x.q <= GWQuantita.MAX) out.q = x.q;
-  /* il numero fatto davvero, dal rapporto della sessione («40» di «20 outreach») */
-  if (Number.isInteger(x.qFatto) && x.qFatto >= 1 && x.qFatto <= GWQuantita.MAX) out.qFatto = x.qFatto;
   if (typeof x.agg === 'string' && !isNaN(Date.parse(x.agg))) out.agg = x.agg;
   /* spuntata dal menu' senza giorno: quando, per sapere quando sparisce */
   if (!giorno && !evento && typeof x.fatta === 'string' && !isNaN(Date.parse(x.fatta))) out.fatta = x.fatta;
@@ -2924,15 +2849,6 @@ function tidyTasks() {
     }
     if (!x.giorno) return true;
     if (taskFatta(x, dayChecks(x.giorno))) {
-      /* tolta da un rapporto, rimessa a mano nel blocco e poi fatta: non e'
-         piu' fra le lasciate indietro di quel giorno */
-      const mm = mancate[x.giorno];
-      if (mm && mm.some(m => m.id === x.id)) {
-        mancate[x.giorno] = mm.filter(m => m.id !== x.id);
-        if (!mancate[x.giorno].length) delete mancate[x.giorno];
-        toccati.add(x.giorno);
-        changed = true;
-      }
       if (win.indexOf(x.giorno) >= 0) return true;
       if (!archivio[x.giorno]) archivio[x.giorno] = [];
       archivio[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
@@ -2944,10 +2860,8 @@ function tidyTasks() {
       /* Finito il giorno, una task non spuntata torna nel serbatoio senza
          giorno e senza sessione: la si rimette in calendario a mano, se serve.
          Il giorno passato la ricorda con la riga grigia, non spuntabile. */
-      /* gia' fra le mancate di quel giorno (tolta da un rapporto e rimessa a
-         mano): una volta sola */
       if (!mancate[x.giorno]) mancate[x.giorno] = [];
-      if (!mancate[x.giorno].some(m => m.id === x.id)) mancate[x.giorno].push({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws });
+      mancate[x.giorno].push({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws });
       toccati.add(x.giorno);
       x.giorno = null; x.gws = null; delete x.fatta; changed = true;
     }
@@ -4529,8 +4443,6 @@ function spuntaDalMenu(id, on) {
        si chiudono tutte insieme */
     if (x.evento) for (const kk of chiaviEvento(x)) setCheck(x.giorno, kk, on);
     else for (const g of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, g), on);
-    /* riaperta dalla Raccolta: via il numero fatto dettato nel rapporto */
-    if (!on && x.qFatto) { delete x.qFatto; touch(); }
   }
   render();
   paintDrawer();
@@ -5601,7 +5513,6 @@ function nodo(tag, cls, id, txt) {
 /* --- la sessione aperta: tutto quello che nel blocco non ci sta. La nota si
    scrive qui, le task e gli eventi si leggono per intero, e da qui si
    aggiungono le task della sessione. */
-const RAP_SEGNAPOSTO = 'Cosa hai fatto?';
 const dlgSes = (() => {
   let d = $('sessione');
   if (d) return d;
@@ -5636,62 +5547,44 @@ const dlgSes = (() => {
   pt.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
   pt.appendChild(nodo('div', 'sesred', 'sesRed'));
 
-  /* la nota: testo fisso, piccolo, con la matita sulla stessa riga (si scrive
-     solo con la matita). Nella stessa riga, a destra, «Dalla Raccolta» (nel
-     workout «Apri il workout»): una riga sola invece di due. I bottoni stanno
-     prima del testo e a destra (float): una nota lunga gli gira intorno e
-     sotto di loro torna larga quanto la finestra. */
-  const nh = nodo('div', 'sesnota-head', 'sesNotaRiga');
-  const naz = nodo('span', 'sesnota-az');
-  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', '✎');
-  ne.setAttribute('aria-label', 'Modifica la nota');
+  /* la nota: testo fisso, piccolo. Si scrive solo col tasto Modifica. */
+  const nh = el('div', 'sesnota-head');
+  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Note'));
+  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Modifica');
   ne.type = 'button';
-  naz.appendChild(ne);
-  const piu = nodo('button', 'btn piccolo', 'sesPiu', 'Dalla Raccolta');
-  piu.type = 'button';
-  const sch = nodo('button', 'btn piccolo', 'sesScheda', 'Apri il workout');
-  sch.type = 'button';
-  naz.appendChild(piu);
-  naz.appendChild(sch);
-  nh.appendChild(naz);
-  nh.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
+  nh.appendChild(ne);
   pt.appendChild(nh);
+  pt.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   const ta = nodo('textarea', 'commento', 'sesNota');
   ta.rows = 4;
   ta.maxLength = 4000;
   ta.hidden = true;
   ta.placeholder = 'Cosa fai qui, cosa ti serve. Si legge nella giornata quando c\'e\' posto.';
   pt.appendChild(ta);
+
+  const az = nodo('div', 'sesaz', 'sesaz');
+  const piu = nodo('button', 'btn', 'sesPiu', 'Dalla Raccolta');
+  piu.type = 'button';
+  const sch = nodo('button', 'btn', 'sesScheda', 'Apri il workout');
+  sch.type = 'button';
+  az.appendChild(piu);
+  az.appendChild(sch);
+  pt.appendChild(az);
   box.appendChild(pt);
 
-  /* il rapporto: un modulo solo, uguale per la sessione e per il workout.
-     I punti, la scheda del workout, e in fondo il campo col microfono a
-     destra; appena si scrive, al posto del microfono c'e' «Salva». */
-  const pr = nodo('section', 'sespag rap', 'sesPagR');
+  const pr = nodo('section', 'sespag', 'sesPagR');
   pr.hidden = true;
-  pr.appendChild(nodo('ul', 'rappunti', 'sesRapPunti'));
-  pr.appendChild(nodo('p', 'raptolte', 'sesRapTolte'));
-  pr.appendChild(nodo('ul', 'rapscheda', 'sesRapScheda'));
-  pr.appendChild(nodo('p', 'nota', 'sesRapVuoto', 'Nessun rapporto.'));
-  const scrivi = nodo('div', 'rapscrivi', 'sesRapScrivi');
-  const rt = nodo('textarea', 'commento rapcampo', 'sesRapTesto');
-  rt.rows = 1;
+  pr.appendChild(nodo('div', 'raptab', 'sesRapTab'));
+  pr.appendChild(nodo('p', 'nota', 'sesRapNota'));
+  const rt = nodo('textarea', 'commento', 'sesRapTesto');
+  rt.rows = 2;
   rt.maxLength = 2000;
-  rt.placeholder = RAP_SEGNAPOSTO;
-  rt.setAttribute('enterkeyhint', 'send');
-  rt.setAttribute('aria-label', 'Il rapporto, scritto');
-  scrivi.appendChild(rt);
-  const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva');
+  rt.placeholder = 'scrivi il rapporto… es. 40 outreach e 2 follow up';
+  pr.appendChild(rt);
+  const rs = nodo('button', 'btn btn-ok', 'sesRapSalva', 'Salva il rapporto');
   rs.type = 'button';
-  rs.hidden = true;
-  scrivi.appendChild(rs);
-  /* il microfono del rapporto: l'icona la mette voce-ui.js (MIC_SVG) */
-  const sm = nodo('button', 'micpic', 'sesMic');
-  sm.type = 'button';
-  sm.setAttribute('aria-label', 'Detta il rapporto');
-  sm.innerHTML = '<span class="micpicico" aria-hidden="true"></span>';
-  scrivi.appendChild(sm);
-  pr.appendChild(scrivi);
+  pr.appendChild(rs);
+  pr.appendChild(nodo('ul', 'rapvecchi', 'sesRapVecchi'));
   box.appendChild(pr);
 
   /* in basso, vicino al pollice: Fatto e Chiudi */
@@ -5721,27 +5614,15 @@ function logRoutine(testo) {
   r.log = [{ q: new Date().toISOString(), t: String(testo).slice(0, 200) }].concat(r.log || []).slice(0, 200);
 }
 
-/* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯.
-   Se il fatto e' diverso dal previsto, a sinistra dei bottoni c'e' «40/»:
-   il numero fatto; cambiare il previsto a mano lo toglie. Una task senza
-   previsto col numero fatto dal rapporto («Follow up 3») lo tiene, come nel blocco. */
+/* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯ */
 function rigaTaskSes(e, k, g, fatta, freccia, ro) {
   const li = rigaTask(e, k, g, fatta, freccia, ro);
   li.classList.add('trs');
   const x = e.task;
   const vecchio = li.querySelector('.tq');
-  const diverso = !!(x.qFatto && x.q && x.qFatto !== x.q);
-  if (vecchio && !(diverso && ro) && !(x.qFatto && !x.q)) vecchio.remove();
+  if (vecchio) vecchio.remove();
   const fr = li.querySelector('.tfr');
-  if (diverso && ro) { /* resta «40/20», come nel blocco */ }
-  else if (x.q && !ro) {
-    if (diverso) {
-      const tq = el('span', 'tq tqfatto');
-      tq.appendChild(el('b', null, String(x.qFatto)));
-      tq.appendChild(document.createTextNode('/'));
-      tq.title = 'fatti ' + x.qFatto + ', previsti ' + x.q;
-      li.insertBefore(tq, fr);
-    }
+  if (x.q && !ro) {
     const qb = el('span', 'qbox');
     const meno = el('button', 'qb', '−'); meno.type = 'button'; meno.dataset.az = 'qmeno';
     meno.setAttribute('aria-label', 'Uno in meno');
@@ -5772,7 +5653,7 @@ function paintSessione() {
   const end = fineTappa(r, i);
 
   $('sesTit').textContent = nomeVisto(t) + (t.soloOggi ? ' · solo oggi' : '');
-  $('sesQuando').textContent = oraDa(t.da) + '–' + oraDa(end) + ' · ' + fmtDate.format(view);
+  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' · ' : '') + oraDa(t.da) + '–' + oraDa(end) + ' · ' + fmtDate.format(view);
   $('sesMenu').hidden = !canSchedule(viewKey);
 
   const fatto = !!c[t.id];
@@ -5807,27 +5688,26 @@ function paintSessione() {
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
-  /* senza nota non c'e' una scritta al suo posto: resta la matita */
-  $('sesNotaTesto').textContent = t.nota || '';
+  const nt = $('sesNotaTesto');
+  nt.textContent = t.nota || 'Nessuna nota.';
+  nt.classList.toggle('vuota', !t.nota);
   $('sesNotaEdit').hidden = ro;
   if (ro) paintNotaModo(false);
 
   const ul = $('sesLista');
   ul.textContent = '';
-  ul.className = 'evs seslista k' + (t.col || 0);
   const tb = taskDelBlocco(evs, c);
   for (const e of evs) if (!e.task && !e.mancata) ul.appendChild(eventNode(e, !!c[e.id]));
   for (const e of tb.da) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, false, frecciaDi(viewKey, end, false), ro));
   for (const e of tb.fatte) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, true, '', ro));
-  for (const e of evs) if (e.mancata) { const m = rigaMancata(e.mancata, null); m.classList.add('trs'); ul.appendChild(m); }
+  for (const e of evs) if (e.mancata) ul.appendChild(ghostNode(e.mancata, e.id));
   ul.hidden = !evs.length;
   const puo = t.gws != null && canSchedule(viewKey);
-  $('sesVuoto').hidden = true;
+  $('sesVuoto').hidden = evs.length > 0;
   $('sesVuoto').textContent = t.gws != null ? 'Ancora nessuna task qui.' : 'Nessun evento qui.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
-  /* giorno chiuso, senza nota e senza bottoni: la riga non c'e' */
-  $('sesNotaRiga').hidden = ro && !t.nota && $('sesPiu').hidden && $('sesScheda').hidden;
+  $('sesaz').hidden = $('sesPiu').hidden && $('sesScheda').hidden;
 
   /* il campo per scrivere una task: come «+ aggiungi…» nel blocco */
   const cb = $('sesCampo');
@@ -5843,160 +5723,53 @@ function paintSessione() {
   paintRapporto(t, evs, c);
 }
 
-/* Il nome dei blocchi di un rapporto quando nasce, uniti con « + »: si salva
-   nel rapporto (rp.nome), cosi' lo Storico lo sa ancora se la sessione viene
-   tolta dalla routine. ids: gli id delle tappe di quel giorno. */
-function nomeBlocchi(k, ids) {
-  const r = routineFor(k);
-  return (ids || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
-    .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i).join(' + ');
-}
-/* Il nome di un rapporto, per lo Storico e per «Scarica .md»: nel workout la
-   scheda; altrimenti i blocchi del rapporto, uniti con « + », come si
-   chiamano adesso nella routine. Se un blocco non c'e' piu' (sessione tolta
-   dalla routine) vale il nome salvato nel rapporto; un rapporto vecchio
-   senza nome resta «Rapporto». */
-function nomeRapporto(rp, k) {
-  if (rp.workout && rp.workout.scheda) return rp.workout.scheda;
-  const r = routineFor(k);
-  const ids = rp.tappe || [];
-  const adesso = nomeBlocchi(k, ids);
-  if (ids.length && ids.every(id => r.some(x => x.id === id))) return adesso || rp.nome || 'Rapporto';
-  return rp.nome || adesso || 'Rapporto';
-}
-
-/* La scheda di un workout in forma compatta: «Squat ……… 4x8», su due colonne.
-   esercizi: [{ nome, q, cambiato }]. Usata dal rapporto e dallo Storico.
-   Torna quanti esercizi ha messo: senza esercizi chi la chiama non la mostra
-   (niente scritta al suo posto). */
-function paintScheda(ul, esercizi) {
-  ul.textContent = '';
-  const l = (esercizi || []).filter(e => e && e.nome);
-  for (const e of l) {
-    const li = el('li', e.cambiato ? 'diversa' : null);
-    li.appendChild(el('span', 'n', e.nome));
-    li.appendChild(el('span', 'q', e.q || ''));
-    ul.appendChild(li);
-  }
-  /* nome lungo e quantita' lunga insieme («Bulgarian split squat con manubri ·
-     3x10 per gamba»): in mezza riga andrebbero su 3 righe e 2; su una colonna
-     sola ogni esercizio sta in una riga, e la scheda non viene piu' alta */
-  ul.classList.toggle('una', l.some(e => e.nome.length + String(e.q || '').length > 40));
-  return l.length;
-}
-
-/* Il testo scritto nel campo del rapporto e non salvato: uno per sessione
-   (giorno|sessione), cosi' non finisce nel rapporto di un'altra. */
-const bozzeRap = {};
-/* Un rapporto scritto che il modello non ha salvato (niente rete, una
-   domanda): il testo torna nel campo della sua sessione, non si perde. */
-function rimettiBozzaRap(chiave, testo) {
-  if (!chiave || !testo) return;
-  const ta = $('sesRapTesto');
-  if (ta.dataset.k === chiave) {
-    ta.value = ta.value.trim() ? testo + '\n' + ta.value : testo;
-    bozzeRap[chiave] = ta.value;
-    paintRapScrivi();
-  } else bozzeRap[chiave] = bozzeRap[chiave] ? testo + '\n' + bozzeRap[chiave] : testo;
-}
-
-/* La linguetta Rapporto, uguale per la sessione e per il workout: i punti di
-   tutti i rapporti della sessione (dal piu' vecchio, una linea sottile fra uno
-   e l'altro), le task tornate nella Raccolta in una riga (solo quelle che lo
-   sono ancora e che nessun punto nomina gia'), la scheda del workout, e in
-   fondo il campo col microfono. */
+/* La linguetta Rapporto: previsto (le task del blocco, col loro numero) →
+   fatto (scritto), con le righe diverse evidenziate. */
 function paintRapporto(t, evs, c) {
   const k = viewKey;
-  const ro = !isEditable(k);
-  const tutti = rapportiDi(k, t.id).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
-
-  const pu = $('sesRapPunti');
-  pu.textContent = '';
-  tutti.forEach((rp, n) => {
-    GWRegistro.puntiDi(rp).forEach((p, j) => pu.appendChild(el('li', n > 0 && j === 0 && pu.children.length ? 'nuovo' : null, p)));
-  });
-  pu.hidden = !pu.children.length;
-
-  const ancora = new Set((evs || []).filter(e => e.mancata).map(e => e.mancata.nome));
-  const detto = Array.from(pu.children).map(li => GWRegistro.norma(li.textContent));
-  const parole = detto.map(p => p.split(/[^a-z0-9]+/));
-  /* la prima parola delle cose fatte: «Chiamata con Marco» fatta non dice
-     niente di «Chiamata Rossi» tornata nella Raccolta */
-  const fatte1 = new Set();
-  for (const rp of tutti) for (const v of rp.fatto || []) fatte1.add(GWRegistro.norma(v.nome).split(/[^a-z0-9]+/)[0]);
-  const tolte = [];
-  for (const rp of tutti) for (const n of rp.tolte || []) {
-    if (tolte.indexOf(n) >= 0 || !ancora.has(n)) continue;
-    /* gia' detta da un punto: col nome intero, o con la sua prima parola
-       («Loom non fatto» per la task «Loom video») */
-    const n0 = GWRegistro.norma(n), p0 = n0.split(/[^a-z0-9]+/)[0];
-    if (detto.some(p => p.indexOf(n0) >= 0)) continue;
-    if (p0.length >= 4 && !fatte1.has(p0) && parole.some(l => l.indexOf(p0) >= 0)) continue;
-    tolte.push(n);
+  const vecchi = rapportiDi(k, t.id);
+  const ultimo = vecchi[vecchi.length - 1] || null;
+  const prev = GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task));
+  const righe = GWRegistro.confronto(ultimo || { previsto: prev, fatto: [] });
+  const box = $('sesRapTab');
+  box.textContent = '';
+  const tab = el('div', 'tab raptab-t');
+  tab.appendChild(tabRiga([{ t: ultimo ? 'Previsto' : 'Previsto (adesso)' }, { t: '', cls: 'ora' }, { t: 'Fatto', cls: 'ora' }, { t: '', cls: 'ora' }], 'capo'));
+  for (const x of righe) {
+    const su = x.previsto != null && x.fatto != null && x.fatto > x.previsto;
+    const giu = x.previsto != null && (x.fatto == null || x.fatto < x.previsto);
+    const r = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' },
+                       { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' },
+                       { t: ultimo ? (su ? '▲' : giu ? '▼' : '') : '', cls: 'ora' }]);
+    if (ultimo && x.diverso) r.classList.add('diversa');
+    tab.appendChild(r);
   }
-  $('sesRapTolte').textContent = tolte.length ? 'Tornate nella Raccolta: ' + tolte.join(', ') : '';
-  $('sesRapTolte').hidden = !tolte.length;
-
-  /* il workout: la scheda del giorno; dopo un rapporto, quella salvata li'.
-     Un blocco del workout senza scheda quel giorno (o con una scheda vuota)
-     non mostra niente al suo posto: resta il rapporto a punti */
-  const sc = $('sesRapScheda');
-  const ultimo = t.slot != null ? tutti.filter(rp => rp.workout).pop() : null;
-  const es = t.slot == null ? [] : ultimo ? ultimo.workout.esercizi
-    : typeof schedaDelGiorno === 'function' ? schedaDelGiorno(k, t.slot).esercizi : [];
-  sc.hidden = !paintScheda(sc, es);
-
-  $('sesRapVuoto').hidden = !(ro && !tutti.length);
-  $('sesRapScrivi').hidden = ro;
-  /* il campo: ogni sessione ha la sua bozza */
-  const ta = $('sesRapTesto');
-  const chiave = k + '|' + t.id;
-  if (ta.dataset.k !== chiave) { ta.dataset.k = chiave; ta.value = bozzeRap[chiave] || ''; }
-  paintRapScrivi();
+  if (!righe.length) tab.appendChild(tabRiga([{ t: 'Nessuna task nel blocco', cls: 'vuota' }]));
+  box.appendChild(tab);
+  $('sesRapNota').textContent = ultimo ? '«' + ultimo.testo + '» · ' + fmtTime.format(new Date(ultimo.ora)) : 'Scrivi cosa hai fatto: i pezzi si separano con la virgola o con «e».';
+  const ro = !isEditable(k);
+  $('sesRapTesto').hidden = ro;
+  $('sesRapSalva').hidden = ro;
+  const ul = $('sesRapVecchi');
+  ul.textContent = '';
+  for (const v of vecchi.slice(0, -1).reverse()) ul.appendChild(el('li', null, fmtTime.format(new Date(v.ora)) + ' · ' + v.testo));
 }
 
-/* Campo vuoto: a destra il microfono. Campo con testo: al suo posto «Salva».
-   Il campo cresce da solo fino a 3 righe. */
-function paintRapScrivi() {
-  const ta = $('sesRapTesto');
-  const pieno = !!ta.value.trim();
-  $('sesRapSalva').hidden = !pieno;
-  $('sesMic').hidden = pieno;
-  ta.style.height = '';
-  if (ta.value && ta.scrollHeight > ta.clientHeight) ta.style.height = Math.min(80, ta.scrollHeight + 2) + 'px';
-  /* il segnaposto e lo stato del microfono (voce-ui.js) */
-  if (typeof paintMicSessione === 'function') paintMicSessione();
-  else ta.placeholder = RAP_SEGNAPOSTO;
-}
-
-/* Salva il rapporto scritto: una funzione sola. Nel blocco del workout con
-   la scheda e' il rapporto del workout (voce-sezioni.js); senza scheda fa
-   come le altre sessioni. Con le chiavi della voce lo scritto fa come il
-   dettato; senza, resta il rapporto semplice. */
 function salvaRapporto() {
   const k = viewKey, id = sesId;
-  const ta = $('sesRapTesto');
-  const testo = ta.value.trim();
+  const testo = $('sesRapTesto').value.trim();
   if (!testo || !id || !isEditable(k)) return;
   const i = routineFor(k).findIndex(t => t.id === id);
   if (i < 0) return;
-  const t = routineFor(k)[i];
-  /* il campo si svuota subito; se il modello poi non salva (niente rete, una
-     domanda), il testo torna nel campo: rimettiBozzaRap */
-  const chiave = k + '|' + id;
-  ta.value = '';
-  delete bozzeRap[chiave];
-  paintRapScrivi();
-  if (haScheda(k, t.slot) && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot, chiave); return; }
-  if (typeof rapportoScritto === 'function' && rapportoScritto(testo, chiave)) return;
   const evs = childrenOf(k)[i] || [];
   const ora = new Date().toISOString();
-  const r = { id: 'r' + Date.now().toString(36), tappe: [id], nome: nomeTappa(t), ora: ora,
+  const r = { id: 'r' + Date.now().toString(36), tappe: [id], ora: ora,
               previsto: GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task)),
               fatto: GWQuantita.leggiFatto(testo), testo: testo, agg: ora };
   rapporti[k] = (rapporti[k] || []).concat([r]);
   writeStore(RAPPORTI_KEY, rapporti);
   segnaLog(k);
+  $('sesRapTesto').value = '';
   render();
   mostraUndo('Rapporto salvato', () => {
     rapporti[k] = (rapporti[k] || []).filter(v => v.id !== r.id);
@@ -6006,17 +5779,6 @@ function salvaRapporto() {
     render();
   });
 }
-$('sesRapTesto').addEventListener('input', () => {
-  const ta = $('sesRapTesto');
-  if (ta.dataset.k) { if (ta.value.trim()) bozzeRap[ta.dataset.k] = ta.value; else delete bozzeRap[ta.dataset.k]; }
-  paintRapScrivi();
-});
-$('sesRapTesto').addEventListener('keydown', ev => {
-  if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
-  ev.preventDefault();
-  salvaRapporto();
-});
-$('sesMic').addEventListener('click', () => { if (typeof avviaMicSessione === 'function') avviaMicSessione(); });
 $('sesRapSalva').addEventListener('click', salvaRapporto);
 $('sesTabT').addEventListener('click', () => { sesPag = 't'; paintSessione(); });
 $('sesTabR').addEventListener('click', () => { sesPag = 'r'; paintSessione(); });
@@ -6026,7 +5788,7 @@ $('sesTabR').addEventListener('click', () => { sesPag = 'r'; paintSessione(); })
 function paintNotaModo(scrivi) {
   $('sesNota').hidden = !scrivi;
   $('sesNotaTesto').hidden = scrivi;
-  $('sesNotaEdit').textContent = scrivi ? 'Salva' : '✎';
+  $('sesNotaEdit').textContent = scrivi ? 'Salva' : 'Modifica';
 }
 $('sesNotaEdit').addEventListener('click', () => {
   if ($('sesNota').hidden) {
@@ -6041,22 +5803,14 @@ $('sesNotaEdit').addEventListener('click', () => {
 /* La sessione: sul telefono chiuso una finestra (showModal), sul telefono
    aperto il pannello a destra (show, non blocca la pagina). */
 function openSessione(id, pag) {
-  const cambia = sesId !== id || !sesScelta;
+  const cambia = sesId !== id;
   sesId = id;
   sesScelta = true;
-  /* senza una linguetta chiesta: il blocco che ha gia' un rapporto si apre sul
-     rapporto (si legge con un tocco in qualunque punto), gli altri sulle task */
-  if (cambia || pag) sesPag = pag ? (pag === 'rapporto' ? 'r' : 't') : (rapportiDi(viewKey, id).length ? 'r' : 't');
+  if (cambia || pag) sesPag = pag === 'rapporto' ? 'r' : 't';
   paintNotaModo(false);
-  if (nelPannello()) { mostraPannello('s'); render(); fondoRapporto(); return; }
+  if (nelPannello()) { mostraPannello('s'); render(); return; }
   paintSessione();
   if (!dlgSes.open) { apri(dlgSes); dlgSes.focus(); }
-  fondoRapporto();
-}
-/* Aperta sul rapporto con tanti punti (piu' alti della finestra): si parte dal
-   fondo, dove stanno l'ultimo rapporto e il campo, non dai rapporti vecchi. */
-function fondoRapporto() {
-  if (sesPag === 'r' && dlgSes.open) dlgSes.scrollTop = dlgSes.scrollHeight;
 }
 function chiudiSessione() {
   if (dlgSes.open) dlgSes.close();
@@ -6085,8 +5839,6 @@ dlgSes.addEventListener('close', () => {
   /* l'evento arriva dopo: se nel frattempo si e' riaperta (telefono chiuso) resta */
   if (!dlgSes.open && !nelPannello()) { sesId = null; sesScelta = false; }
   for (const r of rows) r.el.classList.remove('scelto');
-  /* il microfono del rapporto, se stava registrando, si ferma (voce-ui.js) */
-  if (typeof paintMic === 'function') paintMic();
 });
 dlgSes.addEventListener('click', ev => {
   if (ev.target === dlgSes && !nelPannello()) { salvaNota(sesId, $('sesNota').value); chiudiSessione(); }
@@ -6101,11 +5853,7 @@ $('sesLista').addEventListener('click', ev => {
       case 'spunta': spuntaTask(id, g, viewKey); return;
       case 'apri': openEditor(id); return;
       case 'qmeno': case 'qpiu':
-        if (x && x.q) {
-          x.q = Math.max(1, Math.min(GWQuantita.MAX, x.q + (az.dataset.az === 'qpiu' ? 1 : -1)));
-          delete x.qFatto;        /* il numero l'ho cambiato a mano: quello dettato non vale piu' */
-          touch(); render();
-        }
+        if (x && x.q) { x.q = Math.max(1, Math.min(GWQuantita.MAX, x.q + (az.dataset.az === 'qpiu' ? 1 : -1))); touch(); render(); }
         return;
       case 'qnum': scriviNumero(az, x); return;
       case 'ora':
@@ -6134,8 +5882,8 @@ function scriviNumero(b, x) {
     if (fatto) return;
     fatto = true;
     const n = parseInt(inp.value, 10);
-    if (!inp.value.trim()) { delete x.q; delete x.qFatto; }
-    else if (n >= 1 && n <= GWQuantita.MAX) { x.q = n; delete x.qFatto; }
+    if (!inp.value.trim()) delete x.q;
+    else if (n >= 1 && n <= GWQuantita.MAX) x.q = n;
     touch(); render();
   };
   inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { fatto = true; render(); } });
@@ -6796,7 +6544,7 @@ function mostraPannello(tab, wk) {
   wd.classList.toggle('dock', wOn);
   wd.classList.toggle('open', wOn);
   if (wOn) { setTab(panWk ? 'w' : 'd'); }
-  /* la chiusura (#chiudiW) nel pannello non si vede: si torna dalla linguetta «Sessione» qui sopra */
+  $('chiudiW').textContent = panWk ? '← Sessione' : '×';
   $('velo').hidden = true;
   document.body.classList.remove('menu-open');
   for (const r of rows) r.el.classList.toggle('scelto', tab === 's' && sesScelta && r.t.id === sesId);
@@ -6839,6 +6587,7 @@ function riponiPannello() {
     const d = $(id);
     if (d.classList.contains('dock')) d.classList.remove('dock', 'open');
   }
+  $('chiudiW').textContent = '×';
 }
 mqLargo.addEventListener('change', aggiornaLargo);
 
@@ -6868,10 +6617,7 @@ function apriDietaSu(idTappa) {
 }
 
 /* --- lo Storico: una vista dentro l'app (piano 5.9) --- */
-let stMese = null;
-let stGiorni = new Set();   /* i giorni allargati nello Storico */
-let stTorna = null;         /* da «Apri la giornata»: dove tornare nello Storico { y, k } */
-let stTrovato = null;       /* il punto toccato fra i risultati della ricerca { k, chi, t }: resta segnato nel giorno */
+let stMese = null, stGiorno = null;
 const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
                  'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -6889,251 +6635,101 @@ function chiudiViste() {
   $('bOggi').classList.add('on');
 }
 function apriStorico() {
-  /* di ritorno da «Apri la giornata», con quella giornata ancora davanti: lo
-     Storico e' dov'era (stesse settimane, stessi giorni allargati, stesso
-     punto della pagina) */
-  const torna = stTorna && stTorna.k === viewKey ? stTorna : null;
-  stTorna = null;
   apriVista('vistastorico', 'bStorico');
   if (!stMese) stMese = monthKey(dayKey(today()));
-  /* altrimenti si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
-  if (!torna) { stGiorni = new Set(); stAperte = null; stTrovato = null; }
-  leggiPaginaStorico();
+  caricaMese(stMese);
   paintStorico();
-  if (torna) window.scrollTo(0, torna.y);
 }
 const chiudiStorico = chiudiViste;
-
-/* I giorni che lo Storico mostra: quelli con almeno un rapporto, con l'ora
-   vera della sveglia o con un workout segnato fatto, dal piu' recente. La
-   pagina di un mese va a settimane intere: la settimana a cavallo di due
-   mesi sta intera in tutte e due le pagine (GWStorico.inPagina), cosi' non
-   si spezza e il mese di oggi ha sempre la settimana di adesso. */
-function nellaPaginaStorico(m) { return k => GWStorico.inPagina(k, m); }
-function giorniStorico(m) {
-  const set = {};
-  const mio = nellaPaginaStorico(m);
-  for (const k of Object.keys(rapporti)) if (mio(k) && (rapporti[k] || []).length) set[k] = 1;
-  for (const k of Object.keys(sveglie))  if (mio(k) && oraSveglia(sveglie[k])) set[k] = 1;
-  for (const k of Object.keys(checks))   if (!set[k] && mio(k) && workoutFatti(k).length) set[k] = 1;
-  return Object.keys(set).sort().reverse();
-}
-
-/* Legge i mesi della pagina aperta (il mese e, se la prima settimana parte nel
-   mese prima o l'ultima finisce in quello dopo, anche quelli; mai un mese che
-   deve ancora cominciare). All'avvio si leggono solo questo mese e quello
-   prima: per un mese lontano i giorni arrivano dopo, e la lista si ridisegna
-   da sola. Finche' non sono arrivati non si scrive «Nessun rapporto». */
-let stInArrivo = null;
-const firmaStorico = m => giorniStorico(m).map(k =>
-  k + ':' + (rapporti[k] || []).map(r => r.agg || r.ora || '').join(',') + ':' + (sveglie[k] || '') +
-  ':' + workoutFatti(k).map(w => w.id).join(',')).join('|');
-function leggiPaginaStorico() {
-  const m = stMese, prima = firmaStorico(m);
-  stInArrivo = m;
-  const fine = () => {
-    if (stInArrivo === m) stInArrivo = null;
-    if (stMese !== m || !document.body.classList.contains('vistastorico')) return;
-    const ul = document.querySelector('#storicoVista .stsettimane');
-    if (!ul) return;
-    const dopo = firmaStorico(m);
-    if (dopo === prima && dopo) return;       /* niente di nuovo: la lista resta ferma sotto il dito */
-    if (!prima) stAperte = null;              /* era vuota: si apre la settimana piu' recente */
-    riempiSettimane(ul);
-  };
-  const adesso = monthKey(dayKey(today()));
-  Promise.all(GWStorico.mesiPagina(m).filter(x => x <= adesso).map(caricaMese)).then(fine, fine);
-}
-
-/* Un giorno dello Storico: a sinistra «mer 16» e sotto la sveglia, a destra i
-   rapporti a punti (il workout solo segnato fatto: «Gambe · fatto», una riga).
-   Allargato: anche la scheda del workout e, in una striscia in fondo, «Apri
-   la giornata». */
-function nodoGiornoStorico(k) {
-  const aperto = stGiorni.has(k);
-  const d = new Date(k + 'T00:00:00');
-  const li = el('li', 'stg' + (aperto ? ' on' : ''));
-  li.dataset.k = k;
-  li.tabIndex = 0;
-  li.setAttribute('role', 'button');
-  li.setAttribute('aria-expanded', aperto ? 'true' : 'false');
-  const data = el('div', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate());
-  const sv = oraSveglia(sveglie[k]);
-  if (sv) { const s2 = el('span', 'stsv', sv); s2.title = 'Sveglia'; data.appendChild(s2); }
-  li.appendChild(data);
-  const rr = el('div', 'strapp');
-  for (const g of rapportiDelGiorno(k)) {
-    const blocco = el('div', 'strapp1');
-    const nome = el('b', 'strappn', g.nome);
-    if (g.fatto) nome.appendChild(el('span', 'strappf', ' · fatto'));
-    blocco.appendChild(nome);
-    if (g.punti.length) {
-      const pu = el('ul', 'rappunti');
-      /* arrivati da un risultato della ricerca: la riga trovata resta segnata */
-      for (const p of g.punti) pu.appendChild(el('li', stTrovato && stTrovato.k === k && stTrovato.chi === g.chi && stTrovato.t === p ? 'trovato' : null, p));
-      blocco.appendChild(pu);
-    }
-    if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); if (paintScheda(sc, g.scheda)) blocco.appendChild(sc); }
-    rr.appendChild(blocco);
-  }
-  if (aperto) {
-    /* il bottone sta in una striscia piena, larga quanto i rapporti: in un
-       giorno lungo resta a vista sopra la barra in basso senza galleggiare
-       sul testo dei punti */
-    const piede = el('div', 'stpiede');
-    const vai = el('button', 'btn piccolo stvai', 'Apri la giornata');
-    vai.type = 'button';
-    piede.appendChild(vai);
-    rr.appendChild(piede);
-  }
-  li.appendChild(rr);
-  return li;
-}
-
 function paintStorico() {
   const box = $('storicoVista');
   if (!box || !document.body.classList.contains('vistastorico')) return;
   box.textContent = '';
-  /* la testata: una riga sola, ‹ mese › e la ricerca */
-  const testa = el('div', 'sttesta stcima');
+  const testa = el('div', 'sttesta');
   const prec = el('button', 'nav', '‹'); prec.type = 'button'; prec.setAttribute('aria-label', 'Mese prima');
   const succ = el('button', 'nav', '›'); succ.type = 'button'; succ.setAttribute('aria-label', 'Mese dopo');
-  const sposta = n => {
-    const d = new Date(stMese + '-01T00:00:00');
-    d.setMonth(d.getMonth() + n);
-    stMese = monthKey(dayKey(d));
-    stGiorni = new Set(); stAperte = null; stTrovato = null;
-    leggiPaginaStorico(); paintStorico();
-  };
+  const sposta = n => { const d = new Date(stMese + '-01T00:00:00'); d.setMonth(d.getMonth() + n); stMese = monthKey(dayKey(d)); stGiorno = null; caricaMese(stMese); paintStorico(); };
   prec.addEventListener('click', () => sposta(-1));
   succ.addEventListener('click', () => sposta(1));
   testa.appendChild(prec);
   testa.appendChild(el('h2', 'sttit', MESI_IT[+stMese.slice(5, 7) - 1] + ' ' + stMese.slice(0, 4)));
   testa.appendChild(succ);
-  /* la ricerca nei rapporti degli ultimi 12 mesi */
+  const sc = el('button', 'scarica', 'Scarica .md'); sc.type = 'button';
+  sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
+  testa.appendChild(sc);
+  box.appendChild(testa);
+  box.appendChild(el('p', 'nota stserie', 'Serie di oggi: ' + streak() + ' giorni'));
+
+  /* la ricerca nei rapporti degli ultimi 12 mesi (6.5) */
   const cerca = el('input', 'campo cercaidee');
   cerca.type = 'search';
-  cerca.placeholder = 'Cerca nei rapporti';
+  cerca.placeholder = 'Cerca nei rapporti (12 mesi)…';
   cerca.value = stCerca;
-  cerca.setAttribute('aria-label', 'Cerca nei rapporti degli ultimi 12 mesi');
+  cerca.setAttribute('aria-label', 'Cerca nei rapporti');
   cerca.addEventListener('input', () => {
     stCerca = cerca.value;
-    /* una ricerca nuova: la riga segnata da quella di prima non vale piu' */
-    if (stTrovato) { stTrovato = null; for (const li of box.querySelectorAll('.rappunti li.trovato')) li.classList.remove('trovato'); }
     caricaDodiciMesi();
     paintRisultati(box.querySelector('.stris'));
     box.querySelector('.stcorpo').hidden = !!stCerca.trim();
   });
-  testa.appendChild(cerca);
-  box.appendChild(testa);
+  box.appendChild(cerca);
   const ris = el('div', 'stris');
   box.appendChild(ris);
   paintRisultati(ris);
 
   const corpo = el('div', 'stcorpo');
   corpo.hidden = !!stCerca.trim();
-  /* le settimane a tendina; dentro, i giorni con la sveglia e i rapporti a punti */
-  const ul = el('div', 'stsettimane');
-  corpo.appendChild(ul);
-  const sc = el('button', 'btn piccolo stscarica', 'Scarica .md'); sc.type = 'button';
-  /* il file ha gli stessi giorni della pagina: le settimane intere */
-  sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese, nellaPaginaStorico(stMese)), 'text/markdown'));
-  corpo.appendChild(sc);
-  box.appendChild(corpo);
-  riempiSettimane(ul);
-  /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
-     possono restare aperti; la pagina non si sposta (overflow-anchor:none su
-     #storicoVista: se no Chrome la sposta quando la cima del giorno e' sopra
-     lo schermo) */
-  const tocca = ev => {
-    const li = ev.target.closest('li.stg[data-k]');
-    if (!li) return;
-    const k = li.dataset.k;
-    if (ev.target.closest('.stvai')) { stTorna = { y: window.scrollY, k: k }; chiudiStorico(); goTo(new Date(k + 'T00:00:00')); vaiAlRapporto(); return; }
-    if (stGiorni.has(k)) stGiorni.delete(k); else stGiorni.add(k);
-    const nuovo = nodoGiornoStorico(k);
-    li.replaceWith(nuovo);
-    if (ev.type === 'keydown') nuovo.focus();
-  };
-  ul.addEventListener('click', tocca);
-  ul.addEventListener('keydown', ev => {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev.target.closest('.stvai') || !ev.target.matches('li.stg')) return;
-    ev.preventDefault();
-    tocca(ev);
-  });
-}
-/* Quanto e' alto, piu' o meno, un giorno chiuso dello Storico (px): il nome di
-   ogni rapporto 18 + 6 di stacco, ogni punto 19, 12 di margine; almeno 48
-   (il workout solo segnato fatto e' una riga: 24).
-   Serve solo a dividere la settimana in due pile alte uguali. */
-function stimaGiornoStorico(k) {
-  return Math.max(48, rapportiDelGiorno(k).reduce((s, g) => s + 24 + 19 * g.punti.length, 12));
-}
-/* Le settimane della pagina, dentro .stsettimane: si rifanno da sole quando
-   arriva un mese letto dopo, senza toccare la testata e la ricerca. */
-function riempiSettimane(ul) {
-  ul.textContent = '';
-  const giorni = giorniStorico(stMese);
-  if (!giorni.length && stInArrivo !== stMese) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
-  if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(giorni[0])] : []);
-  /* i giorni di una settimana stanno in due pile: i piu' recenti e gli altri,
-     divisi dove le due pile vengono alte piu' o meno uguali. Sul telefono
-     chiuso le pile sono una sotto l'altra; aperto (da 680 px) una accanto
-     all'altra: aprire un giorno sposta solo quelli sotto di lui, e sotto un
-     giorno corto non resta un vuoto */
-  let sett = null, settPrima = null;
-  const chiudi = () => {
-    if (!sett) return;
-    const alti = sett.giorni.map(stimaGiornoStorico);
-    const tutto = alti.reduce((s, v) => s + v, 0);
-    let meta = sett.giorni.length, meglio = tutto, sopra = 0;
-    for (let i = 1; i < sett.giorni.length; i++) {
-      sopra += alti[i - 1];
-      const alta = Math.max(sopra, tutto - sopra);
-      if (alta <= meglio) { meglio = alta; meta = i; }
-    }
-    for (const pila of [sett.giorni.slice(0, meta), sett.giorni.slice(meta)]) {
-      if (!pila.length) continue;
-      const lista = el('ul', 'stlista');
-      for (const k of pila) lista.appendChild(nodoGiornoStorico(k));
-      sett.col.appendChild(lista);
-    }
-  };
+  const ul = el('ul', 'stlista');
+  const giorni = storicoDays(stMese).concat(Object.keys(rapporti).filter(k => monthKey(k) === stMese))
+    .filter((k, i, a) => a.indexOf(k) === i).sort().reverse();
+  if (!giorni.length) ul.appendChild(el('li', 'nota', 'Nessun giorno registrato in questo mese.'));
+  let settPrima = null;
   for (const k of giorni) {
+    /* in cima a ogni settimana i suoi totali (6.5) */
     const lun = GWStorico.lunedi(k);
     if (lun !== settPrima) {
-      chiudi();
       settPrima = lun;
-      const sd = el('details', 'stsettd');
-      sd.open = stAperte.has(lun);
-      sd.addEventListener('toggle', () => { if (sd.open) stAperte.add(lun); else stAperte.delete(lun); });
-      sd.appendChild(el('summary', 'stsettt', GWStorico.titolo(lun)));
-      sett = { col: el('div', 'stcol'), giorni: [] };
-      sd.appendChild(sett.col);
-      ul.appendChild(sd);
+      const r = GWStorico.riga(GWStorico.settimana({ diario: diario, records: records, rapporti: rapporti, chiuso: isClosed }, k));
+      const li = el('li', 'stsett');
+      li.appendChild(el('b', '', r.titolo));
+      li.appendChild(el('span', '', r.testo));
+      ul.appendChild(li);
     }
-    sett.giorni.push(k);
+    const d = new Date(k + 'T00:00:00');
+    const rec = records[k] || { fatte: 0, totale: 0 };
+    const v = diario[k] && typeof diario[k].voto === 'number' ? diario[k].voto.toFixed(1).replace('.', ',') : '–';
+    const nr = (rapporti[k] || []).length;
+    const li = el('li', 'stg' + (k === stGiorno ? ' on' : ''));
+    li.dataset.k = k;
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.appendChild(el('span', 'stdata', GIORNI_IT[d.getDay()] + ' ' + d.getDate()));
+    li.appendChild(el('span', 'stvoto', v));
+    li.appendChild(el('span', 'stsp', (rec.fatte || 0) + '/' + (rec.totale || 0)));
+    const bar = el('span', 'stbar');
+    const fill = el('span', 'stfill');
+    fill.style.width = (rec.totale ? Math.round(100 * rec.fatte / rec.totale) : 0) + '%';
+    bar.appendChild(fill);
+    li.appendChild(bar);
+    li.appendChild(el('span', 'strap', nr ? nr + (nr === 1 ? ' rapporto' : ' rapporti') : '–'));
+    ul.appendChild(li);
   }
-  chiudi();
-  const sc = ul.parentNode && ul.parentNode.querySelector('.stscarica');
-  if (sc) sc.hidden = !(giorni.length || storicoDays(stMese, nellaPaginaStorico(stMese)).length);
-}
-/* Da «Apri la giornata»: un giorno che non e' oggi si apre sul primo blocco
-   con un rapporto (o in cima), non all'ora di adesso. Sul telefono aperto il
-   pannello a destra mostra subito quel rapporto, non la sessione di adesso. */
-function vaiAlRapporto() {
-  if (viewKey === dayKey(today())) return;
-  const b = document.querySelector('#list .blk .blog');
-  if (!b) { window.scrollTo(0, 0); return; }
-  const blk = b.closest('.blk');
-  const testa = document.querySelector('.top');
-  const y = blk.getBoundingClientRect().top + window.scrollY - (testa ? testa.getBoundingClientRect().height : 0) - 8;
-  if (nelPannello() && blk.dataset.tappa) openSessione(blk.dataset.tappa, 'rapporto');
-  window.scrollTo(0, Math.max(0, y));
+  corpo.appendChild(ul);
+  const det = el('div', 'stdet');
+  if (stGiorno) paintGiornoStorico(det, stGiorno);
+  else det.appendChild(el('p', 'nota', 'Tocca un giorno per vedere voto, diario, spunte e rapporti.'));
+  corpo.appendChild(det);
+  box.appendChild(corpo);
+  paintDettati(box);
+  ul.addEventListener('click', ev => {
+    const li = ev.target.closest('li[data-k]');
+    if (!li) return;
+    stGiorno = stGiorno === li.dataset.k && !nelPannello() ? null : li.dataset.k;
+    paintStorico();
+    if (!nelPannello() && stGiorno) { const x = $('storicoVista').querySelector('.stdet'); if (x) x.scrollIntoView({ block: 'start' }); }
+  });
 }
 let stCerca = '';
-let stAperte = null;   /* le settimane aperte nello Storico */
 let dodiciMesi = null;
 /* i rapporti di 12 mesi: si leggono i file dei mesi che mancano */
 function caricaDodiciMesi() {
@@ -7149,47 +6745,88 @@ function caricaDodiciMesi() {
   });
   return dodiciMesi;
 }
-/* I risultati della ricerca: sopra «mer 16 dic · Outreach / Loom», sotto la
-   riga trovata con la parola segnata. Un tocco porta a quel giorno, allargato. */
 function paintRisultati(box) {
   if (!box) return;
   box.textContent = '';
   const q = stCerca.trim();
   if (!q) return;
   const da = dayKey(shift(today(), -365));
-  const l = GWStorico.cerca(rapporti, q, da, nomeRapporto);
-  box.appendChild(el('p', 'nota', l.length ? (l.length === 1 ? '1 rapporto trovato' : l.length + ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
+  const l = GWStorico.cerca(rapporti, q, da);
+  box.appendChild(el('p', 'nota', l.length ? l.length + (l.length === 1 ? ' rapporto trovato' : ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
   const ul = el('ul', 'stlista');
   for (const h of l.slice(0, 200)) {
+    const t = routineFor(h.k).find(x => (h.r.tappe || []).indexOf(x.id) >= 0);
     const li = el('li', 'strisrow');
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
-    /* trovato nel nome della sessione o della scheda: la parola e' segnata li' */
-    const meta = el('small', 'ideameta', GWStorico.giornoBreve(h.k) + ' · ' + (h.nome ? '' : nomeRapporto(h.r, h.k)));
-    for (const p of h.nome || []) meta.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
-    li.appendChild(meta);
+    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(h.k + 'T00:00:00')) + (t ? ' · ' + nomeTappa(t) : '')));
     const fr = el('span', 'ideariga');
     for (const p of h.pezzi) fr.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
     li.appendChild(fr);
-    const vai = () => {
-      stCerca = '';
-      stMese = monthKey(h.k);
-      stAperte = new Set([GWStorico.lunedi(h.k)]);
-      stGiorni.add(h.k);
-      /* il punto trovato: nel giorno resta segnato, e a vista va lui (in un
-         giorno lungo il centro del giorno puo' essere lontano dalla riga).
-         Trovato altrove (nel nome della sessione, nel testo): si va al giorno */
-      stTrovato = h.dove === 'punto' ? { k: h.k, chi: (h.r.tappe || []).join('+') || nomeRapporto(h.r, h.k), t: h.pezzi.map(p => p.t).join('') } : null;
-      leggiPaginaStorico();
-      paintStorico();
-      const g = Array.from(document.querySelectorAll('#storicoVista li.stg')).find(x => x.dataset.k === h.k);
-      if (g) (g.querySelector('.rappunti li.trovato') || g).scrollIntoView({ block: 'center' });
-    };
-    li.addEventListener('click', vai);
-    li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); vai(); } });
+    li.addEventListener('click', () => { stCerca = ''; stMese = monthKey(h.k); stGiorno = h.k; caricaMese(stMese); paintStorico(); });
     ul.appendChild(li);
   }
   box.appendChild(ul);
+}
+/* gli ultimi 20 dettati, ognuno con Annulla finche' si puo' */
+function paintDettati(box) {
+  if (typeof ultimiDettati !== 'function') return;
+  const l = ultimiDettati(20);
+  if (!l.length) return;
+  const det = el('details', 'stdettati');
+  det.appendChild(el('summary', 'campo-lab', 'Ultimi dettati · ' + l.length));
+  const ul = el('ul', 'stlista');
+  for (const { k, v } of l) {
+    const li = el('li', 'dettato' + (v.annullato ? ' annullato' : ''));
+    li.appendChild(el('small', 'ideameta', fmtDate.format(new Date(k + 'T00:00:00')) + ' · ' + fmtTime.format(new Date(v.ora))
+      + ' · ' + (v.azioni || []).length + (v.azioni && v.azioni.length === 1 ? ' azione' : ' azioni') + (v.annullato ? ' · annullato' : '')));
+    li.appendChild(el('span', 'ideariga', '«' + v.testo + '»'));
+    if (v.domanda) li.appendChild(el('span', 'nota', 'Domanda: ' + v.domanda));
+    for (const sc of v.scartate || []) li.appendChild(el('span', 'nota', 'Non fatta: ' + sc.motivo));
+    if (!v.annullato && annullabile(v.id)) {
+      const b = el('button', 'btn piccolo', 'Annulla'); b.type = 'button';
+      b.addEventListener('click', () => { if (annullaDettato(k, v.id)) mostraUndo('Dettato annullato', null); });
+      li.appendChild(b);
+    }
+    ul.appendChild(li);
+  }
+  det.appendChild(ul);
+  box.appendChild(det);
+}
+function paintGiornoStorico(box, k) {
+  const d = new Date(k + 'T00:00:00');
+  box.appendChild(el('h3', 'stdtit', fmtDate.format(d)));
+  const dia = diario[k] || {};
+  box.appendChild(el('p', 'stdv', 'Voto: ' + (typeof dia.voto === 'number' ? dia.voto.toFixed(1).replace('.', ',') : '–')));
+  if (dia.commento) box.appendChild(el('p', 'stdiario', dia.commento));
+  const r = routineFor(k), c = dayChecks(k);
+  const sp = el('ul', 'stsp-l');
+  for (const t of r) if (!t.linea) sp.appendChild(el('li', c[t.id] ? 'si' : 'no', (c[t.id] ? '✓ ' : '○ ') + nomeVisto(t, k)));
+  box.appendChild(el('p', 'campo-lab', 'Spunte'));
+  box.appendChild(sp);
+  const fatte = doneTasks(k), man = mancate[k] || [];
+  if (fatte.length || man.length) {
+    box.appendChild(el('p', 'campo-lab', 'Task'));
+    const tl = el('ul', 'stsp-l');
+    for (const x of fatte) tl.appendChild(el('li', 'si', '✓ ' + x.nome));
+    for (const x of man) tl.appendChild(el('li', 'no', '○ ' + x.nome));
+    box.appendChild(tl);
+  }
+  for (const rp of rapporti[k] || []) {
+    const t = r.find(x => (rp.tappe || []).indexOf(x.id) >= 0);
+    box.appendChild(el('p', 'campo-lab', 'Rapporto' + (t ? ' · ' + nomeTappa(t) : '') + ' · ' + fmtTime.format(new Date(rp.ora))));
+    const tab = el('div', 'tab raptab-t');
+    for (const x of GWRegistro.confronto(rp)) {
+      const rr = tabRiga([{ t: x.nome }, { t: x.previsto == null ? '–' : String(x.previsto), cls: 'ora' }, { t: '→ ' + (x.fatto == null ? '–' : String(x.fatto)), cls: 'ora' }]);
+      if (x.diverso) rr.classList.add('diversa');
+      tab.appendChild(rr);
+    }
+    box.appendChild(tab);
+    if (rp.testo) box.appendChild(el('p', 'stdiario', '«' + rp.testo + '»'));
+  }
+  const vai = el('button', 'btn', 'Apri la giornata'); vai.type = 'button';
+  vai.addEventListener('click', () => { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); });
+  box.appendChild(vai);
 }
 
 /* --- chiudere la giornata: −0,1 e +0,1 accanto al numero --- */
@@ -7212,13 +6849,12 @@ $('nuovaRapida').addEventListener('keydown', ev => {
   mostraUndo('Nella Raccolta: ' + x.nome, () => { tstore.tasks = tstore.tasks.filter(t => t.id !== x.id); touch(); render(); paintDrawer(); });
 });
 $('nuovaRapida').addEventListener('focus', ev => centraCampo(ev.target));
-$('sesRapTesto').addEventListener('focus', ev => centraCampo(ev.target));
 
 /* Il campo «+ scrivi una task» nella sessione, e la tastiera che lo copre */
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => {
     const a = document.activeElement;
-    if (a && a.matches && a.matches('.tcampo, #nuovaRapida, .rapcampo')) a.scrollIntoView({ block: 'center' });
+    if (a && a.matches && a.matches('.tcampo, #nuovaRapida')) a.scrollIntoView({ block: 'center' });
   });
 }
 

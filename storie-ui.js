@@ -6,7 +6,7 @@
 
 const STORIE_KEY = 'gwork-storie-v1';
 let storieDati = (() => { const v = readStore(STORIE_KEY); return { indice: Array.isArray(v.indice) ? v.indice : [], testi: v.testi && typeof v.testi === 'object' ? v.testi : {} }; })();
-let storiaAperta = null, storieTesto = '';
+let storiaAperta = null, storieFiltro = 'tutte', storieTesto = '';
 const salvaStorieLocale = () => writeStore(STORIE_KEY, storieDati);
 
 const storie = new GWStorie.Storie({
@@ -187,13 +187,18 @@ function paintStorie() {
   cerca.setAttribute('aria-label', 'Cerca nelle storie');
   cerca.addEventListener('input', () => { storieTesto = cerca.value; paintListaStorie(box); });
   box.appendChild(cerca);
+  const fil = el('div', 'chips filtri');
+  for (const [k, lab] of [['tutte', 'Tutte'], ['bozze', 'Bozze'], ['foto', 'Da foto'], ['dettate', 'Dettate']]) {
+    const b = el('button', 'chip' + (storieFiltro === k ? ' on' : ''), lab); b.type = 'button';
+    b.addEventListener('click', () => { storieFiltro = k; paintStorie(); });
+    fil.appendChild(b);
+  }
+  box.appendChild(fil);
   const corpo = el('div', 'stcorpo');
   corpo.appendChild(el('ul', 'stlista storielista'));
   const det = el('div', 'stdet');
   if (storiaAperta) paintStoria(det, storiaAperta);
-  else if (!storieDati.indice.some(v => !v.tolto)) det.appendChild(el('p', 'nota', 'Nessuna storia. Scrivila, dettala o fotografa il foglio.'));
-  /* niente scritta al suo posto («Tocca una storia per aprirla.»): la colonna resta vuota */
-  else det.hidden = true;
+  else det.appendChild(el('p', 'nota', storieDati.indice.some(v => !v.tolto) ? 'Tocca una storia per aprirla.' : 'Nessuna storia. Scrivila, dettala o fotografa il foglio.'));
   corpo.appendChild(det);
   box.appendChild(corpo);
   paintListaStorie(box);
@@ -204,14 +209,14 @@ function paintListaStorie(box) {
   const ul = box.querySelector('.storielista');
   if (!ul) return;
   ul.textContent = '';
-  const l = GWStorie.filtra(storieDati.indice, 'tutte', storieTesto, id => storieDati.testi[id]);
-  if (!l.length && storieDati.indice.some(v => !v.tolto)) ul.appendChild(el('li', 'nota', 'Nessuna storia trovata.'));
+  const l = GWStorie.filtra(storieDati.indice, storieFiltro, storieTesto, id => storieDati.testi[id]);
+  if (!l.length && storieDati.indice.some(v => !v.tolto)) ul.appendChild(el('li', 'nota', 'Nessuna storia con questo filtro.'));
   for (const v of l) {
     const li = el('li', 'idearow' + (v.id === storiaAperta ? ' on' : ''));
     const t = el('div', 'ideatesto');
     t.appendChild(el('b', 'ideatit', v.titolo));
-    /* solo la data e le parole: stato e origine non si dividono piu' */
     t.appendChild(el('small', 'ideameta', [new Date(v.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
+      v.stato === 'finita' ? 'finita' : 'bozza', v.origine === 'foto' ? 'da foto' : v.origine === 'dettata' ? 'dettata' : 'scritta',
       (v.parole || 0) + ' parole'].join(' · ')));
     li.appendChild(t);
     li.tabIndex = 0;
@@ -287,7 +292,7 @@ function paintStoria(box, id) {
   tit.addEventListener('input', salva);
   ed.appendChild(area);
   const bt = el('div', 'ideabtn');
-  const ag = el('button', 'btn piccolo', '+ Aggiungi pagina da foto'); ag.type = 'button';
+  const ag = el('button', 'btn', '+ Aggiungi pagina da foto'); ag.type = 'button';
   ag.addEventListener('click', () => scattaPagina(id));
   const el2 = el('button', 'btn piccolo rosso', 'Elimina'); el2.type = 'button';
   el2.addEventListener('click', () => {

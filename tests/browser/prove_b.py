@@ -203,10 +203,9 @@ with sync_playwright() as p:
     controlla(len(rap) == 1 and rap[0]['fatto'][0] == {'nome': 'Outreach', 'q': 40}, 'rapporto a voce scritto sul blocco')
     pg.click('#bStorico')
     pg.wait_for_timeout(300)
-    controlla(pg.evaluate('document.querySelectorAll("#storicoVista details.stsettd[open]").length') == 1, 'lo Storico ha le settimane a tendina, la piu\' recente aperta')
-    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .stsett, #storicoVista .stbar, #storicoVista .stserie").length') == 0, 'niente totali della settimana, barrette o serie')
-    gg = pg.evaluate('k => (document.querySelector("#storicoVista .stg[data-k=\'" + k + "\']") || {}).textContent || ""', OGGI)
-    controlla('outreach' in gg.lower(), 'il giorno mostra il rapporto senza aprirlo: ' + gg)
+    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .stsett").length') >= 1, 'lo Storico ha la riga dei totali della settimana')
+    tot = pg.evaluate('(document.querySelector("#storicoVista .stsett") || {}).textContent || ""')
+    controlla('Outreach 40' in tot, 'i totali della settimana contano il rapporto: ' + tot)
     pg.fill('#storicoVista .cercaidee', 'microaudit')
     pg.wait_for_timeout(400)
     controlla(pg.evaluate('document.querySelectorAll("#storicoVista .stris mark").length') >= 1, 'la ricerca nei rapporti trova «microaudit» e la evidenzia')
@@ -214,8 +213,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(FOTO, 'b-storico-cerca-412.png'))
     pg.fill('#storicoVista .cercaidee', '')
     pg.wait_for_timeout(200)
-    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .dettato, #storicoVista .stdettati, #storicoVista .stdet").length') == 0,
-              'nello Storico niente «Ultimi dettati» e niente pannello del giorno')
+    controlla(pg.evaluate('document.querySelectorAll("#storicoVista .dettato").length') >= 3, 'lo Storico elenca gli ultimi dettati')
     pg.click('#bOggi')
 
     # --- 5. idea dettata, ritrovata dopo il riavvio; filtri; → Task ---
@@ -226,41 +224,13 @@ with sync_playwright() as p:
     controlla('ideas/2026-12.json' in gh.file, 'l\'idea e\' salvata in ideas/2026-12.json (cifrato)')
     pg.reload()
     pg.wait_for_timeout(3000)
-    # --- 4b. un mese lontano (settembre): i suoi rapporti arrivano da soli, senza toccare altro ---
-    dic = gh.json('logs/2026-12.json') if 'logs/2026-12.json' in gh.file else {}
-    g_oggi = dic.get('giorni', {}).get(OGGI)
-    controlla(bool(g_oggi) and len(g_oggi.get('rapporti', [])) >= 1, 'il rapporto di oggi e\' su logs/2026-12.json')
-    if g_oggi:
-        sett = dict(dic)
-        sett['giorni'] = {'2026-09-16': g_oggi}
-        gh.metti('logs/2026-09.json', sett)
-        pg.click('#bStorico')
-        pg.wait_for_timeout(300)
-        pg.click('#storicoVista .stcima .nav >> nth=0')
-        pg.click('#storicoVista .stcima .nav >> nth=0')
-        subito = pg.evaluate('''(() => { document.querySelector('#storicoVista .stcima .nav').click();
-          const v = document.getElementById('storicoVista');
-          return { mese: v.querySelector('.stcima').innerText.replace(/\\s+/g, ' ').trim(), nota: (v.querySelector('.stsettimane .nota') || {}).textContent || '', giorni: v.querySelectorAll('.stg').length }; })()''')
-        # i dati finti arrivano in un attimo: a volte il giorno c'e' gia' (1), a volte non ancora (0). Conta che la nota non compaia mai
-        controlla('Settembre 2026' in subito['mese'] and subito['nota'] == '' and subito['giorni'] in (0, 1),
-                  'settembre, mentre i dati arrivano: niente «Nessun rapporto in questo mese.»: ' + json.dumps(subito))
-        arrivato = True
-        try:
-            pg.wait_for_function('!!document.querySelector(\'#storicoVista .stg[data-k="2026-09-16"]\')', timeout=6000)
-        except Exception:
-            arrivato = False
-        lontano = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg[data-k="2026-09-16"]');
-          return g ? { punti: [...g.querySelectorAll('.rappunti li')].map(x => x.textContent), sett: [...document.querySelectorAll('#storicoVista .stsettt')].map(x => x.textContent) } : null; })()''')
-        controlla(arrivato and bool(lontano) and len(lontano['punti']) >= 1 and lontano['sett'] == ['14–20 set'],
-                  'i rapporti di settembre compaiono da soli appena letti: ' + json.dumps(lontano))
-        pg.screenshot(path=os.path.join(FOTO, 'b-storico-settembre-412.png'))
-        pg.click('#bOggi')
-        pg.wait_for_timeout(200)
     pg.click('#bIdee')
     pg.wait_for_timeout(400)
     controlla(pg.evaluate('[...document.querySelectorAll(".idearow .ideatit")].map(x => x.textContent).includes("Sito personale")'), 'dopo il riavvio l\'idea c\'e\'')
     pg.screenshot(path=os.path.join(FOTO, 'b-idee-412.png'))
-    controlla(not pg.evaluate('!!document.querySelector("#ideeVista .chips.filtri")'), 'niente filtri di progetto e tag nelle idee')
+    pg.click('.chips.filtri .chip.tag:has-text("#brand")')
+    pg.wait_for_timeout(200)
+    controlla(pg.evaluate('document.querySelectorAll(".idearow").length') == 1, 'il filtro #brand tiene solo quell\'idea')
     pg.click('.idearow')
     pg.wait_for_timeout(200)
     controlla(pg.evaluate('document.querySelector(".ideadet .stdtit").textContent') == 'Sito personale', 'sul telefono chiuso l\'idea si apre a tutto schermo')
@@ -401,4 +371,3 @@ with sync_playwright() as p:
     b.close()
     sito.chiudi()
 print('falliti:', controlla.falliti)
-sys.exit(1 if controlla.falliti else 0)

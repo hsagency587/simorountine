@@ -44,7 +44,7 @@ function fonteVoce() {
     blocchi: blocchiDi,
     taskDi: k => tstore.tasks.filter(x => x.giorno === k && !x.evento).map(x => {
       const b = bloccoDaGws(k, gwsDi(x.gws)[0]);
-      return { id: x.id, nome: x.nome, q: x.q, qFatto: x.qFatto, blocco: b ? b.id : '?', fatta: taskFatta(x, dayChecks(k)) };
+      return { id: x.id, nome: x.nome, q: x.q, blocco: b ? b.id : '?', fatta: taskFatta(x, dayChecks(k)) };
     }),
     raccolta: () => {
       const ieri = new Set(rimasteIeri().map(o => o.x.id));
@@ -55,7 +55,7 @@ function fonteVoce() {
     clienti: CLIENTI.map(c => ({ id: c.id, nome: c.nome })),
     categorie: w.cats.map(c => ({ id: c.id, nome: c.name })),
     routine: w.sess.filter(s => !s.linea).map(s => ({ id: s.id, dow: s.day, nome: s.t, da: s.da, a: s.a, cat: cat(s.cat) })),
-    idee: (typeof ideeVive === 'function' ? ideeVive() : []).slice(0, 15).map(i => ({
+    idee: (typeof ideeVive === 'function' ? ideeVive() : []).slice(0, 5).map(i => ({
       id: i.id, titolo: i.titolo, minuti_fa: Math.round((Date.now() - Date.parse(i.agg || i.creata)) / 60000) })),
     pasti: k => PASTI.map(p => {
       const d = GWDate.pastoDel(cambiDate[k], p.id, tstore.dieta[p.id] || '');
@@ -76,7 +76,7 @@ function eserciziScheda(nome, k, slot) {
   return conCambi.filter(e => e.nome);
 }
 
-function ctxControlli(oggi, ambito) {
+function ctxControlli(oggi) {
   const schede = {};
   const tutte = tstore.wk && tstore.wk.schede ? tstore.wk.schede : {};
   for (const n of Object.keys(tutte)) schede[n] = new Set(eserciziScheda(n, null).map(e => e.id));
@@ -89,12 +89,7 @@ function ctxControlli(oggi, ambito) {
     clienti: new Set(CLIENTI.map(c => c.id)),
     idee: new Set((typeof ideeVive === 'function' ? ideeVive() : []).map(i => i.id)),
     pasti: new Set(PASTI.map(p => p.id)),
-    schede: schede,
-    ambito: ambito ? ambito.tipo : null,
-    sessione: ambito && ambito.sessione ? ambito.sessione : null,
-    /* il workout che il microfono (o il campo scritto) aveva davanti: giorno e scheda */
-    workout: ambito && ambito.tipo === 'workout' && ambito.giorno ? { giorno: ambito.giorno, scheda_id: ambito.scheda_id || null } : null,
-    storie: new Set(typeof storieDati !== 'undefined' ? storieDati.indice.filter(v => !v.tolto).map(v => v.id) : [])
+    schede: schede
   };
 }
 
@@ -109,7 +104,7 @@ function promptTrascrizione() {
 /* ----------------------------------------- le copie per Annulla (foto) --- */
 
 function Foto() {
-  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, man: {}, idea: {}, storia: {}, storiaTesto: {} };
+  return { task: {}, spunte: [], sess: {}, scheda: {}, dieta: {}, ov: {}, rap: {}, idea: {}, storia: {} };
 }
 const copia = v => v == null ? null : JSON.parse(JSON.stringify(v));
 function fotoTask(f, id) {
@@ -135,13 +130,6 @@ function fotoSess(f, id) {
   if (id in f.sess) return;
   const s = settimana().sess.find(x => x.id === id);
   f.sess[id] = s ? copia(s) : null;
-}
-
-/* Il pannello Workout / Dieta, se e' aperto, si ridisegna: un dettato (o il
-   suo Annulla) che cambia un esercizio o un pasto si deve vedere subito li',
-   non solo dopo «Vedi» o dopo aver chiuso e riaperto il pannello. */
-function ridisegnaWorkout() {
-  if ($('wdrawer').classList.contains('open') && typeof paintW === 'function') paintW();
 }
 
 /* Rimette le foto. Torna i giorni toccati. */
@@ -185,17 +173,11 @@ function rimettiFoto(f) {
     writeStore(RAPPORTI_KEY, rapporti);
     segnaLog(k);
   }
-  for (const k of Object.keys(f.man || {})) {
-    if (f.man[k]) mancate[k] = f.man[k]; else delete mancate[k];
-    writeStore(MANCATE_KEY, mancate);
-    segnaLog(k);
-  }
   for (const id of Object.keys(f.idea)) if (typeof rimettiIdea === 'function') rimettiIdea(id, f.idea[id]);
   for (const id of Object.keys(f.storia)) if (typeof rimettiStoria === 'function') rimettiStoria(id, f.storia[id]);
-  for (const id of Object.keys(f.storiaTesto || {})) if (typeof rimettiTestoStoria === 'function') rimettiTestoStoria(id, f.storiaTesto[id]);
   if (Object.keys(f.scheda).length) wkCambio();
   touch();
-  render(); paintDrawer(); ridisegnaWorkout();
+  render(); paintDrawer();
   if (typeof paintIdee === 'function') paintIdee();
   if (typeof paintStorie === 'function') paintStorie();
   return giorniTask;
@@ -359,41 +341,18 @@ function eseguiAzione(a, f, frase) {
       const bl = (a.tappe_id || []).length ? a.tappe_id.map(id => bloccoDa(k, id)).filter(Boolean) : bloccoRapporto(k);
       if (!bl.length) return { errore: 'nessun blocco per il rapporto' };
       if (!(k in f.rap)) f.rap[k] = copia(rapporti[k] || null);
-      const esito = rapportoNelBlocco(k, bl, a, f);
+      const figli = childrenOf(k);
+      const previsto = [];
+      for (const b of bl) for (const e of figli[b.i] || []) if (e.task) previsto.push(e.task);
       const ora = new Date().toISOString();
-      const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid),
-                  nome: nomeBlocchi(k, bl.map(b => b.tid)), ora: ora,
-                  previsto: esito.previsto, fatto: esito.fatto, testo: frase, agg: ora, voce: true };
-      let punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
-      /* senza i punti del modello: le cose fatte, una per riga (non la frase dettata, grezza) */
-      if (!punti.length) punti = esito.fatto.map(v => v.nome + (v.q > 1 ? ' ' + v.q : '')).slice(0, GWRegistro.MAX_PUNTI);
-      if (punti.length) r.punti = punti;
-      if (esito.tolte.length) r.tolte = esito.tolte;
+      const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid), ora: ora,
+                  previsto: GWRegistro.previsto(previsto),
+                  fatto: a.fatto.map(x => ({ nome: String(x.nome).trim(), q: Number.isInteger(x.q) && x.q > 0 ? x.q : 1 })),
+                  testo: frase, agg: ora, voce: true };
       rapporti[k] = (rapporti[k] || []).concat([r]);
       writeStore(RAPPORTI_KEY, rapporti);
       segnaLog(k);
-      return { dice: 'rapporto ' + bl.map(b => b.nome).join(', ') + (esito.tolte.length ? ' · tolte: ' + esito.tolte.join(', ') : ''),
-               blocco: { k: k, sid: bl[0].id }, rapporto: { k: k, sid: bl[0].id } };
-    }
-    case 'idea_task': {
-      /* come il bottone «Idea → Task», spento se l'idea e' gia' una task:
-         a voce non ne nasce una seconda uguale */
-      const gia = ideaDi(a.idea_id);
-      if (gia && gia.task && findTask(gia.task)) return { errore: 'e\' gia\' una task' };
-      if (!(a.idea_id in f.idea)) f.idea[a.idea_id] = copia(ideaDi(a.idea_id));
-      const b = a.giorno ? bloccoDa(a.giorno, a.tappa_id) : null;
-      const r = ideaDiventaTask(a.idea_id, b ? { k: a.giorno, g: b.gws } : null);
-      if (!r) return { errore: 'idea che non c\'e\'' };
-      f.task[r.x.id] = null;
-      return { dice: 'task dall\'idea: ' + r.x.nome, blocco: b ? { k: a.giorno, sid: b.id } : null };
-    }
-    case 'chiudi_idea': {
-      const i = ideaDi(a.idea_id);
-      if (!i) return { errore: 'idea che non c\'e\'' };
-      if (!(a.idea_id in f.idea)) f.idea[a.idea_id] = copia(i);
-      idee[a.idea_id] = { id: a.idea_id, tolto: true, agg: new Date().toISOString() };
-      segnaIdea(a.idea_id);
-      return { dice: 'idea chiusa: ' + i.titolo };
+      return { dice: 'rapporto ' + bl.map(b => b.nome).join(', '), blocco: { k: k, sid: bl[0].id } };
     }
     case 'idea': {
       const i = creaIdea(a, frase);
@@ -411,92 +370,7 @@ function eseguiAzione(a, f, frase) {
       return { dice: 'storia: ' + (a.titolo || 'senza titolo') };
     }
   }
-  /* le azioni dei microfoni delle sezioni (voce-sezioni.js) */
-  if (typeof eseguiAzioneSezione === 'function') { const e = eseguiAzioneSezione(a, f, frase); if (e) return e; }
   return { errore: 'azione non eseguita' };
-}
-
-/* Il rapporto dentro il blocco (Simone, mercoledi' 16 dicembre 2026):
-   - le task nominate restano, spuntate, col numero fatto davvero;
-   - una task nominata che sta nella Raccolta (o in un altro giorno) entra nel
-     blocco, spuntata;
-   - una cosa fatta che non e' una task diventa una task nuova, spuntata;
-   - le task del blocco non nominate e non ancora fatte escono: tornano nella
-     Raccolta e il giorno le ricorda come mancate (riga grigia; domani sono fra
-     le «rimaste ieri»). Se un rapporto dopo le nomina, rientrano e non sono
-     piu' mancate.
-   Un giorno chiuso alle spunte non cambia: resta solo il registro.
-   Un blocco senza task (una routine, un pasto) non ne prende: li' il rapporto
-   non crea, non sposta e non toglie niente; restano le cose fatte e i punti.
-   Torna { previsto, fatto, tolte }. */
-function rapportoNelBlocco(k, bl, a, f) {
-  const figli = childrenOf(k);
-  const nel = [];
-  for (const b of bl) for (const e of figli[b.i] || []) if (e.task && !e.task.evento) nel.push({ x: e.task, g: routineFor(k)[b.i].gws });
-  const previsto = GWRegistro.previsto(nel.map(o => o.x));
-  /* il numero fatto: intero; il modello a volte lo manda come testo («45») */
-  const qDi = v => { const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? +v.trim() : v; return Number.isInteger(n) && n > 0 && n <= GWQuantita.MAX ? n : null; };
-  const fatto = [], tolte = [];
-  /* la casa delle task nuove o portate dentro: il primo blocco con le task */
-  const casa = bl.find(b => routineFor(k)[b.i].gws != null) || null;
-  if (!isEditable(k) || !casa) {
-    for (const v of a.fatto) fatto.push({ nome: String(v.nome).trim(), q: qDi(v.q) || 1 });
-    return { previsto: previsto, fatto: fatto, tolte: tolte };
-  }
-  const g0 = routineFor(k)[casa.i].gws;
-  /* la sessione gia' segnata fatta resta fatta: le task portate dentro o
-     nuove nascono fatte, e metterle nel blocco non la deve riaprire */
-  const sesFatte = bl.map(b => b.tid).filter(id => dayChecks(k)[id]);
-  const nominate = new Set();
-  for (const v of a.fatto) {
-    const q = qDi(v.q);
-    let x = v.task_id ? findTask(v.task_id) : null;
-    if (x && x.evento) x = null;
-    if (x && nominate.has(x.id)) continue;
-    if (x) {
-      fotoTask(f, x.id); fotoSpunte(f, x);
-      const dentro = nel.find(o => o.x.id === x.id);
-      let g = dentro ? dentro.g : g0;
-      if (!dentro) mettiIn(x, { k: k, g: g0, nome: casa.nome });
-      /* era tornata nella Raccolta con un rapporto di prima e adesso e' fatta:
-         il giorno non la ricorda piu' come mancata */
-      if ((mancate[k] || []).some(m => m.id === x.id)) {
-        if (!(k in f.man)) f.man[k] = copia(mancate[k] || null);
-        mancate[k] = mancate[k].filter(m => m.id !== x.id);
-        if (!mancate[k].length) delete mancate[k];
-        writeStore(MANCATE_KEY, mancate);
-      }
-      /* nominata di nuovo senza numero, da gia' fatta: il numero del rapporto
-         di prima resta («40/20» non torna «20») */
-      if (q) x.qFatto = q; else if (!dayChecks(k)[chiaveTask(x, g)]) delete x.qFatto;
-      setCheck(k, chiaveTask(x, g), true);
-    } else {
-      x = nuovaTask(String(v.nome).trim().slice(0, 120), k, g0);
-      if (!x) continue;
-      f.task[x.id] = null;
-      if (q) { x.q = q; x.qFatto = q; }
-      setCheck(k, chiaveTask(x, g0), true);
-    }
-    nominate.add(x.id);
-    fatto.push({ nome: x.nome, q: q || 1 });
-  }
-  for (const id of sesFatte) setCheck(k, id, true);
-  const spunte = dayChecks(k);
-  const fuori = nel.filter(o => !nominate.has(o.x.id) && !spunte[chiaveTask(o.x, o.g)]);
-  if (fuori.length) {
-    if (!(k in f.man)) f.man[k] = copia(mancate[k] || null);
-    for (const o of fuori) {
-      fotoTask(f, o.x.id); fotoSpunte(f, o.x);
-      togliSpunte(o.x);
-      if (!mancate[k]) mancate[k] = [];
-      mancate[k].push({ id: o.x.id, nome: o.x.nome, rank: o.x.rank, gws: [o.g] });
-      o.x.giorno = null; o.x.gws = null; delete o.x.fatta;
-      tolte.push(o.x.nome);
-    }
-    writeStore(MANCATE_KEY, mancate);
-  }
-  touch();
-  return { previsto: previsto, fatto: fatto, tolte: tolte };
 }
 
 /* Il testo del banner: «Fatto: 2 task su domani · idea: Sito». */
@@ -545,6 +419,15 @@ function salvaFotoAnnulla(id, f) {
   try { localStorage.setItem(ANNULLA_VOCE_KEY, JSON.stringify(m)); } catch (e) { /* niente */ }
 }
 
+/* Gli ultimi dettati, dal piu' recente: [{ k, v }] */
+function ultimiDettati(n) {
+  const out = [];
+  for (const k of Object.keys(dettati).sort().reverse()) {
+    for (const v of (dettati[k] || []).slice().reverse()) { out.push({ k: k, v: v }); if (out.length >= n) return out; }
+  }
+  return out;
+}
+const annullabile = id => !!fotoAnnulla()[id];
 
 function annullaDettato(k, id) {
   const m = fotoAnnulla();
@@ -565,18 +448,14 @@ function annullaDettato(k, id) {
 
 /* testo → azioni → controlli → esecuzione → banner → registro. Torna
    { stato: 'ok'|'domanda'|'niente'|'errore', errore? } */
-async function eseguiFrase(frase, origine, opz) {
+async function eseguiFrase(frase, origine) {
   const chiaveA = leggiLS(ANTH_KEY);
   if (!chiaveA) return { stato: 'errore', errore: 'chiavi' };
   const oggi = dayKey(today());
-  /* il microfono di una sezione (Raccolta, Idee, Storie, Workout) fa solo le sue azioni;
-     il rapporto della sessione aperta porta con se' la sessione */
-  let ambito = typeof ambitoDa === 'function' ? ambitoDa(origine) : null;
-  if (opz && opz.sessione) ambito = Object.assign({}, ambito || {}, { sessione: opz.sessione });
-  const ctx = GWVoce.contesto(fonteVoce(), frase, ambito);
+  const ctx = GWVoce.contesto(fonteVoce(), frase);
   const r = await GWVoce.capisci({ chiave: chiaveA, modello: modelloScelto(), contesto: ctx, frase: frase });
   if (!r.ok) return { stato: 'errore', errore: r.errore };
-  const ctl = GWVoce.controlla(r.azioni, ctxControlli(oggi, ambito));
+  const ctl = GWVoce.controlla(r.azioni, ctxControlli(oggi));
   const domande = ctl.buone.filter(a => a.tipo === 'domanda');
   const fare = ctl.buone.filter(a => a.tipo !== 'domanda');
   const f = Foto();
@@ -597,16 +476,14 @@ async function eseguiFrase(frase, origine, opz) {
   if (esiti.length) {
     salvaFotoAnnulla(id, f);
     if (esiti.some(e => e.wk)) wkCambio(); else touch();
-    render(); paintDrawer(); ridisegnaWorkout();
+    render(); paintDrawer();
     if (typeof paintIdee === 'function') paintIdee();
     if (typeof paintStorie === 'function') paintStorie();
     illumina(esiti.map(e => e.blocco));
-    const rap = esiti.find(e => e.rapporto);
-    if (rap && typeof paintSessione === 'function' && sesId && rap.rapporto.k === viewKey) paintSessione();
   }
   const no = ctl.scartate.length ? ' · ' + ctl.scartate.length + ' non fatta: ' + ctl.scartate.map(s => s.motivo).join('; ') : '';
   if (domande.length && !esiti.length) {
-    mostraUndo(domande.map(d => d.testo).join(' '), null, { lab: 'Rispondi', fai: () => avviaMic(origine, opz && opz.sessione) }, 15000);
+    mostraUndo(domande.map(d => d.testo).join(' '), null, { lab: 'Rispondi', fai: () => avviaMic() }, 15000);
     return { stato: 'domanda' };
   }
   if (!esiti.length) {
@@ -614,23 +491,16 @@ async function eseguiFrase(frase, origine, opz) {
     return { stato: 'niente' };
   }
   const vediTab = (esiti.find(e => e.vedi) || {}).vedi;
-  /* un rapporto puo' togliere task dal blocco e un'idea chiusa si cancella:
-     li' «Annulla» resta 15 secondi */
-  const pesante = voce.azioni.some(a => a.tipo === 'rapporto' || a.tipo === 'chiudi_idea');
   mostraUndo('Fatto: ' + riassunto(esiti) + no + (domande.length ? ' · ' + domande[0].testo : ''),
              () => annullaDettato(oggi, id),
-             vediTab ? { lab: 'Vedi', fai: () => vedi(vediTab) } : null, pesante ? 15000 : no ? 10000 : 7000);
+             vediTab ? { lab: 'Vedi', fai: () => vedi(vediTab) } : null, no ? 10000 : 7000);
   return { stato: 'ok' };
 }
 
 /* -------------------------------------------- l'audio in attesa e i giri --- */
 
 let attesa = [];            /* gli audio in IndexedDB (senza i byte), per disegnare */
-let lavorando = false;      /* la coda dell'audio sta lavorando un dettato */
-let scritti = 0;            /* i rapporti scritti a mano che il modello sta leggendo */
-/* «Lavoro…» sui microfoni: la coda dell'audio o un rapporto scritto. I due
-   non si toccano: uno scritto che finisce non spegne la coda. */
-const occupato = () => lavorando || scritti > 0;
+let lavorando = false;
 
 async function rileggiAttesa() {
   try { attesa = (await GWVoce.audio.tutti()).map(x => ({ id: x.id, byte: x.byte, stato: x.stato, errore: x.errore, testo: x.testo, quando: x.quando, origine: x.origine })); }
@@ -640,13 +510,11 @@ async function rileggiAttesa() {
 }
 
 /* Un audio nuovo: subito in IndexedDB, poi si lavora. */
-async function nuovoAudio(blob, origine, sessione, daRapporto) {
+async function nuovoAudio(blob, origine) {
   const id = GWVoce.nuovoId(dayKey(today()), 'a');
   const c = GWVoce.controllaAudio(blob.size);
   const x = { id: id, audio: blob, tipo: blob.type || 'audio/webm', byte: blob.size, quando: new Date().toISOString(),
               origine: origine || 'mic', stato: c.ok ? 'attesa' : 'grande' };
-  if (sessione) x.sessione = sessione;
-  if (daRapporto) x.rapporto = true;      /* dettato dal microfono del rapporto */
   try { await GWVoce.audio.metti(x); } catch (e) { /* senza IndexedDB si prova lo stesso */ }
   await rileggiAttesa();
   if (!c.ok) { avvisoGrande(x); return; }
@@ -700,8 +568,7 @@ async function lavora(x) {
       rec.testo = t.testo; rec.errore = '';
       await GWVoce.audio.metti(rec).catch(() => {});
     }
-    const r = await eseguiFrase(rec.testo, rec.origine, rec.sessione ? { sessione: rec.sessione } : undefined);
-    if (r.stato === 'domanda' || r.stato === 'niente') bozzaDalDettato(rec);
+    const r = await eseguiFrase(rec.testo, rec.origine);
     if (r.stato === 'errore') {
       rec.stato = 'attesa'; rec.errore = r.errore; rec.tentativi = (rec.tentativi || 0) + 1;
       await GWVoce.audio.metti(rec).catch(() => {});
@@ -713,25 +580,7 @@ async function lavora(x) {
     lavorando = false;
     await rileggiAttesa();
     paintMic();
-    /* un dettato arrivato mentre questo lavorava: parte subito, non al giro dei 60 secondi */
-    const prossimo = attesa.find(y => y.stato === 'attesa' && !y.errore && y.id !== x.id);
-    if (prossimo && !lavorando) lavora(prossimo).catch(() => {});
   }
-}
-
-/* Un rapporto dettato che il modello non ha salvato (una domanda, un'azione
-   scartata): le parole tornano nel campo di quella sessione, con «Salva»
-   accanto, come per il rapporto scritto. Se la sessione e' chiusa aspettano
-   li'. Vale per il microfono del rapporto (sessione e workout) e per un
-   dettato che e' il rapporto di un blocco; non per il comando generale. */
-function bozzaDalDettato(rec) {
-  const sua = rec.sessione && !rec.sessione.aperta ? rec.sessione : null;
-  if (!(sua || rec.rapporto) || !rec.testo || typeof rimettiBozzaRap !== 'function') return;
-  const o = String(rec.origine || '').split(':');
-  const k = sua ? sua.giorno : o[0] === 'workout' ? o[1] : '';
-  if (!k) return;
-  const b = blocchiDi(k).find(x => sua ? x.id === sua.tappa_id : (o[2] !== '' && o[2] != null && x.slot === +o[2]));
-  if (b) rimettiBozzaRap(k + '|' + b.tid, rec.testo);
 }
 
 const spiegaErrore = e => e === 'rete' ? 'niente rete' : e === 'chiave' ? 'chiave sbagliata' : e === 'chiavi' ? 'mancano le chiavi'
@@ -794,73 +643,34 @@ function statoVoce() {
 
 /* ------------------------------------------------------ il microfono --- */
 
-/* l'icona del microfono, a linee: prende il colore del tasto */
-const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
-
-let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream, origine, sessione, bottone, posto, chiave } */
-let avviando = false;       /* il microfono e' stato chiesto e non e' ancora arrivato: un secondo tocco non ne apre un altro */
-
-/* Il microfono che sta registrando e' questo bottone? Uno solo diventa rosso:
-   quello toccato. Un bottone ridisegnato nello stesso posto (Idee, Storie)
-   prende il posto del vecchio. */
-function mioMic(b) {
-  if (!reg || !b) return false;
-  if (reg.bottone === b) return true;
-  if (reg.posto && b.dataset.posto === reg.posto && !(reg.bottone && reg.bottone.isConnected)) { reg.bottone = b; return true; }
-  return false;
-}
-/* Si ferma da se' se quello che il microfono aveva davanti e' cambiato
-   (un'altra idea, un'altra storia, un'altra sessione, la finestra chiusa).
-   L'audio parte lo stesso, con l'origine presa all'inizio. */
-function fermaSeCambiato(b) {
-  if (!mioMic(b) || !b._chiave) return false;
-  if (reg.chiave === b._chiave()) return false;
-  fermaMic();
-  return true;
-}
-const tempoReg = () => { const s = Math.floor((Date.now() - reg.inizio) / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
+let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream } */
 
 function paintMic() {
-  paintMicSessione();
   const m = $('mic');
   if (!m) return;
   m.classList.toggle('registra', !!reg);
-  m.classList.toggle('lavora', !reg && occupato());
+  m.classList.toggle('lavora', !reg && lavorando);
   const t = m.querySelector('.mict');
   if (reg) {
-    t.textContent = tempoReg();
+    const s = Math.floor((Date.now() - reg.inizio) / 1000);
+    t.textContent = Math.floor(s / 60) + ':' + pad(s % 60);
     m.setAttribute('aria-label', 'Ferma la registrazione');
   } else {
-    t.textContent = occupato() ? '…' : '';
+    t.textContent = lavorando ? '…' : '';
     m.setAttribute('aria-label', 'Detta un comando');
   }
-  if (typeof paintMicSezioni === 'function') paintMicSezioni();
 }
 
-/* origine: 'mic' (il microfono centrale), 'sessione' (il rapporto della sessione)
-   o quella di un microfono di sezione; sessione: la sessione del rapporto
-   { giorno, tappa_id, nome }, o quella che il microfono centrale aveva
-   davanti ({ aperta: true, … }: il comando resta generale); bottone: il
-   microfono toccato (solo quello diventa rosso) */
-async function avviaMic(origine, sessione, bottone) {
+async function avviaMic() {
   if (reg) { fermaMic(); return; }
-  if (typeof origine !== 'string') origine = 'mic';
   if (!navigator.mediaDevices || !window.MediaRecorder) { mostraUndo('Questo browser non registra l\'audio.', null, null, 6000); return; }
-  /* due tocchi svelti: finche' il microfono non arriva `reg` e' vuoto, e il
-     secondo tocco aprirebbe una seconda registrazione che nessuno ferma */
-  if (avviando) return;
-  avviando = true;
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { mostraUndo('Microfono non permesso: va concesso nelle impostazioni del browser.', null, null, 8000); return; }
-  finally { avviando = false; }
   const tipi = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const tipo = tipi.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
-  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null, origine: origine, sessione: sessione || null,
-          bottone: bottone || null, posto: bottone ? bottone.dataset.posto || '' : '',
-          chiave: bottone && bottone._chiave ? bottone._chiave() : '' };
+  reg = { rec: rec, pezzi: [], inizio: Date.now(), stream: stream, lock: null };
   rec.ondataavailable = ev => { if (ev.data && ev.data.size) reg && reg.pezzi.push(ev.data); };
   rec.onstop = () => {
     const r = reg;
@@ -870,9 +680,7 @@ async function avviaMic(origine, sessione, bottone) {
     if (r.lock) r.lock.release().catch(() => {});
     paintMic();
     const blob = new Blob(r.pezzi, { type: rec.mimeType || tipo || 'audio/webm' });
-    /* il rapporto di una sessione parte come 'sessione'; il comando generale
-       con una sessione davanti (aperta) resta 'mic' */
-    if (blob.size > 0) nuovoAudio(blob, r.sessione && !r.sessione.aperta ? 'sessione' : (r.origine || 'mic'), r.sessione, r.posto === 'rapporto');
+    if (blob.size > 0) nuovoAudio(blob, 'mic');
   };
   rec.start(1000);
   reg.timer = setInterval(paintMic, 500);
@@ -880,59 +688,6 @@ async function avviaMic(origine, sessione, bottone) {
   try { if (navigator.wakeLock) reg.lock = await navigator.wakeLock.request('screen'); } catch (e) { /* niente */ }
   paintMic();
 }
-/* Il microfono dentro la linguetta Rapporto della sessione: quello che detti
-   e' il rapporto di quella sessione (rapportoNelBlocco). */
-function sessioneAperta() {
-  if (typeof sesId === 'undefined' || !sesId) return null;
-  /* sesId e' l'id della tappa del giorno; al modello va l'id del blocco */
-  const b = blocchiDi(viewKey).find(x => x.tid === sesId);
-  return b ? { giorno: viewKey, tappa_id: b.id, nome: b.nome } : null;
-}
-/* Il microfono del rapporto (#sesMic) e il segnaposto del campo accanto:
-   «Cosa hai fatto?», «Registro… 0:07», «Lavoro…». Uguale per la sessione e
-   per il blocco del workout. */
-function paintMicSessione() {
-  const b = $('sesMic'), ta = $('sesRapTesto');
-  if (!b || !ta) return;
-  if (fermaSeCambiato(b)) return;
-  const mio = mioMic(b);
-  b.classList.toggle('registra', mio);
-  b.classList.toggle('lavora', !reg && occupato());
-  b.disabled = !!reg && !mio;
-  b.setAttribute('aria-label', mio ? 'Ferma la registrazione' : 'Detta il rapporto');
-  ta.disabled = mio;
-  ta.placeholder = mio ? 'Registro… ' + tempoReg() : occupato() ? 'Lavoro…' : RAP_SEGNAPOSTO;
-}
-/* Un tocco sul microfono del rapporto: nella sessione detta il rapporto della
-   sessione; nel blocco del workout con la scheda, il rapporto del workout
-   (senza scheda quel giorno fa come le altre sessioni: un rapporto a punti). */
-function avviaMicSessione() {
-  const b = $('sesMic');
-  if (reg) { if (mioMic(b)) fermaMic(); return; }
-  const t = typeof sesId !== 'undefined' && sesId ? routineFor(viewKey).find(x => x.id === sesId) : null;
-  if (!t || !isEditable(viewKey)) return;
-  if (haScheda(viewKey, t.slot)) { avviaMic('workout:' + viewKey + ':' + t.slot, null, b); return; }
-  const s = sessioneAperta();
-  if (!s) return;
-  avviaMic('sessione', s, b);
-}
-
-/* Il rapporto scritto nella sessione, con le chiavi: va al modello come il
-   dettato. Senza chiavi torna false e resta il rapporto semplice. Se non va
-   a buon fine (niente rete, una domanda) il testo torna nel campo di quella
-   sessione (chiave: giorno|sessione), non si perde. */
-function rapportoScritto(testo, chiave) {
-  if (!leggiLS(ANTH_KEY)) return false;
-  const s = sessioneAperta();
-  if (!s) return false;
-  scritti++; paintMic();
-  eseguiFrase(testo, 'scritto', { sessione: s }).then(r => {
-    if (r.stato === 'errore') mostraUndo('Rapporto non salvato (' + spiegaErrore(r.errore) + '): il testo resta nel campo.', null, null, 8000);
-    if (r.stato !== 'ok') rimettiBozzaRap(chiave, testo);
-  }, () => rimettiBozzaRap(chiave, testo)).finally(() => { scritti--; paintMic(); });
-  return true;
-}
-
 function fermaMic() {
   if (reg && reg.rec.state !== 'inactive') reg.rec.stop();
 }
@@ -943,23 +698,8 @@ function creaMic() {
   m.id = 'mic';
   m.className = 'mic';
   m.setAttribute('popover', 'manual');
-  m.innerHTML = '<span class="micico" aria-hidden="true">' + MIC_SVG + '</span><span class="mict"></span>';
-  m.addEventListener('click', () => {
-    /* telefono chiuso, linguetta Rapporto aperta: il microfono centrale (quello
-       sotto il pollice) detta quel rapporto, come il microfono piccolo accanto
-       al campo. Sulla linguetta Task, e nel pannello a 884 con una sessione
-       scelta, resta il comando generale ma porta con se' la sessione che
-       Simone ha davanti (aperta): un rapporto che non nomina un blocco vale
-       per quella, non per il blocco in corso. */
-    if (!reg && sesAperta() && isEditable(viewKey)) {
-      if (sesPag === 'r' && !nelPannello()) { avviaMicSessione(); return; }
-      if (!nelPannello() || sesScelta) {
-        const s = sessioneAperta();
-        if (s) { avviaMic('mic', Object.assign({ aperta: true }, s)); return; }
-      }
-    }
-    avviaMic('mic');
-  });
+  m.innerHTML = '<span class="micico" aria-hidden="true">🎙</span><span class="mict"></span>';
+  m.addEventListener('click', avviaMic);
   document.body.appendChild(m);
   if (typeof m.showPopover === 'function') { try { m.showPopover(); } catch (e) { /* niente */ } }
   paintMic();
@@ -1020,13 +760,6 @@ async function dalCondividi() {
 /* ------------------------------------------------------------- avvio --- */
 
 creaMic();
-if ($('sesMic')) {
-  /* il microfono del rapporto: stessa icona; ricorda quale sessione aveva davanti */
-  $('sesMic').querySelector('.micpicico').innerHTML = MIC_SVG;
-  $('sesMic').dataset.posto = 'rapporto';
-  $('sesMic')._chiave = () => viewKey + '|' + (sesAperta() ? sesId : '');
-  paintMicSessione();
-}
 agganciaImpostazioni();
 rileggiAttesa().then(() => { dalCondividi(); setTimeout(() => riprovaAttesa(false), 3000); });
 window.addEventListener('online', () => riprovaAttesa(false));

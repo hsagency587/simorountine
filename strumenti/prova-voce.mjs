@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* G Work — la prova delle 42 frasi della voce (piano 6.1 punto 12).
+/* G Work — la prova delle 40 frasi della voce (piano 6.1 punto 12).
 
    Per ogni frase di prova-voce-frasi.json e per ogni modello:
      1. costruisce il contesto con contesto() di gw-voce.js, dalla giornata
@@ -97,14 +97,6 @@ export function ctxDa(g) {
     pasti: new Set(giorni.flatMap(d => (d.pasti || []).map(p => p.id))),
     schede
   };
-}
-
-/* Una frase dal microfono di una sezione: solo le sue azioni, e la storia
-   aperta fra quelle che esistono. */
-export function ctxFrase(ctx, f) {
-  if (!f.ambito) return ctx;
-  return Object.assign({}, ctx, { ambito: f.ambito.tipo,
-    storie: new Set(f.ambito.storia ? [f.ambito.storia.id] : []) });
 }
 
 /* ------------------------------------------------- il confronto --- */
@@ -297,7 +289,7 @@ async function prova(o) {
   for (const m of o.modelli) {
     risultati[m] = [];
     for (const f of frasi) {
-      const domanda = { chiave: chiave || 'finta', modello: V.MODELLI[m], contesto: V.contesto(fonte, f.frase, f.ambito), frase: f.frase, fetch };
+      const domanda = { chiave: chiave || 'finta', modello: V.MODELLI[m], contesto: V.contesto(fonte, f.frase), frase: f.frase, fetch };
       let r = await V.capisci(domanda);
       if (!r.ok && r.errore === 'limite') {
         console.log('  ' + m + ' frase ' + f.n + ': troppe richieste (429), aspetto ' + o.attesa + ' secondi e riprovo una volta.');
@@ -308,7 +300,7 @@ async function prova(o) {
       let esito;
       if (!r.ok) esito = { n: f.n, ok: false, errore: r.errore };
       else {
-        const c = V.controlla(r.azioni, ctxFrase(ctx, f));
+        const c = V.controlla(r.azioni, ctx);
         const v = valuta(f, c.buone, giornata.oggi);
         esito = { n: f.n, ok: v.ok, motivi: v.motivi, buone: c.buone, scartate: c.scartate };
       }

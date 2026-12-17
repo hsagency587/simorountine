@@ -186,6 +186,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 .pct{font-size:15px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .sep{opacity:.4}
 .act{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.streak{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.streak.hot{color:var(--accent);font-weight:600}
 
 /* ---------- elenco ---------- */
 
@@ -420,7 +422,7 @@ body.menu-open{overflow:hidden}
 /* ---------- piano dei workout ---------- */
 
 /* il selettore fra piano dei workout e dieta: quello acceso e' verde */
-.wtabs{display:flex;min-height:44px;border-bottom:1px solid var(--line)}
+.wtabs{display:flex;border-bottom:1px solid var(--line)}
 .wtab{
   flex:1;min-height:38px;
   background:none;border:0;border-bottom:2px solid transparent;
@@ -428,7 +430,7 @@ body.menu-open{overflow:hidden}
 }
 .wtab.on{color:var(--accent);border-bottom-color:var(--accent)}
 /* la chiusura sta in fondo alla riga del selettore: sopra non c'e' piu' niente */
-.wchiudi{flex:0 0 auto;width:40px;height:auto;align-self:stretch;border-radius:0}
+.wchiudi{flex:0 0 auto;width:40px;height:38px;border-radius:0}
 /* flex:0 0 auto: dentro il pannello, che e' una colonna flessibile, il flex:1
    della classe .switch la farebbe crescere fino a riempire tutta l'altezza.
    Scorrendo in giu' si ritira, come una barra che si toglie di mezzo. */
@@ -733,6 +735,9 @@ body.menu-open{overflow:hidden}
 }
 .trow:active{background:var(--surface-2)}
 .tcheck{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+/* Nella riga di una task il titolo comanda: il cliente si stringe per primo e
+   non passa mai il 40% della riga. */
+.tcli{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .tsep{flex:none;color:var(--line)}
 /* riga di un evento col cliente: c'e' anche l'orario, quindi gli spazi si
    stringono, altrimenti si taglierebbero sia il cliente sia il titolo */
@@ -1196,47 +1201,41 @@ button.tendina:active{background-color:var(--line)}
 
 /* ---------- la giornata come un calendario ---------- */
 
-/* I colori delle categorie: scritta (--kf) e bordino (--kd). Scuri di base,
-   chiari nel tema chiaro. k0 e' la sessione senza categoria.
-   Il fondo del blocco (--kb) e' la tinta della categoria sciolta nello sfondo,
-   una volta sola: 6% nel tema scuro, 8% nel chiaro. */
+/* I colori delle categorie: fondo, scritta e bordino. Scuri di base, chiari
+   nel tema chiaro. k0 e' la sessione senza categoria. */
 :root{
-  --k0f:var(--text);  --k0d:#6f7a89;
-  --k1f:#c8d6ff; --k1d:#6d90ff;
-  --k2f:#a9e8de; --k2d:#2fbfa9;
-  --k3f:#c3e8b0; --k3d:#6cc046;
-  --k4f:#f3dc95; --k4d:#e0b12a;
-  --k5f:#ffc9a6; --k5d:#f08a4b;
-  --k6f:#ffbfd0; --k6d:#ee6a92;
-  --k7f:#d8c8ff; --k7d:#9d7af0;
-  --k8f:#cfd6e0; --k8d:#8b96a6;
+  --k0b:#171b22; --k0f:var(--text);  --k0d:#6f7a89;
+  --k1b:#1d2b4f; --k1f:#c8d6ff; --k1d:#6d90ff;
+  --k2b:#123a36; --k2f:#a9e8de; --k2d:#2fbfa9;
+  --k3b:#1f3618; --k3f:#c3e8b0; --k3d:#6cc046;
+  --k4b:#3a2f0c; --k4f:#f3dc95; --k4d:#e0b12a;
+  --k5b:#43230f; --k5f:#ffc9a6; --k5d:#f08a4b;
+  --k6b:#431a28; --k6f:#ffbfd0; --k6d:#ee6a92;
+  --k7b:#2d2150; --k7f:#d8c8ff; --k7d:#9d7af0;
+  --k8b:#262c35; --k8f:#cfd6e0; --k8d:#8b96a6;
   --cx:rgba(0,0,0,.26);
 }
 :root[data-theme="light"]{
-  --k0f:var(--text);  --k0d:#8b96a6;
-  --k1f:#1b3a8a; --k1d:#3b6ae0;
-  --k2f:#0d5a50; --k2d:#159a88;
-  --k3f:#2f5a1a; --k3d:#4b9a2c;
-  --k4f:#6b4d04; --k4d:#c9930a;
-  --k5f:#7a3410; --k5d:#e06a28;
-  --k6f:#7d1d3a; --k6d:#d2416b;
-  --k7f:#4a2a8c; --k7d:#7d52d9;
-  --k8f:#323a46; --k8d:#6b7584;
+  --k0b:#f4f6f8; --k0f:var(--text);  --k0d:#8b96a6;
+  --k1b:#dce6ff; --k1f:#1b3a8a; --k1d:#3b6ae0;
+  --k2b:#d2f0eb; --k2f:#0d5a50; --k2d:#159a88;
+  --k3b:#def2d4; --k3f:#2f5a1a; --k3d:#4b9a2c;
+  --k4b:#fcefc4; --k4f:#6b4d04; --k4d:#c9930a;
+  --k5b:#ffe0cd; --k5f:#7a3410; --k5d:#e06a28;
+  --k6b:#fadae2; --k6f:#7d1d3a; --k6d:#d2416b;
+  --k7b:#e7ddfb; --k7f:#4a2a8c; --k7d:#7d52d9;
+  --k8b:#e2e6ec; --k8f:#323a46; --k8d:#6b7584;
   --cx:rgba(255,255,255,.7);
 }
-.k0{--kf:var(--k0f);--kd:var(--k0d)}
-.k1{--kf:var(--k1f);--kd:var(--k1d)}
-.k2{--kf:var(--k2f);--kd:var(--k2d)}
-.k3{--kf:var(--k3f);--kd:var(--k3d)}
-.k4{--kf:var(--k4f);--kd:var(--k4d)}
-.k5{--kf:var(--k5f);--kd:var(--k5d)}
-.k6{--kf:var(--k6f);--kd:var(--k6d)}
-.k7{--kf:var(--k7f);--kd:var(--k7d)}
-.k8{--kf:var(--k8f);--kd:var(--k8d)}
-.k0,.k1,.k2,.k3,.k4,.k5,.k6,.k7,.k8{--kb:color-mix(in srgb, var(--kd) 6%, var(--bg))}
-:root[data-theme="light"] .k0,:root[data-theme="light"] .k1,:root[data-theme="light"] .k2,
-:root[data-theme="light"] .k3,:root[data-theme="light"] .k4,:root[data-theme="light"] .k5,
-:root[data-theme="light"] .k6,:root[data-theme="light"] .k7,:root[data-theme="light"] .k8{--kb:color-mix(in srgb, var(--kd) 8%, var(--bg))}
+.k0{--kb:var(--k0b);--kf:var(--k0f);--kd:var(--k0d)}
+.k1{--kb:var(--k1b);--kf:var(--k1f);--kd:var(--k1d)}
+.k2{--kb:var(--k2b);--kf:var(--k2f);--kd:var(--k2d)}
+.k3{--kb:var(--k3b);--kf:var(--k3f);--kd:var(--k3d)}
+.k4{--kb:var(--k4b);--kf:var(--k4f);--kd:var(--k4d)}
+.k5{--kb:var(--k5b);--kf:var(--k5f);--kd:var(--k5d)}
+.k6{--kb:var(--k6b);--kf:var(--k6f);--kd:var(--k6d)}
+.k7{--kb:var(--k7b);--kf:var(--k7f);--kd:var(--k7d)}
+.k8{--kb:var(--k8b);--kf:var(--k8f);--kd:var(--k8d)}
 
 /* la griglia: le ore a sinistra, i blocchi a destra */
 .list.cal{position:relative;margin:14px 4px 0;padding:0}
@@ -1256,15 +1255,14 @@ button.tendina:active{background-color:var(--line)}
 }
 .blk.k0{box-shadow:inset 0 0 0 1px var(--line)}
 .blk:active{filter:brightness(1.08)}
-/* la riga del titolo: 22 px (TESTA_PX in app.js) */
 .blk .row{
-  flex:0 0 auto;min-height:0;height:22px;gap:5px;padding-left:var(--s2);padding-right:var(--s2);
+  flex:0 0 auto;min-height:0;height:28px;gap:6px;padding-left:var(--s2);padding-right:var(--s2);
   cursor:pointer;
 }
 .blk .row:active{background:none}
 .blk .ttl{
-  flex:0 1 auto;min-width:0;
-  font-size:14px;font-weight:600;letter-spacing:0;color:inherit;
+  flex:1 1 auto;min-width:0;
+  font-size:13.5px;font-weight:700;letter-spacing:0;color:inherit;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .blk .row.on .ttl{color:inherit;opacity:.75}
@@ -1274,27 +1272,26 @@ button.tendina:active{background-color:var(--line)}
   background:var(--cx);font-size:10.5px;font-weight:700;line-height:17px;text-align:center;
 }
 .blk.ha-alarm .bn{background:var(--danger);color:#fff}
-.blk.corta .row{height:100%;min-height:22px}
+.blk.corta .row{height:100%}
 .blk.corta .bcorpo{display:none}
-.blk.done{opacity:.7}
+.blk.done{opacity:.5}
 .blk.ora-qui{box-shadow:0 0 0 2px var(--accent)}
 .blk.ora-qui.k0{box-shadow:0 0 0 2px var(--accent)}
 
 /* dentro il blocco: quello che non ci sta resta tagliato */
 .bcorpo{
   flex:1 1 auto;min-height:0;overflow:hidden;
-  display:flex;flex-direction:column;
-  padding:0 4px;
+  display:flex;flex-direction:column;gap:3px;
+  padding:0 var(--s2) 4px var(--s2);
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
+          mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
 }
-/* le righe: 22 px con 2 di stacco, passo 24 (RIGA_PX in app.js) */
 .bx{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;flex:0 0 auto}
-/* un evento del calendario nel blocco: una striscia con la linea a sinistra */
 .cx{
-  display:flex;align-items:center;gap:6px;min-width:0;
-  height:22px;margin:0 0 0 2px;padding:0 4px 0 7px;
-  border-left:3px solid var(--accent);border-radius:4px;
+  display:flex;align-items:baseline;gap:6px;min-width:0;
+  padding:1px 6px;border-left:3px solid var(--accent);border-radius:4px;
   background:var(--cx);
-  font-size:13px;line-height:1.35;
+  font-size:12px;line-height:1.35;
 }
 .cx .cttl{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cx .ccli{flex:0 1 auto;max-width:38%;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1306,10 +1303,9 @@ button.tendina:active{background-color:var(--line)}
 .cx.cev.alarm .ctime{color:var(--danger)}
 .cx.ctask.fatta .cttl{text-decoration:line-through;opacity:.6}
 .cx.mancata{opacity:.55}
-/* la nota: righe da 16 px (NOTA_PX in app.js), solo intere; a filo col titolo */
 .bnota{
-  flex:0 0 auto;margin:2px 0 0;padding-left:4px;
-  font-size:12px;line-height:16px;opacity:.8;overflow:hidden;
+  flex:0 0 auto;margin:0;
+  font-size:12px;line-height:1.35;opacity:.85;
   white-space:pre-line;overflow-wrap:anywhere;
 }
 
@@ -1347,21 +1343,22 @@ button.tendina:active{background-color:var(--line)}
 .seslista .ev .row{min-height:46px}
 .seslista .ev .ttl{font-size:15.5px;font-weight:600;color:var(--text)}
 .seslista .ev.task{border-left-width:4px}
-/* la descrizione: piccola e fissa, con la matita sulla stessa riga; si modifica col tasto */
-.sesnota-head{display:flex;align-items:flex-start;gap:8px;margin-top:var(--s4)}
-.sesnota-head[hidden]{display:none}
-.sesnota-edit{flex:0 0 auto;margin-left:auto;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:12px;color:var(--muted);position:relative}
-/* la matita resta piccola, la zona da toccare e' 42 x 36 px */
-.sesnota-edit::before{content:"";position:absolute;inset:-9px -5px}
+/* la descrizione: piccola e fissa, si modifica col tasto */
+.sesnota-head{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s4)}
+.sesnota-lab{font-size:12px;color:var(--muted)}
+.sesnota-edit{padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:12px;color:var(--muted)}
 .sesnota-testo{
-  flex:1 1 auto;min-width:0;margin:0;padding-top:2px;font-size:12.5px;line-height:1.4;color:var(--muted);
+  margin:var(--s1,4px) 0 0;font-size:12.5px;line-height:1.4;color:var(--muted);
   white-space:pre-line;overflow-wrap:anywhere;
 }
+.sesnota-testo.vuota{opacity:.6;font-style:italic}
 .seslista .ev + .ev{border-top:1px solid var(--line)}
 .seslista .ev.task{border-left-color:var(--accent)}
 .seslista .row{cursor:default}
 .seslista .row.on .ttl{text-decoration:line-through;color:var(--muted)}
 .seslista .desc{padding-left:calc(var(--s3) + 3px)}
+.sesaz{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.sesaz .btn{flex:1}
 
 /* ---------- trascinare una task dal menu' in una sessione ---------- */
 
@@ -1394,6 +1391,8 @@ body.trascina .blk:not(.posa){opacity:.35}
 }
 .blk .bpiu:active{filter:brightness(1.2)}
 .blk.done .bpiu{display:none}
+.sesaz{flex-wrap:wrap}
+.sesaz .btn{flex:1 1 40%}
 
 /* ---------- l'editor della task: un foglio dal basso, righe strette ---------- */
 
@@ -1553,8 +1552,8 @@ body.trascina .blk:not(.posa){opacity:.35}
 /* I bottoni che confermano non sono piu' un blocco verde pieno: un velo di
    verde, il bordo e la scritta. Il verde dice dove si conferma, senza gridare. */
 .btn-ok,.salva{
-  background:color-mix(in srgb, var(--accent) 14%, transparent);
-  border:1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  background:rgba(111,174,142,.14);
+  border:1px solid rgba(111,174,142,.5);
   color:var(--accent);
 }
 .salva.err{background:var(--danger);border-color:var(--danger);color:#fff}
@@ -1637,6 +1636,7 @@ body.settimana .foot-row{margin-top:0}
   background:var(--bg);overflow:hidden;
 }
 .rtframe{display:block;width:100%;height:100%;border:0}
+#sessione .sesaz .btn{flex:1 1 30%}
 
 /* ---------- sessione e +: al centro dello schermo ----------
    Il pannello della sessione e quello del + stanno in mezzo allo schermo, con
@@ -1668,21 +1668,11 @@ body.settimana .foot-row{margin-top:0}
 #sessione .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
 #sessione .btn-ok,#pesca .btn-ok{font-weight:600}
 #sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
+#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
+#sessione .sesaz .btn{flex:1 1 0;padding:0 var(--s2);white-space:nowrap;background:none}
 #sessione .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
 #sessione .seslab{margin-top:var(--s3);margin-bottom:var(--s1)}
-/* la riga della nota: testo, matita e a destra «Dalla Raccolta» / «Apri il
-   workout» (32 px). La matita e la prima riga del testo stanno al centro
-   dei bottoni; una nota lunga gira intorno ai bottoni (float) e sotto torna
-   larga quanto la finestra */
-#sessione .sesnota-head{display:flow-root;margin-top:var(--s2);min-height:32px}
-#sessione .sesnota-head[hidden]{display:none}
-#sessione .sesnota-az{float:right;display:flex;align-items:center;gap:8px;margin:0 0 0 8px}
-#sessione .sesnota-az .btn{flex:0 0 auto;white-space:nowrap;background:none}
-/* la matita ha la stessa forma del bottone accanto (32 px, angolo 6 px); la
-   zona da toccare resta 40 x 36; quando diventa «Salva» il testo ci sta */
-#sessione .sesnota-az .sesnota-edit{margin-left:0;min-width:32px;height:32px;padding:0 8px;border-radius:6px;font-size:13px}
-#sessione .sesnota-az .sesnota-edit::before{inset:-3px -5px}
-#sessione .sesnota-head .sesnota-testo{padding-top:7px}
+#sessione .sesnota-head{margin-top:var(--s3)}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 #pescaNuova{min-height:32px}
 .pesca-list{margin:0 calc(-1 * var(--s4))}
@@ -1718,9 +1708,6 @@ body.settimana .foot-row{margin-top:0}
 .salva{min-height:30px}
 .daybar{grid-template-columns:34px 1fr 34px;gap:var(--s1)}
 .nav{height:26px;font-size:24px}
-/* le frecce del giorno restano da 26 px, la zona da toccare e' alta 36 */
-.daybar .nav{position:relative}
-.daybar .nav::before{content:"";position:absolute;inset:-5px 0}
 .date{height:26px;line-height:26px;font-size:16px}
 /* la barretta di completamento non serve: resta la percentuale in numeri */
 .prog{display:none}
@@ -1728,8 +1715,8 @@ body.settimana .foot-row{margin-top:0}
 .pct{font-size:13px}
 .top.has-siren .bar{padding-left:46px}
 
-/* la percentuale non serve: in testata resta solo l'attivita' di adesso */
-.stats .pct,.stats .sep{display:none}
+/* percentuale e streak non servono: in testata resta solo l'attivita' di adesso */
+.stats .pct,.stats .streak,.stats .sep{display:none}
 
 /* ---------- Red lines: le regole fisse, sotto la giornata ---------- */
 
@@ -1773,7 +1760,8 @@ body.settimana .foot-row{margin-top:0}
 .riga1{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:600;color:var(--text-2);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .menu.ico{width:auto;min-width:46px;height:40px;padding:0 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
-.menu.ico .icog{font-size:22px;line-height:26px}
+.menu.ico .icog{font-size:19px;line-height:22px}
+.menu.ico small{font-size:10px;font-weight:500;color:var(--muted);white-space:nowrap}
 #wBtn{font-size:inherit;margin-right:0}
 .statobox{position:absolute;left:var(--s3);top:calc(46px + env(safe-area-inset-top));z-index:30;
   max-width:min(340px,calc(100vw - 24px));padding:6px;border:1px solid var(--line);border-radius:10px;
@@ -1798,9 +1786,10 @@ body{padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom))}
   background:var(--bg);border-top:1px solid var(--line)}
 .bb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   font-size:11px;font-weight:600;color:var(--muted);line-height:1.1}
-.bb > span{font-size:21px;line-height:24px}
+.bb > span{font-size:17px;line-height:20px}
 .bb.on{color:var(--accent)}
 .bb.presto{opacity:.45}
+.bb small{font-size:9px;font-weight:500}
 .bmic{pointer-events:none}
 body.trascina .barra{visibility:hidden}
 .orabtn{position:fixed;right:12px;bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 12px);z-index:16;
@@ -1808,69 +1797,54 @@ body.trascina .barra{visibility:hidden}
   box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .cestino{bottom:0}
 
-/* --- il banner per annullare: popover, 8 px sopra la barra. Largo quanto il
-   suo testo, al centro, fino a 12 px dai bordi (con left:50% + translate gli
-   restava solo meta' schermo: un testo lungo usciva tagliato a sinistra) --- */
-.undo{inset:auto;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:none;transform:none;border:0;
+/* --- il banner per annullare: popover, 8 px sopra la barra --- */
+.undo{inset:auto;margin:0;border:0;left:50%;transform:translateX(-50%);
   bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
 .undo:popover-open{display:flex}
-/* con la finestra della sessione aperta (telefono) il banner sta in alto: in basso copriva «Segna fatto» e «Chiudi», e un tocco su «Chiudi» annullava il rapporto */
-body:has(#sessione[open]:not(.dock)) .undo{bottom:auto;top:calc(env(safe-area-inset-top) + 8px)}
-body:has(#sessione[open]:not(.dock)) .undo.lungo .undot{-webkit-line-clamp:3}
 
 /* --- i blocchi della giornata --- */
+.blk{background:color-mix(in srgb, var(--kb) 35%, var(--bg))}
+:root[data-theme="light"] .blk{background:color-mix(in srgb, var(--kb) 55%, var(--bg))}
+.blk .row{height:22px;gap:5px}
+.blk .ttl{flex:0 1 auto;font-size:13px;font-weight:600}
 .blk .ttl.m8{min-width:4.6em}
 .blk:not(.corta) .row .bt{margin-left:auto}
 .blk:not(.corta) .row .bn + .bt{margin-left:0}
 .blk:not(.corta) .row .bn{margin-left:auto}
+.blk.done{opacity:.7}
 .blk.scelto{box-shadow:0 0 0 2px var(--text-2)}
-.blk .bi{font-size:13px}
 .bsolo{flex:0 0 auto;font-size:11px;opacity:.8;white-space:nowrap}
-/* l'etichetta «Rapporto» nel titolo: un riquadro tenue; la zona da toccare sporge */
-.blog{flex:0 0 auto;padding:0 5px;border:1px solid color-mix(in srgb, currentColor 45%, transparent);border-radius:4px;
-  font-size:10.5px;font-weight:600;line-height:14px;position:relative}
-.blog::before{content:"";position:absolute;inset:-4px -8px -10px}
-
-/* Una task nel blocco: una striscia con la linea verticale, come la .cx della
-   v55: --accent per tutte le task, in ogni sessione. Niente pallini. A destra
-   4 px: quello che c'e' dentro finisce in riga con l'orario del titolo. */
-.tr{display:flex;align-items:center;gap:8px;height:22px;min-width:0;margin-left:2px;padding:0 4px 0 7px;
-  border-left:3px solid var(--accent);border-radius:4px;background:var(--cx);font-size:15px;position:relative}
-/* la spunta non si vede: e' la zona a sinistra della riga, 40 x 32 px */
-.tpal{position:absolute;left:-9px;top:-5px;width:40px;height:32px;padding:0;border:0;background:none;z-index:1}
-.tnome{flex:0 1 auto;min-width:0;color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-/* fatta: nome barrato e tenue (la linea resta quella) */
-.tr.fatta .tnome{color:var(--muted);font-weight:400;text-decoration:line-through}
-/* tornata nella Raccolta: la stessa linea, tratteggiata; nome tenue */
-.tr.mancata{border-left-style:dashed}
-.tr.mancata .tnome{color:var(--muted);font-weight:400;cursor:default}
-/* il cliente accanto al nome: il titolo comanda, il cliente si stringe per
-   primo e non passa mai il 40% della riga */
-.tcli{flex:0 1 auto;min-width:0;max-width:40%;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tr.mancata .tcli{flex:0 0 auto;margin-left:auto}
-/* il numero; fatto diverso dal previsto: «40/20», il fatto in evidenza */
-.tq{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-.tq.tqfatto{color:var(--muted);font-weight:500}
-.tq.tqfatto b{color:var(--text);font-weight:700}
-/* «→» e «+»: alti come la riga, la zona da toccare sporge (36 x 32) */
-.tfr{flex:0 0 auto;min-width:28px;height:22px;margin-left:auto;border-radius:4px;font-size:15px;font-weight:700;color:var(--accent);
-  position:relative;z-index:1}
-.tfr::before{content:"";position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px}
+.blog{flex:0 0 auto;padding:0 5px;border:1px solid currentColor;border-radius:4px;font-size:9.5px;font-weight:700;line-height:14px;opacity:.85}
+.bcorpo{padding:0 6px 0 4px;gap:0;-webkit-mask-image:none;mask-image:none}
+.bx{gap:0}
+.cx{height:21px;align-items:center;padding:0 6px;font-size:12px;border-radius:3px;margin:0 0 0 2px}
+.tr{display:flex;align-items:center;gap:6px;height:21px;min-width:0;padding:0 2px;font-size:12.5px;position:relative}
+.tpal{flex:0 0 auto;width:13px;height:13px;border-radius:50%;border:1.5px solid currentColor;opacity:.85;position:relative;padding:0}
+/* la zona da toccare: 36 x 32 px, sporge senza spostare niente */
+.tpal::before{content:"";position:absolute;left:-12px;top:-10px;width:36px;height:32px}
+.tr.fatta .tpal{background:currentColor}
+.tpal.spenta{opacity:.35;border-style:dashed}
+.tpal:disabled{opacity:.35}
+.tnome{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tr.fatta .tnome{text-decoration:line-through;opacity:.6}
+.tcli{flex:0 1 auto;min-width:0;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tq{flex:0 0 auto;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;font-size:12px}
+.tfr{flex:0 0 auto;min-width:28px;height:21px;margin-left:auto;border-radius:4px;font-weight:700;color:var(--accent)}
 .tq + .tfr{margin-left:4px}
-/* «+», «+N altre», il pasto, il workout: senza linea e senza fondo */
-.tr.tadd,.tr.tpiu,.tr.tcibo{border-left-color:transparent;background:none}
-.tadd .taddb{min-width:36px;height:22px;padding:0 4px 0 0;text-align:left;color:inherit;opacity:.6;font-size:14px;position:relative}
-.tadd .taddb::before{content:"";position:absolute;left:-9px;right:0;top:-5px;bottom:-5px}
-.tcampo{flex:1 1 auto;min-width:0;height:22px;padding:0 6px;border:1px solid var(--accent);border-radius:4px;
-  background:var(--bg);color:var(--text);font:inherit;font-size:15px}
-.tpiu{opacity:.7;font-size:12px}
+.tr.mancata{opacity:.6}
+.tr.mancata .tfr{opacity:1}
+.tadd .taddb{color:inherit;opacity:.6;font-size:12px;padding:0 4px}
+.tcampo{flex:1 1 auto;min-width:0;height:20px;padding:0 6px;border:1px solid var(--accent);border-radius:4px;
+  background:var(--bg);color:var(--text);font:inherit;font-size:12.5px}
+.tpiu{opacity:.7;font-size:12px;padding-left:22px}
 .tcibo{font-size:12px;opacity:.9}
 .tic{flex:0 0 auto;width:14px;text-align:center;font-size:11px}
 .tvedi{flex:0 0 auto;margin-left:auto;font-size:11px;text-decoration:underline;opacity:.8;padding:0 4px}
+.bnota{margin-top:2px;font-size:12px;opacity:.8}
 /* il blocco corto: titolo · prima task · 0/2 · ora */
+.blk.corta .row{height:100%;min-height:22px}
 .bsep{flex:0 0 auto;opacity:.6;font-size:12px}
-.bprima{flex:1 1 0;min-width:0;font-size:12px}
-.bprima::before{content:"· ";opacity:.6}
+.bprima{flex:1 1 0;min-width:0;font-size:12px;font-weight:400;color:var(--text-2)}
 .bvuoto{flex:1 1 0}
 .blk.corta .bi{flex:1 1 0;min-width:0}
 .blk.corta .bn,.blk.corta .bt{flex:0 0 auto}
@@ -1898,76 +1872,35 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .sesred{margin-top:var(--s3);padding:var(--s2) var(--s3);border:1px solid rgba(255,69,58,.4);border-radius:var(--radius);background:rgba(255,69,58,.06)}
 
 /* --- la sessione --- */
-/* aprendola il fuoco va sulla finestra: il contorno resta sui bottoni, non attorno a tutto */
-#sessione:focus-visible{outline:none}
 .sesmenu{flex:0 0 auto;width:36px;height:32px;font-size:18px}
-/* 6 px sopra e sotto le linguette, uguali nella finestra e nel pannello (li' i margini non si fondono) */
-.sestabs{display:flex;gap:6px;margin:6px 0}
-.sestabs .chip{min-height:32px;padding:0 12px;font-size:12.5px}
-#sessione .seslista{max-height:48vh;overflow-y:auto;margin:0;padding:0;list-style:none}
-/* la lista della sessione ha gia' la linea delle task: via il binario grigio di .evs, sarebbe una seconda linea */
-.seslista::before{content:none}
-/* le task nella sessione: righe da 40 px; una sopra l'altra fanno una linea
-   verticale continua (--accent, come nel blocco) */
-.trs{height:auto;min-height:41px;margin:0;padding:2px 0 2px 9px;border-left:3px solid var(--accent);border-radius:0;
-  background:none;border-bottom:1px solid var(--line)}
-/* nella sessione la task si legge intera: il nome fino a 3 righe */
-.trs .tnome{flex:1 1 auto;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:18px}
-.trs .tpal{left:-3px;top:0;width:40px;height:100%}
-.trs .more{flex:0 0 auto;width:36px;height:36px}
+.sestabs{display:flex;gap:6px;margin:6px 0 4px}
+.sestabs .chip{min-height:28px;padding:0 12px;font-size:12.5px}
+#sessione .seslista{max-height:48vh;overflow-y:auto;margin:4px 0 0;padding:0;list-style:none}
+.trs{height:auto;min-height:36px;padding:2px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.trs .tpal{width:18px;height:18px}
+.trs .tpal::before{left:-9px;top:-7px}
+.trs .tnome{flex:1 1 auto}
+.trs .more{flex:0 0 auto;width:30px;height:30px}
 .qbox{flex:0 0 auto;display:inline-flex;align-items:center;margin-left:auto;border:1px solid var(--line);border-radius:6px}
-.trs .tq + .qbox{margin-left:4px}
-.qb{width:34px;height:32px;font-size:16px;font-weight:700;color:var(--text-2)}
-.qn{min-width:38px;height:32px;padding:0 4px;font-weight:700;font-variant-numeric:tabular-nums}
-.qin{width:64px;height:32px;margin-left:auto;padding:0 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+.qb{width:30px;height:28px;font-size:16px;font-weight:700;color:var(--text-2)}
+.qn{min-width:34px;height:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.qin{width:64px;height:28px;margin-left:auto;padding:0 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
 .sescampo{margin:6px 0 0;display:flex}
-.sescampo .tcampo{height:36px;font-size:14px;border-color:var(--line);border-radius:8px;background:var(--surface-2)}
+.sescampo .tcampo{height:36px;font-size:14px;border-color:var(--line)}
 .sesbtn{position:sticky;bottom:0;margin:var(--s3) calc(-1 * var(--s4)) 0;padding:var(--s2) var(--s4);background:var(--surface);
   border-top:1px solid var(--line);display:flex;gap:var(--s2)}
-/* «Segna fatto» e «Chiudi»: larghi uguali, stessa scritta */
-#sessione .sesbtn .btn{flex:1 1 0;min-height:40px;padding:0;font-size:14px}
-/* nella finestra: sotto i bottoni 13 px come sopra il titolo (8 del piede + 4 + il bordo), non 21 */
-#sessione:not(.dock) .chiusura-box{padding-bottom:var(--s1)}
-#sessione .sesfatto{min-height:40px;font-size:14px;padding:0}
+.sesbtn .btn{flex:1 1 0;min-height:40px}
+#sessione .sesfatto{min-height:40px;font-size:14px}
 #sessione .sesfatto.sel{background:var(--accent);color:var(--bg)}
+.raptab-t .tabr{grid-template-columns:minmax(0,1fr) 40px 56px 24px}
+.raptab-t .tabr.diversa{background:rgba(227,179,65,.14)}
+.raptab-t .tabr.diversa .tabc{font-weight:700}
+#sesRapTesto{margin-top:var(--s2)}
+#sesRapSalva{width:100%;margin-top:var(--s2)}
+.rapvecchi{margin:var(--s2) 0 0;padding:0 0 0 16px;font-size:12.5px;color:var(--muted)}
 
-/* --- il rapporto: un modulo solo, uguale per la sessione e per il workout.
-   I punti, le task tornate nella Raccolta, la scheda del workout, e in fondo
-   il campo col microfono a destra. Lo Storico usa gli stessi punti e la
-   stessa scheda. --- */
-.sespag.rap{display:flex;flex-direction:column;gap:8px;margin-top:0}
-.rappunti{list-style:disc;margin:0;padding:0 0 0 18px;font-size:14px;line-height:20px;color:var(--text)}
-.rappunti li{margin:0}
-.rappunti li::marker{color:var(--muted)}
-/* un altro rapporto della stessa sessione: una linea sottile in mezzo */
-.rappunti li.nuovo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-/* al massimo due righe: l'elenco intero delle task tornate nella Raccolta sta nella linguetta Task */
-.raptolte{margin:0;font-size:12.5px;line-height:18px;color:var(--muted);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.raptolte[hidden]{display:none}
-.rapscheda{list-style:none;margin:0;padding:0;columns:2;column-gap:16px;font-size:13px;line-height:20px;color:var(--text-2)}
-/* un nome lungo va a capo dentro la sua colonna: mai tagliato coi tre puntini */
-.rapscheda li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;break-inside:avoid}
-/* una quantita' lunga («3x10 per gamba») va a capo anche lei: al nome resta almeno meta' riga */
-.rapscheda .n{flex:1 1 50%;min-width:0;overflow-wrap:anywhere}
-.rapscheda .q{flex:0 1 auto;max-width:50%;text-align:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
-.rapscheda li.diversa .n{color:var(--text);font-weight:600}
-/* nome lungo e quantita' lunga insieme: una colonna sola, un esercizio per riga */
-.rapscheda.una{columns:1}
-.rap > .nota{margin:0}
-.rapscrivi{display:flex;align-items:flex-end;gap:8px}
-/* con tanti punti la finestra scorre: il campo e il suo microfono restano a
-   vista, sopra il piede «Segna fatto / Chiudi» (57 px) */
-#sessione .rapscrivi{position:sticky;bottom:57px;z-index:1;background:var(--surface);box-shadow:0 -6px 0 var(--surface)}
-.rapcampo{flex:1 1 0;min-width:0;width:auto;height:40px;max-height:80px;padding:9px 12px;font-size:14px;line-height:20px;resize:none}
-.rapcampo:disabled{opacity:.6}
-/* «Salva» prende il posto del microfono, largo uguale (40 px): il campo non cambia larghezza mentre scrivi */
-#sesRapSalva{flex:0 0 40px;width:40px;min-width:0;min-height:40px;height:40px;padding:0;font-size:12px}
-
-/* --- la Raccolta: «Nuova task…» in cima, col microfono a destra --- */
+/* --- la Raccolta: «Nuova task…» in cima --- */
 .nuovarapida{display:block;width:calc(100% - 2 * var(--s3));margin:0 var(--s3) var(--s2);min-height:40px}
-.rigamic{display:flex;align-items:center;gap:8px;margin:var(--s2) var(--s3)}
-.rigamic .nuovarapida{flex:1 1 auto;min-width:0;width:auto;margin:0}
 
 /* --- la Dieta --- */
 .dfisso{display:block;font-size:11.5px;color:var(--muted)}
@@ -1977,66 +1910,29 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .voto-riga{display:flex;align-items:center;justify-content:center;gap:var(--s3)}
 .votopasso{min-width:58px;min-height:40px;font-weight:700}
 
-/* --- lo Storico: la lista e' lo Storico. Ogni giorno mostra gia' la sveglia
-   e i punti dei rapporti; un tocco lo allarga sul posto. --- */
+/* --- lo Storico --- */
 .storicovista{display:none;padding:var(--s2) var(--s2) var(--s4)}
 body.vistastorico #storicoVista{display:block}
 body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines, body.vistastorico .daybar, body.vistastorico .prog{display:none}
 .sttesta{display:flex;align-items:center;gap:var(--s2)}
 .sttit{flex:1 1 auto;margin:0;font-size:17px;text-align:center}
 .sttesta .nav{width:36px}
+.sttesta .scarica{min-height:36px}
+.stserie{margin:4px 0 var(--s2)}
 .stlista{list-style:none;margin:0;padding:0}
-/* la testata dello Storico: una riga sola, ‹ mese › e la ricerca */
-.stcima{gap:4px;min-height:36px}
-.stcima .nav{flex:0 0 auto;width:36px;height:36px}
-.stcima .sttit{flex:0 0 auto;font-size:15px;font-weight:700;white-space:nowrap;text-align:left}
-.stcima .cercaidee{flex:1 1 0;min-width:0;width:auto;margin:0 0 0 4px;min-height:36px;height:36px}
-/* le settimane a tendina. Quando un giorno si allarga la pagina resta ferma
-   sotto il dito: senza overflow-anchor:none Chrome la sposta se la cima del
-   giorno e' sopra lo schermo, o se sotto il giorno si vede «Scarica .md»
-   (per questo la regola e' su tutta la vista, non solo sulle settimane) */
-#storicoVista{overflow-anchor:none}
-.stsettimane{margin-top:8px}
-.stsettimane > .nota{margin:var(--s3) 6px}
-.stsettd{border-bottom:1px solid var(--line)}
-/* la tendina resta fissa sotto la barra in alto (52 px nello Storico) mentre
-   scorrono i suoi giorni: un tocco la chiude da qualunque punto, e le
-   settimane prima salgono sotto il dito */
-.stsettt{min-height:40px;display:flex;align-items:center;padding:0 6px;font-size:13.5px;font-weight:700;cursor:pointer;
-  background:color-mix(in srgb, var(--surface-2) 60%, var(--bg));list-style:none;
-  position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:1}
-.stsettt::-webkit-details-marker{display:none}
-.stsettt::before{content:'▸';width:16px;color:var(--muted)}
-.stsettd[open] > .stsettt::before{content:'▾'}
-/* un giorno: a sinistra la data e sotto l'ora della sveglia, a destra i rapporti a punti */
-.stg{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:8px;
-  min-height:36px;padding:6px;border-top:1px solid var(--line);cursor:pointer}
+.stg{display:grid;grid-template-columns:52px 34px 40px minmax(40px,1fr) auto;align-items:center;gap:8px;
+  min-height:40px;padding:0 6px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
 .stg.on{background:var(--surface-2)}
-/* la data resta fissa sotto la tendina (52 + 40 + 6 px) mentre scorrono i punti del suo giorno */
-.stdata{font-size:13px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums;
-  position:sticky;top:calc(98px + env(safe-area-inset-top))}
-.stsv{display:block;font-size:11.5px;font-weight:400;line-height:15px;color:var(--muted)}
-.strapp{display:flex;flex-direction:column;gap:6px;min-width:0}
-.strappn{display:block;font-size:13px;font-weight:700;line-height:18px;color:var(--text)}
-/* il workout solo segnato fatto: «Gambe · fatto», una riga sola */
-.strappf{color:var(--muted);font-weight:400}
-.stg .rappunti{padding-left:16px;font-size:13.5px;line-height:19px;color:var(--text-2)}
-/* la riga arrivata da un risultato della ricerca */
-.stg .rappunti li.trovato{color:var(--text);font-weight:600}
-.stg .rapscheda{margin-top:4px}
-/* «Apri la giornata» sta in una striscia piena (il fondo del giorno aperto),
-   larga quanto i rapporti, come il piede «Segna fatto» della sessione: in un
-   giorno lungo resta a vista sopra la barra in basso finche' non si arriva
-   in fondo al giorno, e i punti le passano sotto, mai sotto il solo bottone */
-.stpiede{position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;
-  margin:0 -6px -6px;padding:6px;background:var(--surface-2);border-top:1px solid var(--line)}
-.stvai{flex:0 0 auto}
-/* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
-.stg.on .stvai{background:var(--surface)}
-.stscarica{display:block;margin:12px 6px 0}
-/* Idee e Storie: l'idea o la storia aperta */
+.stvoto{font-weight:700}
+.stbar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.stfill{display:block;height:100%;background:var(--accent)}
+.strap{color:var(--muted);font-size:12px;white-space:nowrap}
 .stdet{padding:var(--s3) 6px}
 .stdtit{margin:0 0 4px;font-size:16px}
+.stdv{margin:0;font-weight:700}
+.stdiario{margin:4px 0;font-size:13px;white-space:pre-line}
+.stsp-l{list-style:none;margin:0 0 var(--s2);padding:0;font-size:13px;columns:2}
+.stsp-l .no{color:var(--muted)}
 
 /* --- il pannello a destra: telefono aperto, da 680 px --- */
 .pannello{display:none}
@@ -2052,35 +1948,18 @@ body.conpannello #sessione.dock[open], body.conpannello .drawer.dock{
   border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;visibility:visible;
   animation:none;transition:none;overflow-y:auto;padding-top:0;padding-bottom:0}
 body.conpannello .drawer.dock #chiudiMenu{display:none}
-/* anche nel pannello Workout / Dieta: per tornare c'e' la linguetta «Sessione» 44 px sopra */
-body.conpannello .drawer.dock #chiudiW{display:none}
 body.conpannello .drawer.sx.dock.ed-largo{width:100vw;left:0}
 body.conpannello .orabtn{right:calc(var(--pan) + 12px)}
-/* il banner resta nella parte della giornata, mai sopra il pannello */
-body.conpannello .undo{right:calc(var(--pan) + 12px)}
+body.conpannello .undo{left:calc((100% - var(--pan)) / 2)}
 body.conpannello .statobox{max-width:calc(100vw - var(--pan) - 24px)}
 @media (min-width:680px){
-  /* Idee e Storie: l'elenco a sinistra, l'idea o la storia aperta a destra */
-  #ideeVista .stcorpo,#storieVista .stcorpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+  .stcorpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
   .stdet{position:sticky;top:120px;border-left:1px solid var(--line)}
-  /* lo Storico: i giorni su due colonne dentro la settimana. Ogni colonna e'
-     una pila (a sinistra i giorni piu' recenti, a destra gli altri, alte piu'
-     o meno uguali): si legge dall'alto in basso, e sotto un giorno corto non
-     resta un vuoto */
-  /* lo stacco fra le colonne sta dentro i giorni di sinistra: la linea sopra i giorni resta continua */
-  .stsettd > .stcol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:0;align-items:start}
-  .stsettd > .stcol > .stlista:first-child > .stg{padding-right:14px}
 }
-/* nel pannello a destra: il campo del rapporto, il microfono e «Segna fatto»
-   stanno in fondo, vicino al pollice */
-body.conpannello #sessione.dock[open]{display:flex;flex-direction:column}
-body.conpannello #sessione.dock .chiusura-box{flex:1 0 auto;display:flex;flex-direction:column}
-body.conpannello #sessione.dock .sespag:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column}
-body.conpannello #sessione.dock .rapscrivi{margin-top:auto}
-/* sotto «Segna fatto» 12 px, come sopra il titolo (nella finestra sono 13 e 13) */
-body.conpannello #sessione.dock .chiusura-box{padding-bottom:var(--s1)}
 /* lo stato del salvataggio sta nel pallino in testata, non piu' in fondo alla Raccolta */
 .drawer-foot{display:none}
+/* il blocco Workout: ⋯ apre la sessione (il tocco sul blocco apre la scheda) */
+.bses{flex:0 0 auto;width:26px;height:20px;border-radius:4px;font-size:15px;line-height:20px;opacity:.85}
 
 
 /* ========================================================== Rilascio B ===
@@ -2092,6 +1971,10 @@ body.vistastorico #storicoVista, body.vistaidee #ideeVista, body.vistastorie #st
 body.vistaidee #list, body.vistaidee .rimaste, body.vistaidee .redlines, body.vistaidee .daybar, body.vistaidee .prog,
 body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, body.vistastorie .daybar, body.vistastorie .prog{display:none}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.chips.filtri{flex-wrap:nowrap;overflow-x:auto;margin:var(--s2) 0;scrollbar-width:none}
+.chips.filtri::-webkit-scrollbar{display:none}
+.chips.filtri .chip{flex:0 0 auto;min-height:32px;font-size:12.5px}
+.chip.tag{font-weight:500}
 .btn.piccolo{min-height:34px;padding:0 12px;font-size:12.5px}
 .btn.rosso{color:var(--danger)}
 .cercaidee{width:100%;margin-top:var(--s2)}
@@ -2106,6 +1989,8 @@ body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, b
 .ideameta{color:var(--muted);font-size:11.5px}
 .ideariga{font-size:12.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis}
 .ideacorpo{white-space:pre-wrap;font-size:14px;line-height:1.5;margin:var(--s2) 0}
+.ideachips{margin:4px 0}
+.ideachips .chip{min-height:30px;font-size:12px}
 .ideapunti{list-style:none;margin:0 0 var(--s2);padding:0}
 .ideapunto{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .ideapunto .fatto{color:var(--accent);font-size:12px;white-space:nowrap}
@@ -2122,29 +2007,32 @@ body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, b
 .storiapagine[hidden]{display:none}
 
 /* lo Storico completo */
+.stsett{display:flex;flex-direction:column;gap:2px;padding:10px 6px 6px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--text-2);background:color-mix(in srgb, var(--surface-2) 60%, transparent)}
+.stsett b{font-size:12.5px;color:var(--text)}
 .strisrow{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer}
-.stris > .nota{padding-left:6px}
 .stris mark{background:color-mix(in srgb, var(--accent) 40%, transparent);color:inherit;border-radius:2px}
+.stdettati{margin-top:var(--s4)}
+.dettato{display:flex;flex-direction:column;gap:3px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.dettato.annullato{opacity:.55}
+.dettato .btn{align-self:flex-start}
 
 /* il banner: con i testi lunghi della voce va a capo */
 .undo.lungo .undot{white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
 .undoaltro{text-decoration:underline}
 
 /* il microfono, al centro della barra e sopra le finestre (popover) */
-.mic{position:fixed;inset:auto;margin:0;padding:0;left:50%;transform:translateX(-50%);
-  bottom:calc(env(safe-area-inset-bottom) + (var(--barra) - 44px) / 2);z-index:71;
-  width:44px;height:44px;border-radius:50%;background:var(--bg);color:var(--accent);
-  border:2px solid var(--accent);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
-.mic:active{background:color-mix(in srgb, var(--accent) 14%, var(--bg))}
+.mic{position:fixed;inset:auto;margin:0;padding:0;border:0;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + (var(--barra) - 46px) / 2);z-index:71;
+  width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);overflow:visible}
 .mic:not(:popover-open){display:none}
-.micico{width:22px;height:22px;display:block}
-.micico svg{width:100%;height:100%;display:block}
+.micico{font-size:20px;line-height:22px}
 .mict{font-size:10px;font-weight:700;line-height:11px;font-variant-numeric:tabular-nums}
 .mict:empty{display:none}
-.mic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
-.mic.registra .micico{width:16px;height:16px}
-.mic.lavora{opacity:.6}
+.mic.registra{background:var(--danger);color:#fff;animation:micpulsa 1.2s ease-in-out infinite}
+.mic.lavora{opacity:.75}
 @keyframes micpulsa{50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--danger) 30%, transparent)}}
 body.trascina .mic{visibility:hidden}
 
@@ -2160,35 +2048,3 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 /* il blocco toccato dalla voce si illumina per un secondo */
 .luce{animation:luce 1s ease-out}
 @keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
-
-/* i bottoni non si allargano; quello senza «piccolo» («+ Aggiungi pagina da
-   foto») ha lo stesso spazio ai lati */
-.ideabtn .btn{flex:0 0 auto;white-space:nowrap;padding:0 12px}
-
-/* ---------- i microfoni delle sezioni, la sveglia ---------- */
-
-/* Il microfono piccolo: la stessa icona di quello centrale, un cerchio col
-   bordo colorato, mai una scritta accanto. 36 px in una testata, 40 px accanto
-   a un campo; sempre l'ultimo a destra della sua riga. */
-.micpic{flex:0 0 auto;width:36px;height:36px;padding:0;border-radius:50%;
-  display:inline-flex;align-items:center;justify-content:center;
-  background:none;color:var(--accent);border:2px solid var(--accent)}
-.micpicico{width:18px;height:18px;display:block}
-.micpicico svg{width:100%;height:100%;display:block}
-.micpic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
-.micpic:active{background:color-mix(in srgb, var(--accent) 14%, transparent)}
-.micpic.lavora{opacity:.6}
-.micpic:disabled{opacity:.35}
-.rapscrivi .micpic,.rigamic .micpic{width:40px;height:40px}
-.rapscrivi .micpicico,.rigamic .micpicico{width:20px;height:20px}
-.sttesta .micpic{margin-left:auto}
-/* nel pannello Workout: al centro della riga delle linguette, 4 px sopra e sotto */
-#wMic{align-self:center;margin:0 12px 0 6px}
-
-/* la sveglia: l'ora vera accanto a quella fissa. Si vede un riquadro da
-   100 x 28 px (la linea e' un'ombra interna); il campo che si tocca e' 104 x 32:
-   il bordo trasparente da 2 px e' zona da toccare, dentro il blocco da 34 px */
-.sveglia-vera{flex:0 0 auto;width:104px;height:32px;margin-left:4px;padding:0 3px;
-  border:2px solid transparent;border-radius:6px;box-shadow:inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
-  background:transparent;color:inherit;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
-.sveglia-vera:disabled{opacity:.5}

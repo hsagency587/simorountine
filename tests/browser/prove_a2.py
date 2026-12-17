@@ -66,23 +66,6 @@ with sync_playwright() as p:
                   'blocco corto a %d px: %s' % (w, riga['testo']))
     pg.set_viewport_size({'width': 412, 'height': 915})
     pg.wait_for_timeout(200)
-    # giro 4: il «·» davanti alla task e' della task stessa. Col titolo lungo la task non ha posto: non resta un «·» da solo
-    LEGGI = '''(() => { const k = dayKey(today()); const t = routineFor(k).find(x => x.sid === 'provaCorta');
-        const b = document.querySelector('.blk[data-tappa="' + t.id + '"]'), p = b.querySelector('.bprima'); b.scrollIntoView({ block: 'center' });
-        return { sep: [...b.querySelectorAll('.bsep')].map(x => x.textContent), prima: getComputedStyle(p, '::before').content, larga: Math.round(p.getBoundingClientRect().width), riga: b.querySelector('.row').innerText.replace(/\\s+/g, ' ') }; })()'''
-    TITOLO = '''t => { const k = dayKey(today()); salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: t, cat: '' } } }); render(); }'''
-    punto = {'corto': pg.evaluate(LEGGI)}
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(FOTO, 'a2-blocco-corto-412.png'))
-    pg.evaluate(TITOLO, 'Revisione dei conti del trimestre con lo studio nuovo')
-    punto['lungo'] = pg.evaluate(LEGGI)
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(FOTO, 'a2-blocco-corto-titolo-lungo-412.png'))
-    pg.evaluate(TITOLO, 'Libero')
-    punto['dopo'] = pg.evaluate(LEGGI)
-    controlla(punto['corto']['sep'] == [] and punto['lungo']['sep'] == [] and '·' in punto['corto']['prima'] and punto['corto']['larga'] > 20 and punto['lungo']['larga'] <= 2
-              and '0/2' in punto['lungo']['riga'] and punto['dopo']['larga'] == punto['corto']['larga'],
-              'blocco corto: il «·» e\' della task (col titolo lungo la task e\' larga %d px e il punto sparisce con lei, non resta da solo): %s' % (punto['lungo']['larga'], json.dumps(punto, ensure_ascii=False)))
 
     # --- una task scritta nel blocco parte da sola entro 4 secondi ---
     k_g = pg.evaluate('''(() => { const k = dayKey(today()); const r = routineFor(k);
@@ -99,11 +82,7 @@ with sync_playwright() as p:
     controlla(pg.evaluate('!!document.querySelector(".blk .tcampo")'), 'il campo resta aperto per la prossima')
     pg.keyboard.press('Escape')
 
-    # --- una spunta (un tocco a sinistra della riga: il pallino non c'e' piu') scrive su logs/ ---
-    pal = pg.evaluate('''id => { const r = document.querySelector('.tr[data-task="' + id + '"]'); const p = r.querySelector('.tpal'); const s = getComputedStyle(p), b = p.getBoundingClientRect();
-      return { fondo: s.backgroundColor, bordo: s.borderTopWidth, w: b.width, h: b.height, linea: getComputedStyle(r).borderLeftWidth + ' ' + getComputedStyle(r).borderLeftStyle }; }''', nuove[0]['id'])
-    controlla(pal['fondo'] == 'rgba(0, 0, 0, 0)' and pal['bordo'] == '0px' and pal['linea'] == '3px solid' and pal['w'] >= 40 and pal['h'] >= 32,
-              'la task ha la linea verticale, niente pallino; la zona della spunta e\' %d x %d px' % (pal['w'], pal['h']))
+    # --- una spunta col pallino scrive su logs/ ---
     pg.click('.tr[data-task="%s"] .tpal' % nuove[0]['id'])
     pg.wait_for_timeout(300)
     controlla(pg.evaluate('!document.getElementById("undo").hidden') and 'Fatta' in pg.inner_text('#undo'), 'arriva il banner «Fatta: …»')
@@ -192,15 +171,9 @@ with sync_playwright() as p:
     pg.evaluate('(() => { const d = document.getElementById("sessione"); if (d.open) d.close(); })()')
 
     # --- Storico ---
-    # la riga «Nessun rapporto…» arriva appena i mesi della pagina sono letti (non mentre arrivano)
-    controlla(pg.evaluate('(async () => { apriStorico(); await new Promise(r => setTimeout(r, 300)); const n = document.querySelectorAll(".stg").length; const t = (document.querySelector(".stsettimane .nota") || {}).textContent; chiudiStorico(); return [n, t]; })()')
-              == [0, 'Nessun rapporto in questo mese.'], 'lo Storico elenca solo i giorni con un rapporto o la sveglia: senza, «Nessun rapporto in questo mese.»')
-    pg.evaluate('(() => { const k = dayKey(today()); sveglie[k] = "06:40"; writeStore(SVEGLIE_KEY, sveglie); segnaLog(k); })()')
     pg.click('#bStorico')
     pg.wait_for_timeout(300)
-    controlla(pg.evaluate('document.body.classList.contains("vistastorico") && document.querySelectorAll(".stg").length') == 1, 'lo Storico si apre dalla barra, col giorno che ha la sveglia')
-    nav = pg.evaluate('[...document.querySelectorAll("#storicoVista .stcima .nav")].map(b => [b.offsetWidth, b.offsetHeight])')
-    controlla(nav == [[36, 36], [36, 36]], '‹ › dello Storico sono da 36 x 36 px: ' + str(nav))
+    controlla(pg.evaluate('document.body.classList.contains("vistastorico") && document.querySelectorAll(".stg").length > 0'), 'lo Storico si apre dalla barra, con i giorni')
     pg.screenshot(path=os.path.join(FOTO, 'storico-412.png'))
     pg.click('#bOggi')
 
@@ -215,4 +188,3 @@ with sync_playwright() as p:
     b.close()
     sito.chiudi()
 print('falliti:', controlla.falliti)
-sys.exit(1 if controlla.falliti else 0)

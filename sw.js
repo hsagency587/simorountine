@@ -41,7 +41,6 @@ const SHELL = [
   'idee-ui.js',
   'storie-ui.js',
   'voce-ui.js',
-  'voce-sezioni.js',
   'workout/index.html',
   'workout/dati.js',
   'workout/app.js',
