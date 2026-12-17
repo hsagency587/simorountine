@@ -44,7 +44,7 @@ function fonteVoce() {
     blocchi: blocchiDi,
     taskDi: k => tstore.tasks.filter(x => x.giorno === k && !x.evento).map(x => {
       const b = bloccoDaGws(k, gwsDi(x.gws)[0]);
-      return { id: x.id, nome: x.nome, q: x.q, blocco: b ? b.id : '?', fatta: taskFatta(x, dayChecks(k)) };
+      return { id: x.id, nome: x.nome, q: x.q, qFatto: x.qFatto, blocco: b ? b.id : '?', fatta: taskFatta(x, dayChecks(k)) };
     }),
     raccolta: () => {
       const ieri = new Set(rimasteIeri().map(o => o.x.id));
@@ -435,6 +435,9 @@ function rapportoNelBlocco(k, bl, a, f) {
     return { previsto: previsto, fatto: fatto, tolte: tolte };
   }
   const g0 = routineFor(k)[casa.i].gws;
+  /* la sessione gia' segnata fatta resta fatta: le task portate dentro o
+     nuove nascono fatte, e metterle nel blocco non la deve riaprire */
+  const sesFatte = bl.map(b => b.tid).filter(id => dayChecks(k)[id]);
   const nominate = new Set();
   for (const v of a.fatto) {
     const q = qDi(v.q);
@@ -466,6 +469,7 @@ function rapportoNelBlocco(k, bl, a, f) {
     nominate.add(x.id);
     fatto.push({ nome: x.nome, q: q || 1 });
   }
+  for (const id of sesFatte) setCheck(k, id, true);
   const spunte = dayChecks(k);
   const fuori = nel.filter(o => !nominate.has(o.x.id) && !spunte[chiaveTask(o.x, o.g)]);
   if (fuori.length) {
@@ -764,6 +768,7 @@ const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
   + '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
 
 let reg = null;             /* { rec, pezzi, inizio, timer, lock, stream, origine, sessione, bottone, posto, chiave } */
+let avviando = false;       /* il microfono e' stato chiesto e non e' ancora arrivato: un secondo tocco non ne apre un altro */
 
 /* Il microfono che sta registrando e' questo bottone? Uno solo diventa rosso:
    quello toccato. Un bottone ridisegnato nello stesso posto (Idee, Storie)
@@ -809,9 +814,14 @@ async function avviaMic(origine, sessione, bottone) {
   if (reg) { fermaMic(); return; }
   if (typeof origine !== 'string') origine = 'mic';
   if (!navigator.mediaDevices || !window.MediaRecorder) { mostraUndo('Questo browser non registra l\'audio.', null, null, 6000); return; }
+  /* due tocchi svelti: finche' il microfono non arriva `reg` e' vuoto, e il
+     secondo tocco aprirebbe una seconda registrazione che nessuno ferma */
+  if (avviando) return;
+  avviando = true;
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { mostraUndo('Microfono non permesso: va concesso nelle impostazioni del browser.', null, null, 8000); return; }
+  finally { avviando = false; }
   const tipi = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
   const tipo = tipi.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
@@ -859,13 +869,14 @@ function paintMicSessione() {
   ta.placeholder = mio ? 'Registro… ' + tempoReg() : occupato() ? 'Lavoro…' : RAP_SEGNAPOSTO;
 }
 /* Un tocco sul microfono del rapporto: nella sessione detta il rapporto della
-   sessione; nel blocco del workout, il rapporto del workout. */
+   sessione; nel blocco del workout con la scheda, il rapporto del workout
+   (senza scheda quel giorno fa come le altre sessioni: un rapporto a punti). */
 function avviaMicSessione() {
   const b = $('sesMic');
   if (reg) { if (mioMic(b)) fermaMic(); return; }
   const t = typeof sesId !== 'undefined' && sesId ? routineFor(viewKey).find(x => x.id === sesId) : null;
   if (!t || !isEditable(viewKey)) return;
-  if (t.slot != null) { avviaMic('workout:' + viewKey + ':' + t.slot, null, b); return; }
+  if (haScheda(viewKey, t.slot)) { avviaMic('workout:' + viewKey + ':' + t.slot, null, b); return; }
   const s = sessioneAperta();
   if (!s) return;
   avviaMic('sessione', s, b);
@@ -898,7 +909,13 @@ function creaMic() {
   m.className = 'mic';
   m.setAttribute('popover', 'manual');
   m.innerHTML = '<span class="micico" aria-hidden="true">' + MIC_SVG + '</span><span class="mict"></span>';
-  m.addEventListener('click', () => avviaMic('mic'));
+  m.addEventListener('click', () => {
+    /* telefono chiuso, linguetta Rapporto aperta: il microfono centrale (quello
+       sotto il pollice) detta quel rapporto, come il microfono piccolo accanto
+       al campo. Sulla linguetta Task e nel pannello a 884 resta com'e'. */
+    if (!reg && sesAperta() && sesPag === 'r' && !nelPannello() && isEditable(viewKey)) { avviaMicSessione(); return; }
+    avviaMic('mic');
+  });
   document.body.appendChild(m);
   if (typeof m.showPopover === 'function') { try { m.showPopover(); } catch (e) { /* niente */ } }
   paintMic();

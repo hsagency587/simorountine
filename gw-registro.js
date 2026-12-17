@@ -121,8 +121,10 @@
 
   /* I punti di un rapporto: la fonte sola per la sessione, il workout, lo
      Storico, la ricerca e «Scarica .md». Al massimo 5 righe.
-     - i punti scritti dal modello; se mancano, il testo diviso a frasi (nel
-       workout la nota);
+     - i punti scritti dal modello (oltre i 5 si tagliano: li ha chiesti brevi);
+     - se mancano, il testo diviso a frasi (nel workout la nota): li' niente si
+       perde, oltre i 5 restano i primi 4 e il resto sta nel quinto, unito
+       con « · »;
      - workout con la scheda seguita: «Scheda seguita» in testa;
      - workout con la scheda non seguita e niente da dire: «Scheda non seguita». */
   const MAX_PUNTI = 5;
@@ -130,9 +132,11 @@
     if (!rp) return [];
     const w = rp.workout || null;
     let p = (Array.isArray(rp.punti) ? rp.punti : []).map(x => String(x || '').trim()).filter(Boolean);
-    if (!p.length) p = frasi(w ? w.nota : rp.testo);
+    const dalTesto = !p.length;
+    if (dalTesto) p = frasi(w ? w.nota : rp.testo);
     if (w && w.seguita === true && !p.some(x => norma(x).indexOf('scheda seguita') >= 0)) p = ['Scheda seguita'].concat(p);
     if (w && w.seguita === false && !p.length) p = ['Scheda non seguita'];
+    if (dalTesto && p.length > MAX_PUNTI) return p.slice(0, MAX_PUNTI - 1).concat([p.slice(MAX_PUNTI - 1).join(' · ')]);
     return p.slice(0, MAX_PUNTI);
   }
 

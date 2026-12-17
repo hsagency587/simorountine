@@ -1239,6 +1239,15 @@ function schedaDi(t, k) {
 const nomeVisto = (t, k) => schedaDi(t, k) || nomeTappa(t);
 const notaDi = t => [infoDi(t), t.nota || ''].filter(Boolean).join('\n');
 
+/* Il blocco del workout ha una scheda quel giorno? Serve il nome nel piano e
+   la scheda scritta (il Wing Chun, o un «Workout 1» senza nome, non ce
+   l'hanno): senza, il rapporto di quel blocco e' a punti, come in una
+   sessione senza task. */
+function haScheda(k, slot) {
+  const n = slot != null ? workoutDi(k, slot) : '';
+  return !!(n && tstore.wk && tstore.wk.schede && tstore.wk.schede[n]);
+}
+
 /* quanti esercizi ha la scheda di quel workout */
 function eserciziDi(nome) {
   const sc = nome && tstore.wk && tstore.wk.schede ? tstore.wk.schede[nome] : null;
@@ -5828,11 +5837,14 @@ function paintSessione() {
 }
 
 /* Il nome di un rapporto, per lo Storico e per «Scarica .md»: nel workout la
-   scheda; altrimenti i blocchi del rapporto, uniti con « + ». */
+   scheda; altrimenti i blocchi del rapporto, uniti con « + ». Un blocco del
+   workout senza scheda scritta ha il nome del piano («Wing Chun»), come
+   quando e' solo segnato fatto. */
 function nomeRapporto(rp, k) {
   if (rp.workout && rp.workout.scheda) return rp.workout.scheda;
   const r = routineFor(k);
-  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
+  const nome = t => (t.slot != null && mostra.w && workoutDi(k, t.slot)) || nomeTappa(t);
+  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nome(t) : ''; })
     .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i);
   return nomi.join(' + ') || 'Rapporto';
 }
@@ -5928,9 +5940,10 @@ function paintRapScrivi() {
   else ta.placeholder = RAP_SEGNAPOSTO;
 }
 
-/* Salva il rapporto scritto: una funzione sola. Nel blocco del workout e' il
-   rapporto del workout (voce-sezioni.js); con le chiavi della voce lo scritto
-   fa come il dettato; senza, resta il rapporto semplice. */
+/* Salva il rapporto scritto: una funzione sola. Nel blocco del workout con
+   la scheda e' il rapporto del workout (voce-sezioni.js); senza scheda fa
+   come le altre sessioni. Con le chiavi della voce lo scritto fa come il
+   dettato; senza, resta il rapporto semplice. */
 function salvaRapporto() {
   const k = viewKey, id = sesId;
   const ta = $('sesRapTesto');
@@ -5945,7 +5958,7 @@ function salvaRapporto() {
   ta.value = '';
   delete bozzeRap[chiave];
   paintRapScrivi();
-  if (t.slot != null && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot, chiave); return; }
+  if (haScheda(k, t.slot) && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot, chiave); return; }
   if (typeof rapportoScritto === 'function' && rapportoScritto(testo, chiave)) return;
   const evs = childrenOf(k)[i] || [];
   const ora = new Date().toISOString();

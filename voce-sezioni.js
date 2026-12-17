@@ -8,7 +8,9 @@
      lo stesso modulo della sessione (paintRapporto in app.js). Si vede la
      scheda del giorno (con i cambi di quel giorno); si dice se e' stata
      seguita o cosa e' cambiato. Va nel registro del giorno come gli altri
-     rapporti, quindi nello Storico.
+     rapporti, quindi nello Storico. Un blocco del workout senza scheda quel
+     giorno (haScheda in app.js) fa il rapporto a punti, come una sessione
+     senza task.
    - La sveglia: accanto all'ora fissa, un campo con l'ora vera (logs.sveglia).
    Script normale caricato dopo voce-ui.js: usa le sue funzioni (avviaMic,
    eseguiFrase, eserciziScheda, blocchiDi, copia...) e quelle di app.js. */
@@ -45,8 +47,9 @@ function ambitoDa(origine) {
 
 /* Un microfono piccolo: origine() dice da dove detta, al momento del tocco.
    posto: il nome del suo posto (uno per sezione), per ritrovarlo se la
-   sezione si ridisegna mentre registra. */
-function micPiccolo(origine, etichetta, posto) {
+   sezione si ridisegna mentre registra. sessione(), se c'e', dice quando il
+   dettato e' il rapporto di un blocco (come dal microfono del rapporto). */
+function micPiccolo(origine, etichetta, posto, sessione) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'micpic';
@@ -56,7 +59,7 @@ function micPiccolo(origine, etichetta, posto) {
   b.addEventListener('click', ev => {
     ev.stopPropagation();
     if (reg) { if (mioMic(b)) fermaMic(); return; }
-    avviaMic(origine(), null, b);
+    avviaMic(origine(), sessione ? sessione() : null, b);
   });
   b._origine = origine;
   b._chiave = origine;       /* se cambia mentre registra (un'altra idea, un'altra storia), si ferma */
@@ -123,11 +126,13 @@ if (typeof paintStorie === 'function') {
 (function micWorkout() {
   const tab = $('tabD');
   if (!tab) return;
-  const m = micPiccolo(() => {
-    const k = dayKey(today());
-    const b = blocchiDi(k).find(x => x.slot != null);
-    return 'workout:' + k + ':' + (b ? b.slot : '');
-  }, 'Detta il rapporto del workout o un cambio degli esercizi', 'workout');
+  /* il blocco del workout di oggi */
+  const oggiWk = () => { const k = dayKey(today()); return { k: k, b: blocchiDi(k).find(x => x.slot != null) || null }; };
+  const m = micPiccolo(() => { const o = oggiWk(); return 'workout:' + o.k + ':' + (o.b ? o.b.slot : ''); },
+    'Detta il rapporto del workout o un cambio degli esercizi', 'workout',
+    /* oggi quel blocco non ha una scheda: il dettato e' il suo rapporto a
+       punti, come dal microfono del rapporto di una sessione senza task */
+    () => { const o = oggiWk(); return o.b && !haScheda(o.k, o.b.slot) ? { giorno: o.k, tappa_id: o.b.id, nome: o.b.nome } : null; });
   m.id = 'wMic';
   tab.after(m);
   const vecchia = setTab;

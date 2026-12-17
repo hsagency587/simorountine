@@ -110,7 +110,7 @@
   /* ------------------------------------------------------ il contesto --- */
 
   /* fonte: quello che l'app sa, in forma semplice.
-     { oggi, ora, blocchi(k) → [{id, nome, da, a, task:bool}], taskDi(k) → [{id, nome, q, blocco, fatta}],
+     { oggi, ora, blocchi(k) → [{id, nome, da, a, task:bool}], taskDi(k) → [{id, nome, q, qFatto, blocco, fatta}],
        raccolta() → [{id, nome, rank, q, agg, creata, indietro}], clienti → [{id, nome}],
        routine → [{id, dow, nome, da, a, cat}], categorie → [{id, nome}],
        idee → [{id, titolo, minuti_fa}], pasti(k) → [{id, nome, testo, solo_oggi}],
@@ -138,7 +138,7 @@
         const g = {
           data: k, quale: desc(k),
           blocchi: (fonte.blocchi(k) || []).map(b => b.id + ' · ' + ora(b.da) + '-' + ora(b.a) + ' · ' + b.nome + (b.task ? '' : ' · (senza task)')),
-          task: (fonte.taskDi(k) || []).map(x => x.id + ' · ' + x.nome + (x.q ? ' · q ' + x.q : '') + ' · blocco ' + x.blocco + (x.fatta ? ' · fatta' : ''))
+          task: (fonte.taskDi(k) || []).map(x => x.id + ' · ' + x.nome + (x.q ? ' · q ' + x.q : '') + (x.qFatto ? ' · fatti ' + x.qFatto : '') + ' · blocco ' + x.blocco + (x.fatta ? ' · fatta' : ''))
         };
         if (k === oggi || corpo) {
           g.pasti = (fonte.pasti(k) || []).map(p => p.id + ' · ' + p.nome + ' · ' + (p.testo || '—') + (p.solo_oggi ? ' · (cambiato solo quel giorno)' : ''));
@@ -284,7 +284,7 @@
     '',
     'Rapporto (quello che ha fatto in una sessione, con i numeri):',
     '- «ho fatto i due follow up ma 40 outreach», «nella sessione ho fatto…», «rapporto: …» → una sola azione rapporto.',
-    '- fatto = un elemento per ogni cosa fatta: nome, q = il numero fatto davvero (se lo dice), task_id = la task che corrisponde. Cerca prima fra le task del blocco, poi nella raccolta: se nomina una task della raccolta, metti il suo task_id (verra\' portata nel blocco). Se non corrisponde a nessuna task, niente task_id (diventa una task nuova, gia\' fatta). Il nome senza il numero.',
+    '- fatto = un elemento per ogni cosa fatta: nome, q = il numero fatto davvero (se lo dice), task_id = la task che corrisponde. Cerca prima fra le task del blocco, poi nella raccolta: se nomina una task della raccolta, metti il suo task_id (verra\' portata nel blocco). Se non corrisponde a nessuna task, niente task_id (diventa una task nuova, gia\' fatta). Il nome senza il numero. Se la task ha gia\' «fatti N» (un rapporto di prima) e dice «altri M», q = N + M.',
     '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
     '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Ogni riga al massimo 40 caratteri (6-7 parole): deve stare in una riga sul telefono. Niente frasi lunghe, niente commenti tuoi. Niente ripetizioni: una cosa, una riga.',
     '- Se il blocco del rapporto e\' «(senza task)» (una routine, un pasto): metti solo punti, con fatto vuoto. Li\' non si creano task.',
