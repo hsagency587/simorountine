@@ -288,7 +288,7 @@
     '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
     '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Ogni riga al massimo 40 caratteri (6-7 parole): deve stare in una riga sul telefono. Niente frasi lunghe, niente commenti tuoi. Niente ripetizioni: una cosa, una riga.',
     '- Se il blocco del rapporto e\' «(senza task)» (una routine, un pasto): metti solo punti, con fatto vuoto. Li\' non si creano task.',
-    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri.',
+    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri; con rapporto_della_sessione sempre il giorno della sessione.',
     '- Con rapporto_della_sessione nel contesto, la frase e\' il rapporto di quella sessione: rispondi con l\'azione rapporto, salvo che chieda chiaramente altro.',
     '- Non aggiungere completa_task o togli_task per le cose del rapporto: le fa gia\' il rapporto.',
     '',
@@ -397,10 +397,19 @@
           break;
         case 'rapporto': {
           /* dettato o scritto dentro una sessione aperta: senza giorno e
-             senza blocco valgono quelli della sessione, non oggi */
+             senza blocco valgono quelli della sessione, non oggi. Anche
+             l'«oggi» messo dal modello vale il giorno della sessione, se il
+             blocco e' il suo o se oggi quel blocco non c'e' (come per il
+             rapporto del workout, piu' sotto) */
           const ses = ctx.sessione && ctx.sessione.giorno && ctx.sessione.tappa_id ? ctx.sessione : null;
-          if (ses && !a.giorno) a.giorno = ses.giorno;
-          if (ses && !(Array.isArray(a.tappe_id) && a.tappe_id.length)) a.tappe_id = [ses.tappa_id];
+          if (ses) {
+            const vuote = !(Array.isArray(a.tappe_id) && a.tappe_id.length);
+            if (vuote) a.tappe_id = [ses.tappa_id];
+            const sua = a.tappe_id.every(id => id === ses.tappa_id);
+            const oggiNo = a.giorno === ctx.oggi && a.tappe_id.some(id => !blocco(ctx.oggi, id)) &&
+              a.tappe_id.every(id => blocco(ses.giorno, id));
+            if (!a.giorno || (a.giorno === ctx.oggi && (sua || oggiNo))) a.giorno = ses.giorno;
+          }
           const k = a.giorno || ctx.oggi;
           if (!giornoOk(k)) { no(a, 'giorno fuori dal programma'); continue; }
           if ((a.tappe_id || []).some(id => !blocco(k, id))) { no(a, 'blocco che non c\'e\''); continue; }

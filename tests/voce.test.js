@@ -206,6 +206,19 @@ test('rapporto dalla sessione aperta: senza giorno e senza blocco valgono quelli
   const d = V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['s1'], fatto: [{ nome: 'Outreach' }] }], ctx);
   assert.equal(d.buone[0].giorno, OGGI);
   assert.deepEqual(d.buone[0].tappe_id, ['s1']);
+  /* il modello mette «oggi» col blocco della sessione di ieri: vale il giorno della sessione */
+  const o = V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['cw'], fatto: [{ nome: 'Preventivo' }] }], ctx);
+  assert.equal(o.buone.length, 1, 'non si scarta («blocco che non c\'e\'»)');
+  assert.equal(o.buone[0].giorno, IERI);
+  /* «oggi» senza blocco: giorno e blocco della sessione */
+  const v = V.controlla([{ tipo: 'rapporto', giorno: OGGI, fatto: [{ nome: 'Preventivo' }] }], ctx);
+  assert.equal(v.buone[0].giorno, IERI);
+  assert.deepEqual(v.buone[0].tappe_id, ['cw']);
+  /* stesso id di blocco in tutti e due i giorni (la routine di ogni giorno): «oggi» + il blocco della sessione = il giorno della sessione */
+  const uguali = Object.assign({}, ctx, { blocchi: () => [{ id: 'cw', da: 840, a: 960, task: true }, { id: 's1', da: 540, a: 660, task: true }] });
+  assert.equal(V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['cw'], fatto: [{ nome: 'Preventivo' }] }], uguali).buone[0].giorno, IERI);
+  assert.equal(V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['s1'], fatto: [{ nome: 'Outreach' }] }], uguali).buone[0].giorno, OGGI, 'un altro blocco detto resta di oggi');
+  assert.match(V.ISTRUZIONI || '', /con rapporto_della_sessione sempre il giorno della sessione/);
   /* senza sessione resta com'era: niente giorno, vale oggi (lo decide l'app) */
   const s = V.controlla([{ tipo: 'rapporto', fatto: [{ nome: 'Outreach' }] }], Object.assign({}, ctx, { sessione: null }));
   assert.equal(s.buone[0].giorno, undefined);

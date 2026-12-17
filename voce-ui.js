@@ -368,6 +368,10 @@ function eseguiAzione(a, f, frase) {
                blocco: { k: k, sid: bl[0].id }, rapporto: { k: k, sid: bl[0].id } };
     }
     case 'idea_task': {
+      /* come il bottone «Idea → Task», spento se l'idea e' gia' una task:
+         a voce non ne nasce una seconda uguale */
+      const gia = ideaDi(a.idea_id);
+      if (gia && gia.task && findTask(gia.task)) return { errore: 'e\' gia\' una task' };
       if (!(a.idea_id in f.idea)) f.idea[a.idea_id] = copia(ideaDi(a.idea_id));
       const b = a.giorno ? bloccoDa(a.giorno, a.tappa_id) : null;
       const r = ideaDiventaTask(a.idea_id, b ? { k: a.giorno, g: b.gws } : null);
