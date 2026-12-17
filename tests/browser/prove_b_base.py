@@ -106,8 +106,18 @@ def avvia(p, gh, ia, sito, larghezza=412, sw=False):
     pg.on('pageerror', lambda e: errori.append(str(e)))
     pg.on('console', lambda m: errori.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.goto(sito.url)
+    # con il PC carico la pagina puo' metterci piu' di 3,5 secondi: prima si aspetta che l'app ci sia, poi il tempo della prima lettura
+    pg.wait_for_function('() => typeof tstore !== "undefined" && typeof render === "function" && !!document.querySelector("#list .blk")', timeout=30000)
     pg.wait_for_timeout(3500)
     return b, ctx, pg
+
+
+def quieta(pg, prima=700):
+    """Dopo lo stop di un dettato: aspetta che il microfono sia fermo e che la
+    coda dell'audio abbia finito (la condizione, non un tempo fisso)."""
+    pg.wait_for_timeout(prima)
+    pg.wait_for_function('() => reg === null && !lavorando', timeout=20000)
+    pg.wait_for_timeout(200)
 
 
 def frase(pg, testo):

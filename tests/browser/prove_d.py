@@ -212,6 +212,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     controlla(pg.evaluate('reg === null'), 'chiusa la sessione, il microfono del rapporto si ferma da solo')
     pg.wait_for_timeout(1500)
+    B.quieta(pg, 0)
     # il segnaposto non resta quello del workout in un'altra sessione (errore 1)
     altra = pg.evaluate('(() => { const k = dayKey(today()); const b = blocchiDi(k).find(b => b.task); return b.tid; })()')
     pg.evaluate('id => openSessione(id, "rapporto")', altra)
@@ -444,6 +445,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     controlla(pg.evaluate('reg === null && !document.querySelector(".micpic.registra")'), 'aperta un\'altra storia, il microfono si ferma da solo')
     pg.wait_for_timeout(2000)
+    B.quieta(pg, 0)
     ult = pg.evaluate('(dettati[dayKey(today())] || []).slice(-1)[0]')
     controlla(bool(ult) and ult['testo'] == 'una frase per la storia di prima' and ult['origine'] == 'storie:' + sid_st,
               'l\'audio parte con l\'origine presa all\'inizio (la storia di prima): ' + json.dumps(ult and [ult['testo'], ult['origine']]))
@@ -886,6 +888,7 @@ with sync_playwright() as p:
     ia.testi = ['ho fatto la corsa in salita']
     pg.click('#wMic')
     pg.wait_for_timeout(2000)
+    B.quieta(pg, 0)
     p9['rapporti'] = pg.evaluate('o => (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0 && !r.workout && (r.punti || []).indexOf("Corsa in salita") >= 0).length', w9)
     p9['messaggio'] = 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + w9['sid'] in contesto_ultimo(ia)
     controlla(p9 == {'sessione': w9['sid'], 'rosso': True, 'rapporti': 1, 'messaggio': True},
@@ -1058,8 +1061,8 @@ with sync_playwright() as p:
     pg.click('#wMic')
     pg.wait_for_timeout(1300)
     pg.click('#wMic')
-    pg.wait_for_function('''() => { const u = document.getElementById('undo'); return !!u && !u.hidden && !reg; }''', timeout=8000)
-    pg.wait_for_timeout(600)
+    B.quieta(pg)
+    pg.wait_for_timeout(400)
     wp['dopo'] = pan()
     wp['banner'] = B.banner(pg)
     controlla('AFFONDI' in wp['prima'] and 'LEG PRESS' not in wp['prima'] and 'LEG PRESS' in wp['dopo'] and 'AFFONDI' not in wp['dopo'],
@@ -1173,6 +1176,25 @@ with sync_playwright() as p:
               'la scheda nel rapporto: due colonne coi nomi corti; con «Bulgarian split squat con manubri · 3x10 per gamba» una colonna, un esercizio per riga: ' + json.dumps([corta, lunga]))
     pg.screenshot(path=os.path.join(FOTO, 'd-g4-scheda-una-colonna-412.png'))
     pg.evaluate('chiudiSessione()')
+
+    # il rapporto del workout dettato (col microfono del rapporto) che il modello non capisce: le parole tornano nel campo di quel blocco
+    pg.evaluate('id => openSessione(id, "rapporto")', w4['tid'])
+    pg.wait_for_timeout(300)
+    nw = pg.evaluate('k => (rapporti[k] || []).length', OGGI)
+    ia.testi = ['oggi ho fatto una cosa diversa dal solito']
+    pg.click('#sesMic')
+    pg.wait_for_timeout(1300)
+    dw = {'origine': pg.evaluate('reg && reg.origine')}
+    pg.click('#sesMic')
+    B.quieta(pg, 1000)
+    pg.wait_for_timeout(300)
+    dw.update(pg.evaluate('''k => ({ campo: document.getElementById('sesRapTesto').value, salva: !document.getElementById('sesRapSalva').hidden, n: (rapporti[k] || []).length,
+      banner: (document.querySelector('#undo .undot') || {}).textContent || '' })''', OGGI))
+    controlla(dw == {'origine': 'workout:%s:%s' % (OGGI, w4['slot']), 'campo': 'oggi ho fatto una cosa diversa dal solito', 'salva': True, 'n': nw, 'banner': 'Non ho capito.'},
+              'rapporto del workout dettato e non capito (una domanda): le parole tornano nel campo, con «Salva»: ' + json.dumps(dw, ensure_ascii=False))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g4-workout-dettato-domanda-412.png'))
+    pg.fill('#sesRapTesto', '')
+    pg.evaluate('(() => { nascondiUndo(); chiudiSessione(); })()')
 
     # il nome della sessione si salva nel rapporto: scritto senza le chiavi, e dal rapporto del workout
     pg.evaluate('localStorage.removeItem(ANTH_KEY)')

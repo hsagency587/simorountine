@@ -78,8 +78,16 @@ def avvia(p, gh, ia, sito, larghezza=412):
     pg.on('pageerror', lambda e: errori.append(str(e)))
     pg.on('console', lambda m: errori.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.goto(sito.url)
+    pg.wait_for_function('() => typeof tstore !== "undefined" && typeof render === "function" && !!document.querySelector("#list .blk")', timeout=30000)
     pg.wait_for_timeout(3500)
     return b, ctx, pg
+
+
+def quieta(pg, prima=700):
+    """Dopo lo stop di un dettato: aspetta che il microfono sia fermo e che la coda dell'audio abbia finito."""
+    pg.wait_for_timeout(prima)
+    pg.wait_for_function('() => reg === null && !lavorando', timeout=20000)
+    pg.wait_for_timeout(200)
 
 
 with sync_playwright() as p:
@@ -324,7 +332,7 @@ with sync_playwright() as p:
     pg.fill('#sesRapTesto', '')
 
     # --- 6a2. giro 4: anche il rapporto DETTATO non capito torna nel campo (una domanda, un'azione scartata), e aspetta nella sua sessione ---
-    detta = lambda testo, ferma='#sesMic': (ia.testi.__setitem__(slice(None), [testo]), pg.click('#sesMic'), pg.wait_for_timeout(1300), pg.click(ferma), pg.wait_for_timeout(1800))
+    detta = lambda testo, ferma='#sesMic': (ia.testi.__setitem__(slice(None), [testo]), pg.click('#sesMic'), pg.wait_for_timeout(1300), pg.click(ferma), quieta(pg, 1000), pg.wait_for_timeout(300))
     detta('allora oggi ho sentito il cliente nuovo')
     dd = campo()
     controlla(dd['campo'] == 'allora oggi ho sentito il cliente nuovo' and dd['salva'] and dd['n'] == 1 and 'Non ho capito' in dd['banner'],
@@ -540,7 +548,8 @@ with sync_playwright() as p:
     pg.click('#mic', timeout=3000)
     pg.wait_for_timeout(1300)
     pg.click('#mic', timeout=3000)
-    pg.wait_for_timeout(1800)
+    quieta(pg, 1000)
+    pg.wait_for_timeout(300)
     dove3 = pg.evaluate('''o => ({ qui: (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0).map(r => r.punti),
       altrove: (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) < 0 && (r.punti || []).indexOf('Pagina dei prezzi rifatta') >= 0).length,
       nome: ((rapporti[o.k] || []).find(r => (r.tappe || []).indexOf(o.tid) >= 0) || {}).nome || '' })''', g3)
