@@ -156,7 +156,10 @@
       routine: (fonte.routine || []).map(s => s.id + ' · ' + GIORNI[s.dow] + ' · ' + ora(s.da) + '-' + ora(s.a) + ' · ' + s.nome + (s.cat ? ' · ' + s.cat : '')),
       idee: (fonte.idee || []).slice(0, 15).map(i => i.id + ' · ' + i.titolo + ' · ' + i.minuti_fa + ' minuti fa')
     };
-    if (ses && ses.giorno && ses.tappa_id) out.rapporto_della_sessione = { giorno: ses.giorno, tappa_id: ses.tappa_id, nome: ses.nome || '' };
+    /* rapporto_della_sessione: la frase e' il rapporto di quel blocco.
+       sessione_aperta: un comando generale (il microfono centrale) dettato
+       con quella sessione davanti */
+    if (ses && ses.giorno && ses.tappa_id) out[ses.aperta ? 'sessione_aperta' : 'rapporto_della_sessione'] = { giorno: ses.giorno, tappa_id: ses.tappa_id, nome: ses.nome || '' };
     if (tipo) {
       out.microfono = DESCR_AMBITO[tipo];
       /* al microfono di una sezione serve solo la sua parte */
@@ -288,7 +291,7 @@
     '- Le task del blocco che non nomina sono quelle non fatte: non metterle in fatto. L\'app le toglie dal blocco da sola.',
     '- punti = il rapporto breve della sessione: da 1 a 5 righe corte, in italiano pulito, come appunti (cosa ha fatto, con i numeri; cosa non ha fatto; un problema o una nota se lo dice). Ogni riga al massimo 40 caratteri (6-7 parole): deve stare in una riga sul telefono. Niente frasi lunghe, niente commenti tuoi. Niente ripetizioni: una cosa, una riga.',
     '- Se il blocco del rapporto e\' «(senza task)» (una routine, un pasto): metti solo punti, con fatto vuoto. Li\' non si creano task.',
-    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri; con rapporto_della_sessione sempre il giorno della sessione.',
+    '- tappe_id: il blocco nominato; se il contesto ha rapporto_della_sessione, quel blocco e quel giorno; se no e non nomina un blocco lascia tappe_id vuoto (vale quello in corso o appena finito). «della mattina» = tutti i blocchi con task della mattina. giorno: oggi, salvo che dica ieri; con rapporto_della_sessione sempre il giorno della sessione. Se il contesto ha sessione_aperta (la sessione che Simone ha davanti) e la frase e\' un rapporto che non nomina un altro blocco: quel blocco e quel giorno.',
     '- Con rapporto_della_sessione nel contesto, la frase e\' il rapporto di quella sessione: rispondi con l\'azione rapporto, salvo che chieda chiaramente altro.',
     '- Non aggiungere completa_task o togli_task per le cose del rapporto: le fa gia\' il rapporto.',
     '',
@@ -314,7 +317,8 @@
      e fra 60 giorni. ctx = { oggi, blocchi(k) → [{id, task}], task: Set id,
      sess: Set id, categorie: Set id, clienti: Set id, idee: Set id,
      pasti: Set id, schede: { scheda_id: Set esercizio_id }, ambito?,
-     sessione?: { giorno, tappa_id } (il rapporto della sessione aperta),
+     sessione?: { giorno, tappa_id, aperta? } (il rapporto della sessione
+     aperta; con aperta: la sessione davanti a un comando generale),
      workout?: { giorno, scheda_id } (il blocco del workout aperto) }.
      Torna { buone: [], scartate: [{ azione, motivo }] }. */
   function controlla(azioni, ctx) {
@@ -326,6 +330,18 @@
     for (const a of Array.isArray(azioni) ? azioni : []) {
       if (!a || TIPI.indexOf(a.tipo) < 0) { no(a, 'azione sconosciuta'); continue; }
       if (permesse && permesse.indexOf(a.tipo) < 0) { no(a, 'non è di questo microfono: usa quello centrale'); continue; }
+      /* il rapporto dettato dentro una sessione (un blocco del workout che
+         quel giorno non ha una scheda, o un'altra sessione): se il modello
+         risponde col rapporto del workout di un'altra scheda, resta il
+         rapporto a punti di quella sessione, non va sotto l'altra scheda */
+      const sesRap = ctx.sessione && !ctx.sessione.aperta && ctx.sessione.giorno && ctx.sessione.tappa_id ? ctx.sessione : null;
+      if (a.tipo === 'rapporto_workout' && sesRap) {
+        const pp = (Array.isArray(a.punti) ? a.punti : []).map(x => String(x || '').trim()).filter(Boolean);
+        const t = String(a.testo || '').trim();
+        a.tipo = 'rapporto'; a.tappe_id = [sesRap.tappa_id]; a.giorno = sesRap.giorno; a.fatto = [];
+        a.punti = pp.length ? pp : t ? [t] : a.seguita === true ? ['Scheda seguita'] : [];
+        delete a.scheda_id; delete a.seguita; delete a.testo;
+      }
       const g = a.giorno;
       switch (a.tipo) {
         case 'aggiungi_task':

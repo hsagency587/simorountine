@@ -137,6 +137,13 @@ function fotoSess(f, id) {
   f.sess[id] = s ? copia(s) : null;
 }
 
+/* Il pannello Workout / Dieta, se e' aperto, si ridisegna: un dettato (o il
+   suo Annulla) che cambia un esercizio o un pasto si deve vedere subito li',
+   non solo dopo «Vedi» o dopo aver chiuso e riaperto il pannello. */
+function ridisegnaWorkout() {
+  if ($('wdrawer').classList.contains('open') && typeof paintW === 'function') paintW();
+}
+
 /* Rimette le foto. Torna i giorni toccati. */
 function rimettiFoto(f) {
   const giorniTask = new Set();
@@ -188,7 +195,7 @@ function rimettiFoto(f) {
   for (const id of Object.keys(f.storiaTesto || {})) if (typeof rimettiTestoStoria === 'function') rimettiTestoStoria(id, f.storiaTesto[id]);
   if (Object.keys(f.scheda).length) wkCambio();
   touch();
-  render(); paintDrawer();
+  render(); paintDrawer(); ridisegnaWorkout();
   if (typeof paintIdee === 'function') paintIdee();
   if (typeof paintStorie === 'function') paintStorie();
   return giorniTask;
@@ -426,7 +433,8 @@ function rapportoNelBlocco(k, bl, a, f) {
   const nel = [];
   for (const b of bl) for (const e of figli[b.i] || []) if (e.task && !e.task.evento) nel.push({ x: e.task, g: routineFor(k)[b.i].gws });
   const previsto = GWRegistro.previsto(nel.map(o => o.x));
-  const qDi = v => Number.isInteger(v) && v > 0 && v <= GWQuantita.MAX ? v : null;
+  /* il numero fatto: intero; il modello a volte lo manda come testo («45») */
+  const qDi = v => { const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? +v.trim() : v; return Number.isInteger(n) && n > 0 && n <= GWQuantita.MAX ? n : null; };
   const fatto = [], tolte = [];
   /* la casa delle task nuove o portate dentro: il primo blocco con le task */
   const casa = bl.find(b => routineFor(k)[b.i].gws != null) || null;
@@ -457,7 +465,9 @@ function rapportoNelBlocco(k, bl, a, f) {
         if (!mancate[k].length) delete mancate[k];
         writeStore(MANCATE_KEY, mancate);
       }
-      if (q) x.qFatto = q; else delete x.qFatto;
+      /* nominata di nuovo senza numero, da gia' fatta: il numero del rapporto
+         di prima resta («40/20» non torna «20») */
+      if (q) x.qFatto = q; else if (!dayChecks(k)[chiaveTask(x, g)]) delete x.qFatto;
       setCheck(k, chiaveTask(x, g), true);
     } else {
       x = nuovaTask(String(v.nome).trim().slice(0, 120), k, g0);
@@ -586,7 +596,7 @@ async function eseguiFrase(frase, origine, opz) {
   if (esiti.length) {
     salvaFotoAnnulla(id, f);
     if (esiti.some(e => e.wk)) wkCambio(); else touch();
-    render(); paintDrawer();
+    render(); paintDrawer(); ridisegnaWorkout();
     if (typeof paintIdee === 'function') paintIdee();
     if (typeof paintStorie === 'function') paintStorie();
     illumina(esiti.map(e => e.blocco));
@@ -629,12 +639,13 @@ async function rileggiAttesa() {
 }
 
 /* Un audio nuovo: subito in IndexedDB, poi si lavora. */
-async function nuovoAudio(blob, origine, sessione) {
+async function nuovoAudio(blob, origine, sessione, daRapporto) {
   const id = GWVoce.nuovoId(dayKey(today()), 'a');
   const c = GWVoce.controllaAudio(blob.size);
   const x = { id: id, audio: blob, tipo: blob.type || 'audio/webm', byte: blob.size, quando: new Date().toISOString(),
               origine: origine || 'mic', stato: c.ok ? 'attesa' : 'grande' };
   if (sessione) x.sessione = sessione;
+  if (daRapporto) x.rapporto = true;      /* dettato dal microfono del rapporto */
   try { await GWVoce.audio.metti(x); } catch (e) { /* senza IndexedDB si prova lo stesso */ }
   await rileggiAttesa();
   if (!c.ok) { avvisoGrande(x); return; }
@@ -689,6 +700,7 @@ async function lavora(x) {
       await GWVoce.audio.metti(rec).catch(() => {});
     }
     const r = await eseguiFrase(rec.testo, rec.origine, rec.sessione ? { sessione: rec.sessione } : undefined);
+    if (r.stato === 'domanda' || r.stato === 'niente') bozzaDalDettato(rec);
     if (r.stato === 'errore') {
       rec.stato = 'attesa'; rec.errore = r.errore; rec.tentativi = (rec.tentativi || 0) + 1;
       await GWVoce.audio.metti(rec).catch(() => {});
@@ -701,6 +713,21 @@ async function lavora(x) {
     await rileggiAttesa();
     paintMic();
   }
+}
+
+/* Un rapporto dettato che il modello non ha salvato (una domanda, un'azione
+   scartata): le parole tornano nel campo di quella sessione, con «Salva»
+   accanto, come per il rapporto scritto. Se la sessione e' chiusa aspettano
+   li'. Vale per il microfono del rapporto (sessione e workout) e per un
+   dettato che e' il rapporto di un blocco; non per il comando generale. */
+function bozzaDalDettato(rec) {
+  const sua = rec.sessione && !rec.sessione.aperta ? rec.sessione : null;
+  if (!(sua || rec.rapporto) || !rec.testo || typeof rimettiBozzaRap !== 'function') return;
+  const o = String(rec.origine || '').split(':');
+  const k = sua ? sua.giorno : o[0] === 'workout' ? o[1] : '';
+  if (!k) return;
+  const b = blocchiDi(k).find(x => sua ? x.id === sua.tappa_id : (o[2] !== '' && o[2] != null && x.slot === +o[2]));
+  if (b) rimettiBozzaRap(k + '|' + b.tid, rec.testo);
 }
 
 const spiegaErrore = e => e === 'rete' ? 'niente rete' : e === 'chiave' ? 'chiave sbagliata' : e === 'chiavi' ? 'mancano le chiavi'
@@ -808,8 +835,10 @@ function paintMic() {
 }
 
 /* origine: 'mic' (il microfono centrale), 'sessione' (il rapporto della sessione)
-   o quella di un microfono di sezione; sessione: la sessione aperta, per il
-   rapporto; bottone: il microfono toccato (solo quello diventa rosso) */
+   o quella di un microfono di sezione; sessione: la sessione del rapporto
+   { giorno, tappa_id, nome }, o quella che il microfono centrale aveva
+   davanti ({ aperta: true, … }: il comando resta generale); bottone: il
+   microfono toccato (solo quello diventa rosso) */
 async function avviaMic(origine, sessione, bottone) {
   if (reg) { fermaMic(); return; }
   if (typeof origine !== 'string') origine = 'mic';
@@ -837,7 +866,9 @@ async function avviaMic(origine, sessione, bottone) {
     if (r.lock) r.lock.release().catch(() => {});
     paintMic();
     const blob = new Blob(r.pezzi, { type: rec.mimeType || tipo || 'audio/webm' });
-    if (blob.size > 0) nuovoAudio(blob, r.sessione ? 'sessione' : (r.origine || 'mic'), r.sessione);
+    /* il rapporto di una sessione parte come 'sessione'; il comando generale
+       con una sessione davanti (aperta) resta 'mic' */
+    if (blob.size > 0) nuovoAudio(blob, r.sessione && !r.sessione.aperta ? 'sessione' : (r.origine || 'mic'), r.sessione, r.posto === 'rapporto');
   };
   rec.start(1000);
   reg.timer = setInterval(paintMic, 500);
@@ -912,8 +943,17 @@ function creaMic() {
   m.addEventListener('click', () => {
     /* telefono chiuso, linguetta Rapporto aperta: il microfono centrale (quello
        sotto il pollice) detta quel rapporto, come il microfono piccolo accanto
-       al campo. Sulla linguetta Task e nel pannello a 884 resta com'e'. */
-    if (!reg && sesAperta() && sesPag === 'r' && !nelPannello() && isEditable(viewKey)) { avviaMicSessione(); return; }
+       al campo. Sulla linguetta Task, e nel pannello a 884 con una sessione
+       scelta, resta il comando generale ma porta con se' la sessione che
+       Simone ha davanti (aperta): un rapporto che non nomina un blocco vale
+       per quella, non per il blocco in corso. */
+    if (!reg && sesAperta() && isEditable(viewKey)) {
+      if (sesPag === 'r' && !nelPannello()) { avviaMicSessione(); return; }
+      if (!nelPannello() || sesScelta) {
+        const s = sessioneAperta();
+        if (s) { avviaMic('mic', Object.assign({ aperta: true }, s)); return; }
+      }
+    }
     avviaMic('mic');
   });
   document.body.appendChild(m);

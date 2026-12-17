@@ -300,3 +300,58 @@ test('le istruzioni chiedono righe che stanno in una riga del telefono (40 carat
   assert.match(V.ISTRUZIONI, /Ogni riga al massimo 40 caratteri/);
   assert.match(V.ISTRUZIONI, /al massimo 4 righe corte, ognuna al massimo 40 caratteri/);
 });
+
+test('microfono centrale con una sessione davanti (sessione_aperta): il rapporto senza blocco va li\', il comando resta generale', () => {
+  const fonte = {
+    oggi: OGGI, ora: '15:10',
+    blocchi: k => [{ id: 's1', nome: 'Outreach / Loom', da: 480, a: 690, task: true }, { id: 'cw', nome: 'Client Work', da: 840, a: 960, task: true }],
+    taskDi: () => [], raccolta: () => [], clienti: [], categorie: [], routine: [], idee: [],
+    pasti: () => [], esercizi: () => []
+  };
+  const aperta = V.contesto(fonte, 'ho fatto i due follow up e 40 outreach', { sessione: { aperta: true, giorno: OGGI, tappa_id: 's1', nome: 'Outreach / Loom' } });
+  assert.deepEqual(aperta.sessione_aperta, { giorno: OGGI, tappa_id: 's1', nome: 'Outreach / Loom' });
+  assert.ok(!('rapporto_della_sessione' in aperta), 'non e\' il rapporto dettato dentro la sessione: la testata resta «FRASE DETTATA»');
+  const sua = V.contesto(fonte, 'ho fatto i due follow up', { sessione: { giorno: OGGI, tappa_id: 's1', nome: 'Outreach / Loom' } });
+  assert.ok('rapporto_della_sessione' in sua && !('sessione_aperta' in sua));
+  assert.match(V.ISTRUZIONI, /Se il contesto ha sessione_aperta .* un rapporto che non nomina un altro blocco: quel blocco e quel giorno\./);
+  /* il controllo: senza blocco detto, il rapporto prende il blocco e il giorno della sessione davanti */
+  const ctx = {
+    oggi: OGGI, blocchi: fonte.blocchi,
+    task: new Set(), sess: new Set(), categorie: new Set(), clienti: new Set(), idee: new Set(), pasti: new Set(), schede: {},
+    sessione: { aperta: true, giorno: OGGI, tappa_id: 's1' }
+  };
+  const r = V.controlla([{ tipo: 'rapporto', fatto: [{ nome: 'Follow up', q: 2 }] }], ctx);
+  assert.deepEqual([r.buone[0].giorno, r.buone[0].tappe_id], [OGGI, ['s1']]);
+  /* un altro blocco nominato resta quello */
+  const altro = V.controlla([{ tipo: 'rapporto', giorno: OGGI, tappe_id: ['cw'], fatto: [{ nome: 'Preventivo' }] }], ctx);
+  assert.deepEqual(altro.buone[0].tappe_id, ['cw']);
+  /* una task nuova resta un comando generale: niente blocco aggiunto */
+  const task = V.controlla([{ tipo: 'aggiungi_task', nome: 'Compra il latte' }], ctx);
+  assert.ok(task.buone.length === 1 && !('giorno' in task.buone[0]) && !('tappa_id' in task.buone[0]));
+});
+
+test('rapporto_workout dettato dentro una sessione (blocco senza scheda): diventa il rapporto a punti di quella sessione', () => {
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => [{ id: 'wc', da: 750, a: 780, task: false }, { id: 'gm', da: 1080, a: 1140, task: false }],
+    task: new Set(), sess: new Set(), categorie: new Set(), clienti: new Set(), idee: new Set(), pasti: new Set(),
+    schede: { Gambe: new Set(['e0', 'e1']) },
+    sessione: { giorno: OGGI, tappa_id: 'wc' }
+  };
+  const r = V.controlla([{ tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Gambe', seguita: false, testo: 'Forme e sacco' }], ctx);
+  assert.equal(r.buone.length, 1);
+  assert.deepEqual([r.buone[0].tipo, r.buone[0].giorno, r.buone[0].tappe_id, r.buone[0].fatto, r.buone[0].punti], ['rapporto', OGGI, ['wc'], [], ['Forme e sacco']]);
+  assert.ok(!('scheda_id' in r.buone[0]) && !('seguita' in r.buone[0]), 'non resta niente della scheda sbagliata');
+  /* coi punti del modello: restano quelli */
+  const p = V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Gambe', seguita: false, testo: 'x', punti: ['Forme', 'Sacco 3 round'] }], ctx);
+  assert.deepEqual(p.buone[0].punti, ['Forme', 'Sacco 3 round']);
+  /* senza niente da dire non vale */
+  const v = V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Gambe', seguita: false }], ctx);
+  assert.equal(v.buone.length, 0);
+  /* dal comando generale con una sessione davanti (aperta) il rapporto del workout resta del workout */
+  const g = V.controlla([{ tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Gambe', seguita: true }], Object.assign({}, ctx, { sessione: { aperta: true, giorno: OGGI, tappa_id: 'wc' } }));
+  assert.deepEqual([g.buone[0].tipo, g.buone[0].scheda_id], ['rapporto_workout', 'Gambe']);
+  /* dal microfono del workout con la scheda (nessuna sessione) resta com'era */
+  const w = V.controlla([{ tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Gambe', seguita: true }], Object.assign({}, ctx, { sessione: null, ambito: 'workout', workout: { giorno: OGGI, scheda_id: 'Gambe' } }));
+  assert.equal(w.buone[0].tipo, 'rapporto_workout');
+});
