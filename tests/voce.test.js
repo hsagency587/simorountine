@@ -239,3 +239,38 @@ test('il modello non crea piu\' progetto e tag; le istruzioni chiedono punti sen
   assert.match(V.ISTRUZIONI, /al massimo 4 righe corte/);
   assert.match(V.ISTRUZIONI, /«\(senza task\)»/);
 });
+
+test('rapporto del workout dal suo blocco: senza giorno (o con «oggi») vale il giorno del blocco aperto, non oggi', () => {
+  const IERI = '2026-12-15';
+  const ctx = {
+    oggi: OGGI,
+    blocchi: k => [],
+    task: new Set(), sess: new Set(), categorie: new Set(), clienti: new Set(),
+    idee: new Set(), pasti: new Set(), schede: { Gambe: new Set(['e0']) },
+    ambito: 'workout', workout: { giorno: IERI, scheda_id: 'Gambe' }
+  };
+  /* il modello non mette il giorno: quello del blocco */
+  const a = V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Gambe', seguita: true }], ctx);
+  assert.equal(a.buone.length, 1);
+  assert.equal(a.buone[0].giorno, IERI);
+  /* il modello mette «oggi» perche' non e' stato detto un giorno: quello del blocco */
+  const b = V.controlla([{ tipo: 'rapporto_workout', giorno: OGGI, scheda_id: 'Gambe', seguita: true }], ctx);
+  assert.equal(b.buone[0].giorno, IERI);
+  /* una scheda che non c'e' diventa quella del blocco aperto */
+  const c = V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'gambe di ieri', seguita: true }], ctx);
+  assert.equal(c.buone.length, 1);
+  assert.equal(c.buone[0].scheda_id, 'Gambe');
+  /* un dettato rimasto in attesa e ripreso il giorno dopo: il giorno resta quello del blocco */
+  const dopo = V.controlla([{ tipo: 'rapporto_workout', giorno: '2026-12-17', scheda_id: 'Gambe', seguita: true }],
+    Object.assign({}, ctx, { oggi: '2026-12-17', workout: { giorno: OGGI, scheda_id: 'Gambe' } }));
+  assert.equal(dopo.buone[0].giorno, OGGI);
+  /* senza un blocco aperto resta com'era */
+  const s = V.controlla([{ tipo: 'rapporto_workout', scheda_id: 'Gambe', seguita: true }], Object.assign({}, ctx, { workout: null }));
+  assert.equal(s.buone[0].giorno, undefined);
+  assert.match(V.ISTRUZIONI, /giorno: quello di workout_aperto se c'e'/);
+});
+
+test('le istruzioni chiedono righe che stanno in una riga del telefono (40 caratteri)', () => {
+  assert.match(V.ISTRUZIONI, /Ogni riga al massimo 40 caratteri/);
+  assert.match(V.ISTRUZIONI, /al massimo 4 righe corte, ognuna al massimo 40 caratteri/);
+});

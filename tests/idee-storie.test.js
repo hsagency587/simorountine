@@ -150,3 +150,46 @@ test('rapporto: i punti da una fonte sola (GWRegistro.puntiDi), al massimo 5', (
   assert.deepEqual(R.puntiDi(null), []);
   assert.deepEqual(R.puntiDi({}), []);
 });
+
+test('storico: la ricerca trova anche nel nome della scheda del workout e nel nome della sessione', () => {
+  const rapporti = {
+    '2026-12-15': [{ id: 'a', tappe: ['o'], testo: '', punti: ['30 contatti', '3 follow up'], fatto: [] }],
+    '2026-12-16': [{ id: 'b', testo: 'ho seguito la scheda', fatto: [], workout: { scheda: 'Gambe', seguita: true, nota: '', esercizi: [] } }]
+  };
+  /* «gambe» non sta in nessun punto: si trova nel nome della scheda */
+  const g = ST.cerca(rapporti, 'gambe');
+  assert.equal(g.length, 1);
+  assert.equal(g[0].r.id, 'b');
+  assert.equal(g[0].dove, 'scheda');
+  assert.deepEqual(g[0].nome.filter(p => p.si).map(p => p.t), ['Gambe']);
+  assert.deepEqual(g[0].pezzi, [{ t: 'Scheda seguita', si: false }], 'sotto si legge il primo punto, senza segni');
+  /* il nome della sessione lo da' l'app (nomeRapporto) */
+  const nomeDi = (r, k) => (r.tappe || []).indexOf('o') >= 0 ? 'Outreach / Loom' : '';
+  assert.equal(ST.cerca(rapporti, 'outreach').length, 0, 'senza il nome non si trova');
+  const o = ST.cerca(rapporti, 'outreach', null, nomeDi);
+  assert.equal(o.length, 1);
+  assert.equal(o[0].dove, 'nome');
+  assert.equal(o[0].nome.map(p => p.t).join(''), 'Outreach / Loom');
+  assert.deepEqual(o[0].pezzi, [{ t: '30 contatti', si: false }]);
+  /* trovato in un punto: resta la riga del punto, il nome non serve */
+  const c = ST.cerca(rapporti, 'contatti', null, nomeDi);
+  assert.equal(c[0].dove, 'punto');
+  assert.equal(c[0].nome, undefined);
+});
+
+test('storico a settimane intere: la settimana a cavallo di due mesi sta nel mese nuovo', () => {
+  /* lunedi' 30 novembre e martedi' 1 dicembre 2026: stessa settimana, stessa pagina (dicembre) */
+  assert.equal(ST.meseDi('2026-11-30'), '2026-12');
+  assert.equal(ST.meseDi('2026-12-01'), '2026-12');
+  assert.equal(ST.meseDi('2026-11-29'), '2026-11');
+  /* da lunedi' 28 dicembre a domenica 3 gennaio: gennaio 2027 */
+  assert.equal(ST.meseDi('2026-12-27'), '2026-12');
+  assert.equal(ST.meseDi('2026-12-28'), '2027-01');
+  assert.equal(ST.meseDi('2027-01-01'), '2027-01');
+  /* una settimana tutta dentro un mese resta li' */
+  assert.equal(ST.meseDi('2026-12-16'), '2026-12');
+  /* i mesi da leggere: se il giorno 1 non e' lunedi', anche il mese prima */
+  assert.deepEqual(ST.mesiPagina('2026-12'), ['2026-11', '2026-12']);
+  assert.deepEqual(ST.mesiPagina('2027-01'), ['2026-12', '2027-01']);
+  assert.deepEqual(ST.mesiPagina('2027-02'), ['2027-02'], 'il 1 febbraio 2027 e\' lunedi\'');
+});

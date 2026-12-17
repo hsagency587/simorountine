@@ -29,6 +29,7 @@ class IA:
         self.piano = {}
         self.testi = []
         self.messaggi = []
+        self.giu = False        # senza rete
 
     def aggancia(self, ctx):
         ctx.route('https://api.groq.com/**', self._groq)
@@ -48,6 +49,8 @@ class IA:
     def _anth(self, route):
         if route.request.method == 'OPTIONS':
             return self._cors(route)
+        if self.giu:
+            return route.abort('internetdisconnected')
         j = json.loads(route.request.post_data)
         c = j['messages'][0]['content']
         self.messaggi.append(c if isinstance(c, str) else '')
@@ -164,11 +167,14 @@ with sync_playwright() as p:
                finestra: Math.round(g('sessione').getBoundingClientRect().height),
                linguette: [...document.querySelectorAll('#sessione .sestabs .chip')].map(x => x.offsetHeight) }; })()''')
     controlla(len(vista['punti']) == 5 and vista['punti'][0] == '2 follow up fatti', 'la linguetta Rapporto mostra i 5 punti: ' + ' | '.join(vista['punti']))
-    controlla(vista['tolte'] == 'Tornate nella Raccolta: Loom', 'le task tolte stanno in una riga sola: ' + repr(vista['tolte']))
+    controlla(vista['tolte'] == '', '«Loom non fatti» e\' gia\' un punto: la riga «Tornate nella Raccolta» non lo ripete: ' + repr(vista['tolte']))
+    senza = pg.evaluate('''k => { const r = rapporti[k].slice(-1)[0], p = r.punti.slice(); r.punti = p.slice(0, 4); render();
+      const e = document.getElementById('sesRapTolte'), t = e.hidden ? '' : e.textContent; r.punti = p; render(); return t; }''', OGGI)
+    controlla(senza == 'Tornate nella Raccolta: Loom', 'se nessun punto la nomina, la task tolta si legge in una riga sola: ' + repr(senza))
     controlla(not vista['vecchi'] and not vista['scheda'], 'niente tabella Previsto/Fatto, nota, rapporti vecchi; niente scheda fuori dal workout: ' + json.dumps(vista['vecchi']))
     controlla(vista['segna'] == 'Cosa hai fatto?' and vista['mic'] and not vista['salva'] and vista['ordine'] == ['sesRapTesto', 'sesRapSalva', 'sesMic'],
               'in fondo il campo «Cosa hai fatto?» e a destra il microfono: ' + json.dumps(vista['ordine']))
-    controlla(vista['pag'] <= 174 and vista['finestra'] <= 349, 'il rapporto fatto (5 punti + tolte) occupa %d px, la finestra %d (prima 683)' % (vista['pag'], vista['finestra']))
+    controlla(vista['pag'] <= 148 and vista['finestra'] <= 315, 'il rapporto fatto (5 punti) occupa %d px, la finestra %d (prima 683)' % (vista['pag'], vista['finestra']))
     controlla(all(h == 32 for h in vista['linguette']), 'le linguette Task / Rapporto sono alte 32 px: ' + json.dumps(vista['linguette']))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-fatto-412.png'))
     # scrivere: «Salva» prende il posto del microfono; il campo cresce fino a 3 righe
@@ -202,6 +208,15 @@ with sync_playwright() as p:
     controlla(ses['mancata'] == 'Loom nella Raccolta' and ses['mancataLinea'] == 'dashed' and not ses['vecchia'],
               'la task tornata nella Raccolta e\' una riga come le altre, tratteggiata: ' + repr(ses['mancata']))
     pg.screenshot(path=os.path.join(FOTO, 'c-sessione-task-412.png'))
+    # riaperta a mano, la task non tiene «40/»; Annulla lo rimette
+    stato_out = lambda: pg.evaluate('o => { const x = findTask(o.ids.out); return [taskFatta(x, dayChecks(o.k)), x.qFatto === undefined ? null : x.qFatto]; }', info)
+    pg.click('#sesLista .tr[data-task="%s"] .tpal' % info['ids']['out'])
+    pg.wait_for_timeout(200)
+    ria = stato_out()
+    pg.click('#undo .undob')
+    pg.wait_for_timeout(200)
+    tor = stato_out()
+    controlla(ria == [False, None] and tor == [True, 40], 'riaperta a mano la task perde il numero fatto dettato; Annulla lo rimette: ' + json.dumps([ria, tor]))
     # cambiare il previsto a mano toglie il numero dettato (errore 4)
     pg.click('#sesLista .tr[data-task="%s"] .qb >> nth=1' % info['ids']['out'])
     pg.wait_for_timeout(200)
@@ -214,14 +229,32 @@ with sync_playwright() as p:
     controlla(['40/20', '40'] in vista, 'nel blocco Outreach mostra 40/20, col fatto in evidenza: ' + json.dumps(vista))
     blocco = pg.evaluate('''(() => { const m = document.querySelector('#list .tr.mancata'); const b = document.querySelector('#list .blog');
       const bb = b.getBoundingClientRect(); const z = getComputedStyle(b, '::before');
+      const righe = m ? [...m.parentNode.children] : [];
       return { mancata: m ? m.innerText.replace(/\\s+/g, ' ').trim() : '', linea: m ? getComputedStyle(m).borderLeftStyle : '', pallini: document.querySelectorAll('#list .tpal.spenta').length,
+               inFondo: !!m && righe.indexOf(m) > Math.max(...righe.map((r, i) => r.dataset.task ? i : -1)),
                rapporto: b.textContent, tocco: Math.round(bb.height + 4 + 10), bordo: getComputedStyle(b).borderTopWidth }; })()''')
     controlla(blocco['mancata'] == 'Loom nella Raccolta' and blocco['linea'] == 'dashed' and blocco['pallini'] == 0,
               'nel blocco la task tolta: linea tratteggiata, a destra «nella Raccolta»: ' + json.dumps(blocco))
+    controlla(blocco['inFondo'], 'nel blocco la task tornata nella Raccolta sta in fondo, dopo le task, come nella sessione')
     controlla(blocco['rapporto'] == 'Rapporto' and blocco['bordo'] == '1px' and blocco['tocco'] >= 30, 'l\'etichetta «Rapporto» e\' un riquadro tenue, con %d px da toccare' % blocco['tocco'])
     pg.evaluate('() => { const t = document.querySelector(".tq.tqfatto"); if (t) t.scrollIntoView({ block: "center" }); }')
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(FOTO, 'c-blocco-dopo-412.png'))
+    # un tocco vero sul nome del blocco che ha gia' un rapporto: si apre sul rapporto, senza cercare l'etichetta
+    pagina = lambda: pg.evaluate('({ aperta: document.getElementById("sessione").open, rap: !document.getElementById("sesPagR").hidden, task: !document.getElementById("sesPagT").hidden, punti: document.querySelectorAll("#sesRapPunti li").length })')
+    pg.click('#list .blk[data-tappa="%s"] .ttl' % info['tid'])
+    pg.wait_for_timeout(300)
+    t1 = pagina()
+    pg.evaluate('document.getElementById("sessione").close()')
+    pg.wait_for_timeout(300)
+    altro = pg.evaluate('(() => { const k = dayKey(today()); return blocchiDi(k).filter(b => b.task && b.a - b.da >= 60 && !rapportiDi(k, b.tid).length)[0].tid; })()')
+    pg.click('#list .blk[data-tappa="%s"] .ttl' % altro)
+    pg.wait_for_timeout(300)
+    t2 = pagina()
+    pg.evaluate('document.getElementById("sessione").close()')
+    pg.wait_for_timeout(300)
+    controlla(t1 == {'aperta': True, 'rap': True, 'task': False, 'punti': 5}, 'un tocco sul blocco che ha un rapporto lo apre sul rapporto: ' + json.dumps(t1))
+    controlla(t2['aperta'] and t2['task'] and not t2['rap'], 'un blocco senza rapporto si apre sulle task: ' + json.dumps(t2))
 
     # --- 4. lo Storico mostra il rapporto breve ---
     pg.click('#bStorico')
@@ -256,6 +289,59 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)
     controlla(pg.evaluate('o => taskFatta(findTask(o.ids.out), dayChecks(o.k)) && (rapporti[o.k] || []).length === 1', info),
               'il rapporto scritto passa dal modello e cambia il blocco')
+
+    # --- 6a. lo scritto non si perde: senza rete, o se il modello fa una domanda, il testo torna nel campo ---
+    campo = lambda: pg.evaluate('''k => ({ campo: document.getElementById('sesRapTesto').value, salva: !document.getElementById('sesRapSalva').hidden,
+      n: (rapporti[k] || []).length, banner: (document.querySelector('#undo .undot') || {}).textContent || '' })''', OGGI)
+    ia.giu = True
+    pg.fill('#sesRapTesto', 'ho mandato anche il contratto')
+    pg.click('#sesRapSalva')
+    pg.wait_for_timeout(1200)
+    giu = campo()
+    controlla(giu['campo'] == 'ho mandato anche il contratto' and giu['salva'] and giu['n'] == 1 and 'niente rete' in giu['banner'] and 'resta nel campo' in giu['banner'],
+              'senza rete il rapporto scritto non si perde: torna nel campo, con «Salva»: ' + json.dumps(giu))
+    ia.giu = False
+    piano_sessione = ia.piano.pop('RAPPORTO DETTATO DENTRO LA SESSIONE')
+    pg.click('#sesRapSalva')
+    pg.wait_for_timeout(1200)
+    dom = campo()
+    controlla(dom['campo'] == 'ho mandato anche il contratto' and dom['n'] == 1 and 'Non ho capito' in dom['banner'],
+              'se il modello fa una domanda il testo resta nel campo: ' + json.dumps(dom))
+    # la bozza e' della sua sessione: in un'altra il campo e' vuoto, tornando c'e' ancora
+    pg.evaluate('id => openSessione(id, "rapporto")', altro)
+    pg.wait_for_timeout(300)
+    v_altra = campo()
+    pg.evaluate('id => openSessione(id, "rapporto")', info['tid'])
+    pg.wait_for_timeout(300)
+    v_torna = campo()
+    controlla(v_altra['campo'] == '' and not v_altra['salva'] and v_torna['campo'] == 'ho mandato anche il contratto' and v_torna['salva'],
+              'il testo non salvato resta nella sua sessione: in un\'altra il campo e\' vuoto: ' + json.dumps([v_altra['campo'], v_torna['campo']]))
+    pg.fill('#sesRapTesto', '')
+
+    # --- 6c. un secondo rapporto nomina le task tolte dal primo: rientrano, e non sono piu' «nella Raccolta» ---
+    ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE'] = [{
+        'tipo': 'rapporto', 'fatto': [{'nome': 'Loom', 'q': 2, 'task_id': info['ids']['loom']}, {'nome': 'Fattura', 'q': 3, 'task_id': 't1'}],
+        'punti': ['2 Loom fatti dopo pranzo', '3 fatture']}]
+    pg.fill('#sesRapTesto', 'poi ho fatto anche i due loom e tre fatture')
+    pg.click('#sesRapSalva')
+    pg.wait_for_timeout(1500)
+    due = pg.evaluate('''o => { const k = o.k, loom = findTask(o.ids.loom), g = id => document.getElementById(id);
+      const riga = (dove, id) => { const r = document.querySelector(dove + ' .tr[data-task="' + id + '"] .tq'); return r ? r.textContent : ''; };
+      const md = monthMarkdown(k.slice(0, 7)); const lasciate = (md.split('\\n').find(l => l.indexOf('lasciate indietro') >= 0) || '');
+      g('sesTabT').click();
+      return { fatta: loom.giorno === k && taskFatta(loom, dayChecks(k)), mancata: (mancate[k] || []).some(m => m.id === o.ids.loom),
+               righeSes: document.querySelectorAll('#sesLista .tr.mancata').length, righeBlocco: document.querySelectorAll('#list .tr.mancata').length,
+               tolte: g('sesRapTolte').hidden ? '' : g('sesRapTolte').textContent, lasciate: lasciate, rapporti: (rapporti[k] || []).length,
+               fatturaSes: riga('#sesLista', 't1'), fatturaBlocco: riga('#list', 't1') }; }''', info)
+    controlla(due['rapporti'] == 2 and due['fatta'] and not due['mancata'] and due['righeSes'] == 0 and due['righeBlocco'] == 0,
+              'nominata nel secondo rapporto, Loom rientra fatta e non c\'e\' piu\' la riga «nella Raccolta»: ' + json.dumps(due))
+    controlla(due['tolte'] == '' and 'Loom' not in due['lasciate'], 'il rapporto e «Scarica .md» non la dicono piu\' lasciata indietro: ' + repr(due['lasciate']))
+    controlla(due['fatturaSes'] == '3' and due['fatturaBlocco'] == '3', 'una task senza numero previsto col numero fatto (Fattura 3): si legge nel blocco e nella sessione')
+    pg.evaluate('(() => { const k = dayKey(today()); const l = dettati[k]; annullaDettato(k, l[l.length - 1].id); })()')
+    pg.wait_for_timeout(300)
+    ann = pg.evaluate('o => [(mancate[o.k] || []).some(m => m.id === o.ids.loom), !findTask(o.ids.loom).giorno, (rapporti[o.k] || []).length]', info)
+    controlla(ann == [True, True, 1], 'Annulla del secondo rapporto: Loom torna fra le mancate: ' + json.dumps(ann))
+    ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE'] = piano_sessione
     pg.evaluate('document.getElementById("sessione").close()')
     pg.wait_for_timeout(200)
 

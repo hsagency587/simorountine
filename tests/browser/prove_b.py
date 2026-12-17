@@ -226,6 +226,35 @@ with sync_playwright() as p:
     controlla('ideas/2026-12.json' in gh.file, 'l\'idea e\' salvata in ideas/2026-12.json (cifrato)')
     pg.reload()
     pg.wait_for_timeout(3000)
+    # --- 4b. un mese lontano (settembre): i suoi rapporti arrivano da soli, senza toccare altro ---
+    dic = gh.json('logs/2026-12.json') if 'logs/2026-12.json' in gh.file else {}
+    g_oggi = dic.get('giorni', {}).get(OGGI)
+    controlla(bool(g_oggi) and len(g_oggi.get('rapporti', [])) >= 1, 'il rapporto di oggi e\' su logs/2026-12.json')
+    if g_oggi:
+        sett = dict(dic)
+        sett['giorni'] = {'2026-09-16': g_oggi}
+        gh.metti('logs/2026-09.json', sett)
+        pg.click('#bStorico')
+        pg.wait_for_timeout(300)
+        pg.click('#storicoVista .stcima .nav >> nth=0')
+        pg.click('#storicoVista .stcima .nav >> nth=0')
+        subito = pg.evaluate('''(() => { document.querySelector('#storicoVista .stcima .nav').click();
+          const v = document.getElementById('storicoVista');
+          return { mese: v.querySelector('.stcima').innerText.replace(/\\s+/g, ' ').trim(), nota: (v.querySelector('.stsettimane .nota') || {}).textContent || '', giorni: v.querySelectorAll('.stg').length }; })()''')
+        controlla('Settembre 2026' in subito['mese'] and subito['nota'] == '' and subito['giorni'] == 0,
+                  'settembre, mentre i dati arrivano: niente «Nessun rapporto in questo mese.»: ' + json.dumps(subito))
+        arrivato = True
+        try:
+            pg.wait_for_function('!!document.querySelector(\'#storicoVista .stg[data-k="2026-09-16"]\')', timeout=6000)
+        except Exception:
+            arrivato = False
+        lontano = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg[data-k="2026-09-16"]');
+          return g ? { punti: [...g.querySelectorAll('.rappunti li')].map(x => x.textContent), sett: [...document.querySelectorAll('#storicoVista .stsettt')].map(x => x.textContent) } : null; })()''')
+        controlla(arrivato and bool(lontano) and len(lontano['punti']) >= 1 and lontano['sett'] == ['14–20 set'],
+                  'i rapporti di settembre compaiono da soli appena letti: ' + json.dumps(lontano))
+        pg.screenshot(path=os.path.join(FOTO, 'b-storico-settembre-412.png'))
+        pg.click('#bOggi')
+        pg.wait_for_timeout(200)
     pg.click('#bIdee')
     pg.wait_for_timeout(400)
     controlla(pg.evaluate('[...document.querySelectorAll(".idearow .ideatit")].map(x => x.textContent).includes("Sito personale")'), 'dopo il riavvio l\'idea c\'e\'')

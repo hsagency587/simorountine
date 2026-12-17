@@ -175,7 +175,8 @@ with sync_playwright() as p:
     pg.evaluate('(() => { const d = document.getElementById("sessione"); if (d.open) d.close(); })()')
 
     # --- Storico ---
-    controlla(pg.evaluate('(() => { apriStorico(); const n = document.querySelectorAll(".stg").length; const t = (document.querySelector(".stsettimane .nota") || {}).textContent; chiudiStorico(); return [n, t]; })()')
+    # la riga «Nessun rapporto…» arriva appena i mesi della pagina sono letti (non mentre arrivano)
+    controlla(pg.evaluate('(async () => { apriStorico(); await new Promise(r => setTimeout(r, 300)); const n = document.querySelectorAll(".stg").length; const t = (document.querySelector(".stsettimane .nota") || {}).textContent; chiudiStorico(); return [n, t]; })()')
               == [0, 'Nessun rapporto in questo mese.'], 'lo Storico elenca solo i giorni con un rapporto o la sveglia: senza, «Nessun rapporto in questo mese.»')
     pg.evaluate('(() => { const k = dayKey(today()); sveglie[k] = "06:40"; writeStore(SVEGLIE_KEY, sveglie); segnaLog(k); })()')
     pg.click('#bStorico')
