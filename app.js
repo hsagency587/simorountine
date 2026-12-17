@@ -2078,6 +2078,8 @@ function menuTask(id, g, bottone) {
     else if (v === 'elimina') eliminaTask(id);
     else if (v === 'fatta') {
       for (const sx of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, sx), !fatta);
+      /* riaperta: il numero fatto dettato nel rapporto non vale piu' (come in spuntaTask) */
+      if (fatta && x.qFatto) { delete x.qFatto; touch(); }
       render(); paintDrawer();
     }
   });
@@ -4515,6 +4517,8 @@ function spuntaDalMenu(id, on) {
        si chiudono tutte insieme */
     if (x.evento) for (const kk of chiaviEvento(x)) setCheck(x.giorno, kk, on);
     else for (const g of gwsDi(x.gws)) setCheck(x.giorno, chiaveTask(x, g), on);
+    /* riaperta dalla Raccolta: via il numero fatto dettato nel rapporto */
+    if (!on && x.qFatto) { delete x.qFatto; touch(); }
   }
   render();
   paintDrawer();
@@ -5620,14 +5624,21 @@ const dlgSes = (() => {
   pt.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
   pt.appendChild(nodo('div', 'sesred', 'sesRed'));
 
-  /* la nota: testo fisso, piccolo, con la matita sulla stessa riga. Si scrive
-     solo col tasto Modifica. */
-  const nh = el('div', 'sesnota-head');
+  /* la nota: testo fisso, piccolo, con la matita sulla stessa riga (si scrive
+     solo con la matita). Nella stessa riga, a destra, «Dalla Raccolta» (nel
+     workout «Apri il workout»): una riga sola invece di due. */
+  const nh = nodo('div', 'sesnota-head', 'sesNotaRiga');
   nh.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', '✎');
   ne.setAttribute('aria-label', 'Modifica la nota');
   ne.type = 'button';
   nh.appendChild(ne);
+  const piu = nodo('button', 'btn piccolo', 'sesPiu', 'Dalla Raccolta');
+  piu.type = 'button';
+  const sch = nodo('button', 'btn piccolo', 'sesScheda', 'Apri il workout');
+  sch.type = 'button';
+  nh.appendChild(piu);
+  nh.appendChild(sch);
   pt.appendChild(nh);
   const ta = nodo('textarea', 'commento', 'sesNota');
   ta.rows = 4;
@@ -5635,15 +5646,6 @@ const dlgSes = (() => {
   ta.hidden = true;
   ta.placeholder = 'Cosa fai qui, cosa ti serve. Si legge nella giornata quando c\'e\' posto.';
   pt.appendChild(ta);
-
-  const az = nodo('div', 'sesaz', 'sesaz');
-  const piu = nodo('button', 'btn', 'sesPiu', 'Dalla Raccolta');
-  piu.type = 'button';
-  const sch = nodo('button', 'btn', 'sesScheda', 'Apri il workout');
-  sch.type = 'button';
-  az.appendChild(piu);
-  az.appendChild(sch);
-  pt.appendChild(az);
   box.appendChild(pt);
 
   /* il rapporto: un modulo solo, uguale per la sessione e per il workout.
@@ -5754,7 +5756,7 @@ function paintSessione() {
   const end = fineTappa(r, i);
 
   $('sesTit').textContent = nomeVisto(t) + (t.soloOggi ? ' · solo oggi' : '');
-  $('sesQuando').textContent = (schedaDi(t) ? nomeTappa(t) + ' · ' : '') + oraDa(t.da) + '–' + oraDa(end) + ' · ' + fmtDate.format(view);
+  $('sesQuando').textContent = oraDa(t.da) + '–' + oraDa(end) + ' · ' + fmtDate.format(view);
   $('sesMenu').hidden = !canSchedule(viewKey);
 
   const fatto = !!c[t.id];
@@ -5789,9 +5791,8 @@ function paintSessione() {
 
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
-  const nt = $('sesNotaTesto');
-  nt.textContent = t.nota || 'Nessuna nota.';
-  nt.classList.toggle('vuota', !t.nota);
+  /* senza nota non c'e' una scritta al suo posto: resta la matita */
+  $('sesNotaTesto').textContent = t.nota || '';
   $('sesNotaEdit').hidden = ro;
   if (ro) paintNotaModo(false);
 
@@ -5809,7 +5810,8 @@ function paintSessione() {
   $('sesVuoto').textContent = t.gws != null ? 'Ancora nessuna task qui.' : 'Nessun evento qui.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
-  $('sesaz').hidden = $('sesPiu').hidden && $('sesScheda').hidden;
+  /* giorno chiuso, senza nota e senza bottoni: la riga non c'e' */
+  $('sesNotaRiga').hidden = ro && !t.nota && $('sesPiu').hidden && $('sesScheda').hidden;
 
   /* il campo per scrivere una task: come «+ aggiungi…» nel blocco */
   const cb = $('sesCampo');
@@ -5836,18 +5838,19 @@ function nomeRapporto(rp, k) {
 }
 
 /* La scheda di un workout in forma compatta: «Squat ……… 4x8», su due colonne.
-   esercizi: [{ nome, q, cambiato }]. Usata dal rapporto e dallo Storico. */
+   esercizi: [{ nome, q, cambiato }]. Usata dal rapporto e dallo Storico.
+   Torna quanti esercizi ha messo: senza esercizi chi la chiama non la mostra
+   (niente scritta al suo posto). */
 function paintScheda(ul, esercizi) {
   ul.textContent = '';
   const l = (esercizi || []).filter(e => e && e.nome);
-  ul.classList.toggle('vuota', !l.length);
-  if (!l.length) { ul.appendChild(el('li', null, 'Scheda senza esercizi.')); return; }
   for (const e of l) {
     const li = el('li', e.cambiato ? 'diversa' : null);
     li.appendChild(el('span', 'n', e.nome));
     li.appendChild(el('span', 'q', e.q || ''));
     ul.appendChild(li);
   }
+  return l.length;
 }
 
 /* Il testo scritto nel campo del rapporto e non salvato: uno per sessione
@@ -5893,14 +5896,14 @@ function paintRapporto(t, evs, c) {
   $('sesRapTolte').textContent = tolte.length ? 'Tornate nella Raccolta: ' + tolte.join(', ') : '';
   $('sesRapTolte').hidden = !tolte.length;
 
-  /* il workout: la scheda del giorno; dopo un rapporto, quella salvata li' */
+  /* il workout: la scheda del giorno; dopo un rapporto, quella salvata li'.
+     Un blocco del workout senza scheda quel giorno (o con una scheda vuota)
+     non mostra niente al suo posto: resta il rapporto a punti */
   const sc = $('sesRapScheda');
-  sc.hidden = t.slot == null;
-  if (t.slot != null) {
-    const ultimo = tutti.filter(rp => rp.workout).pop();
-    paintScheda(sc, ultimo ? ultimo.workout.esercizi
-      : typeof schedaDelGiorno === 'function' ? schedaDelGiorno(k, t.slot).esercizi : []);
-  }
+  const ultimo = t.slot != null ? tutti.filter(rp => rp.workout).pop() : null;
+  const es = t.slot == null ? [] : ultimo ? ultimo.workout.esercizi
+    : typeof schedaDelGiorno === 'function' ? schedaDelGiorno(k, t.slot).esercizi : [];
+  sc.hidden = !paintScheda(sc, es);
 
   $('sesRapVuoto').hidden = !(ro && !tutti.length);
   $('sesRapScrivi').hidden = ro;
@@ -6913,7 +6916,7 @@ function nodoGiornoStorico(k) {
       for (const p of g.punti) pu.appendChild(el('li', null, p));
       blocco.appendChild(pu);
     }
-    if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); paintScheda(sc, g.scheda); blocco.appendChild(sc); }
+    if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); if (paintScheda(sc, g.scheda)) blocco.appendChild(sc); }
     rr.appendChild(blocco);
   }
   if (aperto) {

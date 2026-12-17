@@ -1351,6 +1351,7 @@ button.tendina:active{background-color:var(--line)}
 .seslista .ev.task{border-left-width:4px}
 /* la descrizione: piccola e fissa, con la matita sulla stessa riga; si modifica col tasto */
 .sesnota-head{display:flex;align-items:flex-start;gap:8px;margin-top:var(--s4)}
+.sesnota-head[hidden]{display:none}
 .sesnota-edit{flex:0 0 auto;margin-left:auto;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:12px;color:var(--muted);position:relative}
 /* la matita resta piccola, la zona da toccare e' 42 x 36 px */
 .sesnota-edit::before{content:"";position:absolute;inset:-9px -5px}
@@ -1358,14 +1359,11 @@ button.tendina:active{background-color:var(--line)}
   flex:1 1 auto;min-width:0;margin:0;padding-top:2px;font-size:12.5px;line-height:1.4;color:var(--muted);
   white-space:pre-line;overflow-wrap:anywhere;
 }
-.sesnota-testo.vuota{opacity:.6;font-style:italic}
 .seslista .ev + .ev{border-top:1px solid var(--line)}
 .seslista .ev.task{border-left-color:var(--accent)}
 .seslista .row{cursor:default}
 .seslista .row.on .ttl{text-decoration:line-through;color:var(--muted)}
 .seslista .desc{padding-left:calc(var(--s3) + 3px)}
-.sesaz{display:flex;gap:var(--s2);margin-top:var(--s3)}
-.sesaz .btn{flex:1}
 
 /* ---------- trascinare una task dal menu' in una sessione ---------- */
 
@@ -1398,8 +1396,6 @@ body.trascina .blk:not(.posa){opacity:.35}
 }
 .blk .bpiu:active{filter:brightness(1.2)}
 .blk.done .bpiu{display:none}
-.sesaz{flex-wrap:wrap}
-.sesaz .btn{flex:1 1 40%}
 
 /* ---------- l'editor della task: un foglio dal basso, righe strette ---------- */
 
@@ -1643,7 +1639,6 @@ body.settimana .foot-row{margin-top:0}
   background:var(--bg);overflow:hidden;
 }
 .rtframe{display:block;width:100%;height:100%;border:0}
-#sessione .sesaz .btn{flex:1 1 30%}
 
 /* ---------- sessione e +: al centro dello schermo ----------
    Il pannello della sessione e quello del + stanno in mezzo allo schermo, con
@@ -1675,11 +1670,15 @@ body.settimana .foot-row{margin-top:0}
 #sessione .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
 #sessione .btn-ok,#pesca .btn-ok{font-weight:600}
 #sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
-#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
-#sessione .sesaz .btn{flex:1 1 0;padding:0 var(--s2);white-space:nowrap;background:none}
 #sessione .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
 #sessione .seslab{margin-top:var(--s3);margin-bottom:var(--s1)}
-#sessione .sesnota-head{margin-top:var(--s3)}
+/* la riga della nota: testo, matita e a destra «Dalla Raccolta» / «Apri il
+   workout» (32 px). La matita e la prima riga del testo stanno al centro
+   dei bottoni; una nota lunga scende sotto, i bottoni restano in alto */
+#sessione .sesnota-head{margin-top:var(--s2);min-height:32px}
+#sessione .sesnota-head .btn{flex:0 0 auto;white-space:nowrap;background:none}
+#sessione .sesnota-head .sesnota-edit{margin-top:5px}
+#sessione .sesnota-head .sesnota-testo{padding-top:7px}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 #pescaNuova{min-height:32px}
 .pesca-list{margin:0 calc(-1 * var(--s4))}
@@ -1902,7 +1901,8 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
    verticale continua (--accent, come nel blocco) */
 .trs{height:auto;min-height:41px;margin:0;padding:2px 0 2px 9px;border-left:3px solid var(--accent);border-radius:0;
   background:none;border-bottom:1px solid var(--line)}
-.trs .tnome{flex:1 1 auto;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:18px}
+/* nella sessione la task si legge intera: il nome fino a 3 righe */
+.trs .tnome{flex:1 1 auto;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:18px}
 .trs .tpal{left:-3px;top:0;width:40px;height:100%}
 .trs .more{flex:0 0 auto;width:36px;height:36px}
 .qbox{flex:0 0 auto;display:inline-flex;align-items:center;margin-left:auto;border:1px solid var(--line);border-radius:6px}
@@ -1938,7 +1938,6 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .rapscheda .n{flex:1 1 50%;min-width:0;overflow-wrap:anywhere}
 .rapscheda .q{flex:0 1 auto;max-width:50%;text-align:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .rapscheda li.diversa .n{color:var(--text);font-weight:600}
-.rapscheda.vuota{columns:auto;color:var(--muted)}
 .rap > .nota{margin:0}
 .rapscrivi{display:flex;align-items:flex-end;gap:8px}
 .rapcampo{flex:1 1 0;min-width:0;width:auto;height:40px;max-height:80px;padding:9px 12px;font-size:14px;line-height:20px;resize:none}
