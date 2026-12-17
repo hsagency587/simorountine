@@ -898,12 +898,13 @@ const hasTrace = k => !!((records[k] && records[k].fatte > 0) || diario[k]
                          || (archivio[k] && archivio[k].length)
                          || (mancate[k] && mancate[k].length));
 
-function storicoDays(m) {
+function storicoDays(m, suo) {
   const set = {};
-  for (const k of Object.keys(records))  if (monthKey(k) === m && hasTrace(k)) set[k] = 1;
-  for (const k of Object.keys(diario))   if (monthKey(k) === m) set[k] = 1;
-  for (const k of Object.keys(archivio)) if (monthKey(k) === m) set[k] = 1;
-  for (const k of Object.keys(mancate))  if (monthKey(k) === m) set[k] = 1;
+  const mio = suo || (k => monthKey(k) === m);
+  for (const k of Object.keys(records))  if (mio(k) && hasTrace(k)) set[k] = 1;
+  for (const k of Object.keys(diario))   if (mio(k)) set[k] = 1;
+  for (const k of Object.keys(archivio)) if (mio(k)) set[k] = 1;
+  for (const k of Object.keys(mancate))  if (mio(k)) set[k] = 1;
   return Object.keys(set).sort();
 }
 
@@ -948,24 +949,19 @@ function rapportiDelGiorno(k) {
 /* Un mese, un file. I giorni uno sotto l'altro invece che in tabella: cosi' si
    legge ordinato sul telefono anche senza niente che interpreti il Markdown.
    Dentro: la sveglia, il voto e il commento, i rapporti a punti (del workout
-   anche la scheda), le task fatte e quelle lasciate indietro. */
-function monthMarkdown(m) {
+   anche la scheda), le task fatte e quelle lasciate indietro. suo(k), se
+   c'e', dice quali giorni entrano (lo Storico: le settimane intere della
+   pagina); senza, i giorni del mese. */
+function monthMarkdown(m, suo) {
   const set = {};
-  for (const k of storicoDays(m)) set[k] = 1;
-  for (const k of Object.keys(rapporti)) if (monthKey(k) === m && rapporti[k].length) set[k] = 1;
-  for (const k of Object.keys(sveglie))  if (monthKey(k) === m && oraSveglia(sveglie[k])) set[k] = 1;
+  const mio = suo || (k => monthKey(k) === m);
+  for (const k of storicoDays(m, mio)) set[k] = 1;
+  for (const k of Object.keys(rapporti)) if (mio(k) && rapporti[k].length) set[k] = 1;
+  for (const k of Object.keys(sveglie))  if (mio(k) && oraSveglia(sveglie[k])) set[k] = 1;
   const days   = Object.keys(set).sort();
-  const chiuse = days.filter(isClosed);
-
-  let voti = 0;
-  for (const k of chiuse) voti += diario[k].voto;
 
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const out = ['# Storico G Work — ' + monthName(m), ''];
-
-  out.push('Giorni con attività: ' + days.length
-    + ' · giorni chiusi: ' + chiuse.length
-    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1).replace('.', ',') : ''));
+  const out = ['# Storico G Work — ' + monthName(m)];
 
   for (const k of days) {
     const d = isClosed(k) ? diario[k] : null;
@@ -973,9 +969,8 @@ function monthMarkdown(m) {
 
     out.push('', '---', '');
     out.push('## ' + cap(fmtLong.format(new Date(k + 'T00:00:00'))));
-    out.push('');
-    out.push((sv ? 'Sveglia ' + sv + ' · ' : '')
-      + (d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : 'Giornata non chiusa'));
+    const riga = [sv ? 'Sveglia ' + sv : '', d ? 'Voto ' + d.voto.toFixed(1).replace('.', ',') : ''].filter(Boolean).join(' · ');
+    if (riga) out.push('', riga);
 
     const c = d && String(d.commento || '').trim();
     if (c) out.push('', c);
@@ -6811,22 +6806,50 @@ function chiudiViste() {
 }
 function apriStorico() {
   apriVista('vistastorico', 'bStorico');
-  if (!stMese) stMese = monthKey(dayKey(today()));
+  if (!stMese) stMese = GWStorico.meseDi(dayKey(today()));
   /* si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
   stGiorni = new Set();
   stAperte = null;
-  caricaMese(stMese);
+  leggiPaginaStorico();
   paintStorico();
 }
 const chiudiStorico = chiudiViste;
 
 /* I giorni che lo Storico mostra: quelli con almeno un rapporto o con l'ora
-   vera della sveglia. Dal piu' recente. */
+   vera della sveglia, dal piu' recente. La pagina di un mese va a settimane
+   intere: la settimana a cavallo di due mesi sta tutta nel mese nuovo
+   (GWStorico.meseDi), cosi' non si spezza in due pagine. */
+/* i giorni della pagina del mese m: a settimane intere (GWStorico.meseDi) */
+function nellaPaginaStorico(m) { return k => GWStorico.meseDi(k) === m; }
 function giorniStorico(m) {
   const set = {};
-  for (const k of Object.keys(rapporti)) if (monthKey(k) === m && (rapporti[k] || []).length) set[k] = 1;
-  for (const k of Object.keys(sveglie))  if (monthKey(k) === m && oraSveglia(sveglie[k])) set[k] = 1;
+  const mio = nellaPaginaStorico(m);
+  for (const k of Object.keys(rapporti)) if (mio(k) && (rapporti[k] || []).length) set[k] = 1;
+  for (const k of Object.keys(sveglie))  if (mio(k) && oraSveglia(sveglie[k])) set[k] = 1;
   return Object.keys(set).sort().reverse();
+}
+
+/* Legge i mesi della pagina aperta (il mese e, se la prima settimana parte nel
+   mese prima, anche quello). All'avvio si leggono solo questo mese e quello
+   prima: per un mese lontano i giorni arrivano dopo, e la lista si ridisegna
+   da sola. Finche' non sono arrivati non si scrive «Nessun rapporto». */
+let stInArrivo = null;
+const firmaStorico = m => giorniStorico(m).map(k =>
+  k + ':' + (rapporti[k] || []).map(r => r.agg || r.ora || '').join(',') + ':' + (sveglie[k] || '')).join('|');
+function leggiPaginaStorico() {
+  const m = stMese, prima = firmaStorico(m);
+  stInArrivo = m;
+  const fine = () => {
+    if (stInArrivo === m) stInArrivo = null;
+    if (stMese !== m || !document.body.classList.contains('vistastorico')) return;
+    const ul = document.querySelector('#storicoVista .stsettimane');
+    if (!ul) return;
+    const dopo = firmaStorico(m);
+    if (dopo === prima && dopo) return;       /* niente di nuovo: la lista resta ferma sotto il dito */
+    if (!prima) stAperte = null;              /* era vuota: si apre la settimana piu' recente */
+    riempiSettimane(ul);
+  };
+  Promise.all(GWStorico.mesiPagina(m).map(caricaMese)).then(fine, fine);
 }
 
 /* Un giorno dello Storico: a sinistra «mer 16» e sotto la sveglia, a destra i
@@ -6877,7 +6900,7 @@ function paintStorico() {
     d.setMonth(d.getMonth() + n);
     stMese = monthKey(dayKey(d));
     stGiorni = new Set(); stAperte = null;
-    caricaMese(stMese); paintStorico();
+    leggiPaginaStorico(); paintStorico();
   };
   prec.addEventListener('click', () => sposta(-1));
   succ.addEventListener('click', () => sposta(1));
@@ -6906,8 +6929,39 @@ function paintStorico() {
   corpo.hidden = !!stCerca.trim();
   /* le settimane a tendina; dentro, i giorni con la sveglia e i rapporti a punti */
   const ul = el('div', 'stsettimane');
+  corpo.appendChild(ul);
+  const sc = el('button', 'btn piccolo stscarica', 'Scarica .md'); sc.type = 'button';
+  /* il file ha gli stessi giorni della pagina: le settimane intere */
+  sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese, nellaPaginaStorico(stMese)), 'text/markdown'));
+  corpo.appendChild(sc);
+  box.appendChild(corpo);
+  riempiSettimane(ul);
+  /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
+     possono restare aperti; la pagina non si sposta */
+  const tocca = ev => {
+    const li = ev.target.closest('li.stg[data-k]');
+    if (!li) return;
+    const k = li.dataset.k;
+    if (ev.target.closest('.stvai')) { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); vaiAlRapporto(); return; }
+    if (stGiorni.has(k)) stGiorni.delete(k); else stGiorni.add(k);
+    const nuovo = nodoGiornoStorico(k);
+    li.replaceWith(nuovo);
+    if (ev.type === 'keydown') nuovo.focus();
+  };
+  ul.addEventListener('click', tocca);
+  ul.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    if (ev.target.closest('.stvai') || !ev.target.matches('li.stg')) return;
+    ev.preventDefault();
+    tocca(ev);
+  });
+}
+/* Le settimane della pagina, dentro .stsettimane: si rifanno da sole quando
+   arriva un mese letto dopo, senza toccare la testata e la ricerca. */
+function riempiSettimane(ul) {
+  ul.textContent = '';
   const giorni = giorniStorico(stMese);
-  if (!giorni.length) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
+  if (!giorni.length && stInArrivo !== stMese) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
   if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(giorni[0])] : []);
   let lista = null, settPrima = null;
   for (const k of giorni) {
@@ -6924,32 +6978,18 @@ function paintStorico() {
     }
     lista.appendChild(nodoGiornoStorico(k));
   }
-  corpo.appendChild(ul);
-  if (giorni.length || storicoDays(stMese).length) {
-    const sc = el('button', 'btn piccolo stscarica', 'Scarica .md'); sc.type = 'button';
-    sc.addEventListener('click', () => download('G Work ' + stMese + '.md', monthMarkdown(stMese), 'text/markdown'));
-    corpo.appendChild(sc);
-  }
-  box.appendChild(corpo);
-  /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
-     possono restare aperti; la pagina non si sposta */
-  const tocca = ev => {
-    const li = ev.target.closest('li.stg[data-k]');
-    if (!li) return;
-    const k = li.dataset.k;
-    if (ev.target.closest('.stvai')) { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); return; }
-    if (stGiorni.has(k)) stGiorni.delete(k); else stGiorni.add(k);
-    const nuovo = nodoGiornoStorico(k);
-    li.replaceWith(nuovo);
-    if (ev.type === 'keydown') nuovo.focus();
-  };
-  ul.addEventListener('click', tocca);
-  ul.addEventListener('keydown', ev => {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev.target.closest('.stvai') || !ev.target.matches('li.stg')) return;
-    ev.preventDefault();
-    tocca(ev);
-  });
+  const sc = ul.parentNode && ul.parentNode.querySelector('.stscarica');
+  if (sc) sc.hidden = !(giorni.length || storicoDays(stMese, nellaPaginaStorico(stMese)).length);
+}
+/* Da «Apri la giornata»: un giorno che non e' oggi si apre sul primo blocco
+   con un rapporto (o in cima), non all'ora di adesso. */
+function vaiAlRapporto() {
+  if (viewKey === dayKey(today())) return;
+  const b = document.querySelector('#list .blk .blog');
+  if (!b) { window.scrollTo(0, 0); return; }
+  const testa = document.querySelector('.top');
+  const y = b.closest('.blk').getBoundingClientRect().top + window.scrollY - (testa ? testa.getBoundingClientRect().height : 0) - 8;
+  window.scrollTo(0, Math.max(0, y));
 }
 let stCerca = '';
 let stAperte = null;   /* le settimane aperte nello Storico */
@@ -6976,23 +7016,26 @@ function paintRisultati(box) {
   const q = stCerca.trim();
   if (!q) return;
   const da = dayKey(shift(today(), -365));
-  const l = GWStorico.cerca(rapporti, q, da);
+  const l = GWStorico.cerca(rapporti, q, da, nomeRapporto);
   box.appendChild(el('p', 'nota', l.length ? (l.length === 1 ? '1 rapporto trovato' : l.length + ' rapporti trovati') : 'Nessun rapporto con «' + q + '».'));
   const ul = el('ul', 'stlista');
   for (const h of l.slice(0, 200)) {
     const li = el('li', 'strisrow');
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
-    li.appendChild(el('small', 'ideameta', GWStorico.giornoBreve(h.k) + ' · ' + nomeRapporto(h.r, h.k)));
+    /* trovato nel nome della sessione o della scheda: la parola e' segnata li' */
+    const meta = el('small', 'ideameta', GWStorico.giornoBreve(h.k) + ' · ' + (h.nome ? '' : nomeRapporto(h.r, h.k)));
+    for (const p of h.nome || []) meta.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
+    li.appendChild(meta);
     const fr = el('span', 'ideariga');
     for (const p of h.pezzi) fr.appendChild(p.si ? el('mark', '', p.t) : document.createTextNode(p.t));
     li.appendChild(fr);
     const vai = () => {
       stCerca = '';
-      stMese = monthKey(h.k);
+      stMese = GWStorico.meseDi(h.k);
       stAperte = new Set([GWStorico.lunedi(h.k)]);
       stGiorni.add(h.k);
-      caricaMese(stMese);
+      leggiPaginaStorico();
       paintStorico();
       const g = Array.from(document.querySelectorAll('#storicoVista li.stg')).find(x => x.dataset.k === h.k);
       if (g) g.scrollIntoView({ block: 'center' });

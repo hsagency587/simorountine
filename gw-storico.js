@@ -30,14 +30,28 @@
       : d1.getDate() + ' ' + MESI[d1.getMonth()] + '–' + d2.getDate() + ' ' + MESI[d2.getMonth()];
   }
 
+  /* La pagina dello Storico in cui sta un giorno: il mese della domenica della
+     sua settimana. Cosi' la settimana a cavallo di due mesi sta tutta nel
+     mese nuovo («30 nov–6 dic» in dicembre), mai spezzata. */
+  const meseDi = k => domenica(k).slice(0, 7);
+  /* I mesi da leggere per la pagina m: m e, se il giorno 1 non e' lunedi',
+     anche il mese prima (la prima settimana parte li'). */
+  function mesiPagina(m) {
+    const p = lunedi(m + '-01').slice(0, 7);
+    return p === m ? [m] : [p, m];
+  }
+
   /* «mer 16 dic» */
   const giornoBreve = k => { const d = daChiave(k); return GIORNI[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()]; };
 
-  /* Cerca nei rapporti: nei punti, nella nota del workout, nel testo e nei
-     nomi delle cose fatte. rapporti: { giorno: [rapporto] }. Torna
-     [{ k, r, dove, pezzi }] dal piu' recente; pezzi = la riga trovata divisa
-     per evidenziare la parola: [{ t, si:bool }]. */
-  function cerca(rapporti, testo, da) {
+  /* Cerca nei rapporti: nei punti, nella nota del workout, nel testo, nei
+     nomi delle cose fatte; poi nel nome della scheda del workout e nel nome
+     della sessione (nomeDi(r, k), se c'e'). rapporti: { giorno: [rapporto] }.
+     Torna [{ k, r, dove, pezzi, nome? }] dal piu' recente; pezzi = la riga
+     trovata divisa per evidenziare la parola: [{ t, si:bool }]. Trovato nel
+     nome ('scheda', 'nome'): pezzi = il primo punto, senza segni, e nome = il
+     nome in pezzi con la parola segnata. */
+  function cerca(rapporti, testo, da, nomeDi) {
     const q = norma(testo).trim();
     if (!q) return [];
     const out = [];
@@ -50,7 +64,13 @@
         if (r.testo) righe.push({ dove: 'testo', t: String(r.testo) });
         for (const f of r.fatto || []) righe.push({ dove: 'fatto', t: f.nome + (f.q && f.q > 1 ? ' ' + f.q : '') });
         const hit = righe.find(f => norma(f.t).indexOf(q) >= 0);
-        if (hit) out.push({ k: k, r: r, dove: hit.dove, pezzi: evidenzia(hit.t, q) });
+        if (hit) { out.push({ k: k, r: r, dove: hit.dove, pezzi: evidenzia(hit.t, q) }); continue; }
+        /* nel nome: della scheda del workout, o della sessione */
+        const nomi = [];
+        if (r.workout && r.workout.scheda) nomi.push({ dove: 'scheda', t: String(r.workout.scheda) });
+        if (typeof nomeDi === 'function') { const n = nomeDi(r, k); if (n) nomi.push({ dove: 'nome', t: String(n) }); }
+        const hn = nomi.find(f => norma(f.t).indexOf(q) >= 0);
+        if (hn) out.push({ k: k, r: r, dove: hn.dove, pezzi: [{ t: righe.length ? righe[0].t : hn.t, si: false }], nome: evidenzia(hn.t, q) });
       }
     }
     return out;
@@ -73,7 +93,7 @@
     return out;
   }
 
-  const GWStorico = { norma, lunedi, domenica, titolo, giornoBreve, cerca, evidenzia };
+  const GWStorico = { norma, lunedi, domenica, titolo, meseDi, mesiPagina, giornoBreve, cerca, evidenzia };
   root.GWStorico = GWStorico;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWStorico;
 })(typeof window !== 'undefined' ? window : globalThis);
