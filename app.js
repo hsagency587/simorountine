@@ -832,7 +832,9 @@ function childrenOf(k) {
   const sess = sessioneDelPosto(k);
   return g.map((evs, i) => evs
     .concat(t[i].map(x => ({ id: chiaveTask(x, sess[i]), task: x })))
-    .concat(m.filter(x => gwsDi(x.gws).indexOf(sess[i]) >= 0)
+    /* una mancata che e' di nuovo nel blocco (rimessa a mano, o nominata in un
+       rapporto dopo) non si mostra: sarebbe la stessa task detta due volte */
+    .concat(m.filter(x => gwsDi(x.gws).indexOf(sess[i]) >= 0 && !t[i].some(y => y.id === x.id))
              .map((x, n) => ({ id: 'mancata:' + k + ':' + i + ':' + n, mancata: x }))));
 }
 
@@ -2157,9 +2159,15 @@ function spuntaTask(id, g, k) {
   if (!x || !isEditable(k)) return;
   const key = chiaveTask(x, g);
   const on = !dayChecks(k)[key];
+  const qf = x.qFatto;
   setCheck(k, key, on);
+  if (!on && qf) { delete x.qFatto; touch(); }
   render(); paintDrawer();
-  mostraUndo((on ? 'Fatta: ' : 'Riaperta: ') + x.nome, () => { setCheck(k, key, !on); render(); paintDrawer(); });
+  mostraUndo((on ? 'Fatta: ' : 'Riaperta: ') + x.nome, () => {
+    setCheck(k, key, !on);
+    if (!on && qf) { x.qFatto = qf; touch(); }
+    render(); paintDrawer();
+  });
 }
 
 /* Un blocco saltato oggi: un tocco lo rimette. */
@@ -5588,15 +5596,15 @@ const dlgSes = (() => {
   pt.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
   pt.appendChild(nodo('div', 'sesred', 'sesRed'));
 
-  /* la nota: testo fisso, piccolo. Si scrive solo col tasto Modifica. */
+  /* la nota: testo fisso, piccolo, con la matita sulla stessa riga. Si scrive
+     solo col tasto Modifica. */
   const nh = el('div', 'sesnota-head');
-  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', ''));
+  nh.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', '✎');
   ne.setAttribute('aria-label', 'Modifica la nota');
   ne.type = 'button';
   nh.appendChild(ne);
   pt.appendChild(nh);
-  pt.appendChild(nodo('p', 'sesnota-testo', 'sesNotaTesto'));
   const ta = nodo('textarea', 'commento', 'sesNota');
   ta.rows = 4;
   ta.maxLength = 4000;
@@ -5673,14 +5681,15 @@ function logRoutine(testo) {
 
 /* Le righe di task dentro la sessione: come nel blocco, piu' [−] q [+] e ⋯.
    Se il fatto e' diverso dal previsto, a sinistra dei bottoni c'e' «40/»:
-   il numero fatto; cambiare il previsto a mano lo toglie. */
+   il numero fatto; cambiare il previsto a mano lo toglie. Una task senza
+   previsto col numero fatto dal rapporto («Follow up 3») lo tiene, come nel blocco. */
 function rigaTaskSes(e, k, g, fatta, freccia, ro) {
   const li = rigaTask(e, k, g, fatta, freccia, ro);
   li.classList.add('trs');
   const x = e.task;
   const vecchio = li.querySelector('.tq');
   const diverso = !!(x.qFatto && x.q && x.qFatto !== x.q);
-  if (vecchio && !(diverso && ro)) vecchio.remove();
+  if (vecchio && !(diverso && ro) && !(x.qFatto && !x.q)) vecchio.remove();
   const fr = li.querySelector('.tfr');
   if (diverso && ro) { /* resta «40/20», come nel blocco */ }
   else if (x.q && !ro) {
@@ -5817,10 +5826,26 @@ function paintScheda(ul, esercizi) {
   }
 }
 
+/* Il testo scritto nel campo del rapporto e non salvato: uno per sessione
+   (giorno|sessione), cosi' non finisce nel rapporto di un'altra. */
+const bozzeRap = {};
+/* Un rapporto scritto che il modello non ha salvato (niente rete, una
+   domanda): il testo torna nel campo della sua sessione, non si perde. */
+function rimettiBozzaRap(chiave, testo) {
+  if (!chiave || !testo) return;
+  const ta = $('sesRapTesto');
+  if (ta.dataset.k === chiave) {
+    ta.value = ta.value.trim() ? testo + '\n' + ta.value : testo;
+    bozzeRap[chiave] = ta.value;
+    paintRapScrivi();
+  } else bozzeRap[chiave] = bozzeRap[chiave] ? testo + '\n' + bozzeRap[chiave] : testo;
+}
+
 /* La linguetta Rapporto, uguale per la sessione e per il workout: i punti di
    tutti i rapporti della sessione (dal piu' vecchio, una linea sottile fra uno
-   e l'altro), le task tornate nella Raccolta in una riga, la scheda del
-   workout, e in fondo il campo col microfono. */
+   e l'altro), le task tornate nella Raccolta in una riga (solo quelle che lo
+   sono ancora e che nessun punto nomina gia'), la scheda del workout, e in
+   fondo il campo col microfono. */
 function paintRapporto(t, evs, c) {
   const k = viewKey;
   const ro = !isEditable(k);
@@ -5833,8 +5858,14 @@ function paintRapporto(t, evs, c) {
   });
   pu.hidden = !pu.children.length;
 
+  const ancora = new Set((evs || []).filter(e => e.mancata).map(e => e.mancata.nome));
+  const detto = Array.from(pu.children).map(li => GWRegistro.norma(li.textContent));
   const tolte = [];
-  for (const rp of tutti) for (const n of rp.tolte || []) if (tolte.indexOf(n) < 0) tolte.push(n);
+  for (const rp of tutti) for (const n of rp.tolte || []) {
+    if (tolte.indexOf(n) >= 0 || !ancora.has(n)) continue;
+    if (detto.some(p => p.indexOf(GWRegistro.norma(n)) >= 0)) continue;
+    tolte.push(n);
+  }
   $('sesRapTolte').textContent = tolte.length ? 'Tornate nella Raccolta: ' + tolte.join(', ') : '';
   $('sesRapTolte').hidden = !tolte.length;
 
@@ -5849,6 +5880,10 @@ function paintRapporto(t, evs, c) {
 
   $('sesRapVuoto').hidden = !(ro && !tutti.length);
   $('sesRapScrivi').hidden = ro;
+  /* il campo: ogni sessione ha la sua bozza */
+  const ta = $('sesRapTesto');
+  const chiave = k + '|' + t.id;
+  if (ta.dataset.k !== chiave) { ta.dataset.k = chiave; ta.value = bozzeRap[chiave] || ''; }
   paintRapScrivi();
 }
 
@@ -5877,10 +5912,14 @@ function salvaRapporto() {
   const i = routineFor(k).findIndex(t => t.id === id);
   if (i < 0) return;
   const t = routineFor(k)[i];
+  /* il campo si svuota subito; se il modello poi non salva (niente rete, una
+     domanda), il testo torna nel campo: rimettiBozzaRap */
+  const chiave = k + '|' + id;
   ta.value = '';
+  delete bozzeRap[chiave];
   paintRapScrivi();
-  if (t.slot != null && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot); return; }
-  if (typeof rapportoScritto === 'function' && rapportoScritto(testo)) return;
+  if (t.slot != null && typeof salvaRapportoWorkout === 'function') { salvaRapportoWorkout(testo, k, t.slot, chiave); return; }
+  if (typeof rapportoScritto === 'function' && rapportoScritto(testo, chiave)) return;
   const evs = childrenOf(k)[i] || [];
   const ora = new Date().toISOString();
   const r = { id: 'r' + Date.now().toString(36), tappe: [id], ora: ora,
@@ -5898,7 +5937,11 @@ function salvaRapporto() {
     render();
   });
 }
-$('sesRapTesto').addEventListener('input', paintRapScrivi);
+$('sesRapTesto').addEventListener('input', () => {
+  const ta = $('sesRapTesto');
+  if (ta.dataset.k) { if (ta.value.trim()) bozzeRap[ta.dataset.k] = ta.value; else delete bozzeRap[ta.dataset.k]; }
+  paintRapScrivi();
+});
 $('sesRapTesto').addEventListener('keydown', ev => {
   if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
   ev.preventDefault();
@@ -5929,10 +5972,12 @@ $('sesNotaEdit').addEventListener('click', () => {
 /* La sessione: sul telefono chiuso una finestra (showModal), sul telefono
    aperto il pannello a destra (show, non blocca la pagina). */
 function openSessione(id, pag) {
-  const cambia = sesId !== id;
+  const cambia = sesId !== id || !sesScelta;
   sesId = id;
   sesScelta = true;
-  if (cambia || pag) sesPag = pag === 'rapporto' ? 'r' : 't';
+  /* senza una linguetta chiesta: il blocco che ha gia' un rapporto si apre sul
+     rapporto (si legge con un tocco in qualunque punto), gli altri sulle task */
+  if (cambia || pag) sesPag = pag ? (pag === 'rapporto' ? 'r' : 't') : (rapportiDi(viewKey, id).length ? 'r' : 't');
   paintNotaModo(false);
   if (nelPannello()) { mostraPannello('s'); render(); return; }
   paintSessione();

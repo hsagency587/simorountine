@@ -354,7 +354,9 @@ function eseguiAzione(a, f, frase) {
       const ora = new Date().toISOString();
       const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid), ora: ora,
                   previsto: esito.previsto, fatto: esito.fatto, testo: frase, agg: ora, voce: true };
-      const punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
+      let punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
+      /* senza i punti del modello: le cose fatte, una per riga (non la frase dettata, grezza) */
+      if (!punti.length) punti = esito.fatto.map(v => v.nome + (v.q > 1 ? ' ' + v.q : '')).slice(0, GWRegistro.MAX_PUNTI);
       if (punti.length) r.punti = punti;
       if (esito.tolte.length) r.tolte = esito.tolte;
       rapporti[k] = (rapporti[k] || []).concat([r]);
@@ -407,7 +409,8 @@ function eseguiAzione(a, f, frase) {
    - una cosa fatta che non e' una task diventa una task nuova, spuntata;
    - le task del blocco non nominate e non ancora fatte escono: tornano nella
      Raccolta e il giorno le ricorda come mancate (riga grigia; domani sono fra
-     le «rimaste ieri»).
+     le «rimaste ieri»). Se un rapporto dopo le nomina, rientrano e non sono
+     piu' mancate.
    Un giorno chiuso alle spunte non cambia: resta solo il registro.
    Un blocco senza task (una routine, un pasto) non ne prende: li' il rapporto
    non crea, non sposta e non toglie niente; restano le cose fatte e i punti.
@@ -437,6 +440,14 @@ function rapportoNelBlocco(k, bl, a, f) {
       const dentro = nel.find(o => o.x.id === x.id);
       let g = dentro ? dentro.g : g0;
       if (!dentro) mettiIn(x, { k: k, g: g0, nome: casa.nome });
+      /* era tornata nella Raccolta con un rapporto di prima e adesso e' fatta:
+         il giorno non la ricorda piu' come mancata */
+      if ((mancate[k] || []).some(m => m.id === x.id)) {
+        if (!(k in f.man)) f.man[k] = copia(mancate[k] || null);
+        mancate[k] = mancate[k].filter(m => m.id !== x.id);
+        if (!mancate[k].length) delete mancate[k];
+        writeStore(MANCATE_KEY, mancate);
+      }
       if (q) x.qFatto = q; else delete x.qFatto;
       setCheck(k, chiaveTask(x, g), true);
     } else {
@@ -852,15 +863,18 @@ function avviaMicSessione() {
 }
 
 /* Il rapporto scritto nella sessione, con le chiavi: va al modello come il
-   dettato. Senza chiavi torna false e resta il rapporto semplice. */
-function rapportoScritto(testo) {
+   dettato. Senza chiavi torna false e resta il rapporto semplice. Se non va
+   a buon fine (niente rete, una domanda) il testo torna nel campo di quella
+   sessione (chiave: giorno|sessione), non si perde. */
+function rapportoScritto(testo, chiave) {
   if (!leggiLS(ANTH_KEY)) return false;
   const s = sessioneAperta();
   if (!s) return false;
   scritti++; paintMic();
   eseguiFrase(testo, 'scritto', { sessione: s }).then(r => {
-    if (r.stato === 'errore') mostraUndo('Rapporto non eseguito (' + spiegaErrore(r.errore) + ').', null, null, 8000);
-  }).finally(() => { scritti--; paintMic(); });
+    if (r.stato === 'errore') mostraUndo('Rapporto non salvato (' + spiegaErrore(r.errore) + '): il testo resta nel campo.', null, null, 8000);
+    if (r.stato !== 'ok') rimettiBozzaRap(chiave, testo);
+  }, () => rimettiBozzaRap(chiave, testo)).finally(() => { scritti--; paintMic(); });
   return true;
 }
 

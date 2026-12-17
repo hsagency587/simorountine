@@ -160,14 +160,16 @@ function nuovoRapportoWorkout(k, b, campi, frase) {
 }
 
 /* Scritto a mano nel rapporto del workout (salvaRapporto in app.js): con le
-   chiavi lo capisce il modello come un dettato; senza, resta come nota. */
-function salvaRapportoWorkout(testo, k, slot) {
+   chiavi lo capisce il modello come un dettato; senza, resta come nota. Se
+   non va a buon fine il testo torna nel campo (chiave: giorno|sessione). */
+function salvaRapportoWorkout(testo, k, slot, chiave) {
   if (leggiLS(ANTH_KEY)) {
     scritti++; paintMic();
     eseguiFrase(testo, 'workout:' + k + ':' + slot).then(r => {
-      if (r.stato === 'errore') mostraUndo('Rapporto non capito (' + spiegaErrore(r.errore) + ')', null, null, 8000);
+      if (r.stato === 'errore') mostraUndo('Rapporto non salvato (' + spiegaErrore(r.errore) + '): il testo resta nel campo.', null, null, 8000);
+      if (r.stato !== 'ok') rimettiBozzaRap(chiave, testo);
       render();
-    }).finally(() => { scritti--; paintMic(); });
+    }, () => rimettiBozzaRap(chiave, testo)).finally(() => { scritti--; paintMic(); });
     return;
   }
   const b = blocchiDi(k).find(x => x.slot === slot);
