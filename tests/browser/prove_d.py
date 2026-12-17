@@ -646,6 +646,32 @@ with sync_playwright() as p:
       return g ? [g.querySelector('.stdata').textContent, [...g.querySelectorAll('.strappn')].map(x => x.textContent), [...g.querySelectorAll('.rappunti li')].map(x => x.textContent)] : null; })()''')
     controlla(solo == ['dom 13', ['Workout 1'], ['Fatto']],
               'un giorno col solo workout segnato fatto e\' nello Storico (domenica 13; senza scheda nel piano resta il nome del blocco): ' + json.dumps(solo))
+    # telefono aperto (884): i giorni della settimana in due pile; aprire un giorno sposta solo quelli sotto di lui, nessun vuoto sotto il giorno corto
+    pg.evaluate('''(() => { const k = dayKey(today()); rapporti[k] = rapporti[k].slice(0, 1); writeStore(RAPPORTI_KEY, rapporti); })()''')
+    pg.set_viewport_size({'width': 884, 'height': 1000})
+    pg.click('#bOggi')
+    pg.wait_for_timeout(300)
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
+    pile = lambda: pg.evaluate('''(() => { const d = document.querySelector('#storicoVista .stsettd'); const c = d.querySelector('.stcol');
+      const r = g => { const b = g.getBoundingClientRect(); return [g.dataset.k.slice(8), Math.round(b.left), Math.round(b.top), Math.round(b.bottom)]; };
+      return { pile: [...c.querySelectorAll('.stlista')].map(u => [...u.querySelectorAll('.stg')].map(r)), ordine: [...d.querySelectorAll('.stg')].map(g => g.dataset.k.slice(8)) }; })()''')
+    p0 = pile()
+    sx, dx = p0['pile'][0], p0['pile'][1]
+    controlla(p0['ordine'] == ['16', '15', '14'] and [g[0] for g in sx] == ['16', '15'] and [g[0] for g in dx] == ['14'] and dx[0][1] > sx[0][1] + 300 and dx[0][2] == sx[0][2],
+              'a 884 la settimana ha due pile: a sinistra mer 16 e mar 15, a destra lun 14, alla stessa altezza: ' + json.dumps(p0['pile']))
+    controlla(sx[1][2] == sx[0][3], 'sotto il giorno corto (mer 16, %d px) non resta un vuoto: mar 15 comincia subito sotto' % (sx[0][3] - sx[0][2]))
+    pg.click('#storicoVista .stg[data-k="%s"] .stdata' % OGGI)
+    pg.wait_for_timeout(300)
+    p1 = pile()
+    controlla(p1['pile'][1][0][2] == dx[0][2] and p1['pile'][0][1][2] > sx[1][2] and p1['pile'][0][0][2] == sx[0][2],
+              'aperto mer 16, si sposta solo mar 15 sotto di lui; lun 14 nell\'altra pila resta fermo: ' + json.dumps(p1['pile']))
+    pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-884.png'))
+    pg.set_viewport_size({'width': 412, 'height': 915})
+    pg.wait_for_timeout(300)
+    p2 = pile()
+    controlla(all(g[1] == p2['pile'][0][0][1] for u in p2['pile'] for g in u) and p2['pile'][1][0][2] == p2['pile'][0][1][3],
+              'a 412 le due pile stanno una sotto l\'altra, in ordine: ' + json.dumps(p2['pile']))
     pg.click('#bOggi')
     pg.wait_for_timeout(200)
     # da lunedi' 28 dicembre lo Storico si apre su dicembre, con la settimana «28 dic–3 gen» (prima: «Gennaio 2027»)
