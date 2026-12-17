@@ -115,8 +115,7 @@ function paintIdee() {
   const det = el('div', 'stdet ideadet');
   if (ideaAperta) paintIdea(det, ideaDi(ideaAperta));
   else if (!tutte.length) det.appendChild(el('p', 'nota', 'Nessuna idea. Detta col microfono, o «+ Scrivi».'));
-  /* «Tocca un'idea…» solo sul telefono aperto, dove riempie la colonna di destra */
-  else if (!stretto) det.appendChild(el('p', 'nota', 'Tocca un\'idea per aprirla.'));
+  /* niente scritta al suo posto («Tocca un'idea per aprirla.»): la colonna resta vuota */
   else det.hidden = true;
   corpo.appendChild(det);
   box.appendChild(corpo);
@@ -234,6 +233,7 @@ function puntoInTask(id, pid, bottone) {
     const i = ideaDi(id);
     const p = i && (i.punti || []).find(x => x.id === pid);
     if (!p) return;
+    const era = v === 'o' ? sessioneFatta(dove) : null;
     const x = nuovaTask(p.testo.slice(0, 120), v === 'o' ? dove.k : null, v === 'o' ? dove.g : null);
     if (!x) return;
     const y = copia(i);
@@ -250,9 +250,19 @@ function puntoInTask(id, pid, bottone) {
       z.agg = new Date().toISOString();
       idee[id] = z;
       segnaIdea(id);
+      if (era) setCheck(dove.k, era, true);
       touch(); render(); paintDrawer(); paintIdee();
     });
   });
+}
+
+/* La sessione di quel blocco e' gia' segnata fatta? Torna il suo id, o null.
+   Una task messa li' la riapre (riapriSessione): «Annulla» toglie la task e
+   deve rimettere anche quella spunta. dove: { k, g } di bloccoAdesso. */
+function sessioneFatta(dove) {
+  if (!dove) return null;
+  const t = routineFor(dove.k).find(r => r.gws === dove.g);
+  return t && dayChecks(dove.k)[t.id] ? t.id : null;
 }
 
 /* L'idea intera diventa una task: il titolo e' il nome, il testo la
@@ -262,12 +272,14 @@ function ideaInTask(id, bottone) {
   const voci = [{ k: 'r', lab: 'Raccolta' }];
   if (dove) voci.push({ k: 'o', lab: 'Oggi · ' + dove.nome });
   apriTendina(bottone, voci, v => {
+    const era = v === 'o' ? sessioneFatta(dove) : null;
     const r = ideaDiventaTask(id, v === 'o' ? dove : null);
     if (!r) return;
     render(); paintDrawer(); paintIdee();
     mostraUndo('Task: ' + r.x.nome + (v === 'o' ? ' in ' + dove.nome : ' nella Raccolta'), () => {
       tstore.tasks = tstore.tasks.filter(t => t.id !== r.x.id);
       rimettiIdea(id, r.prima);
+      if (era) setCheck(dove.k, era, true);
       touch(); render(); paintDrawer(); paintIdee();
     });
   });

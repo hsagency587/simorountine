@@ -1867,6 +1867,7 @@ body.trascina .barra{visibility:hidden}
 /* il blocco corto: titolo · prima task · 0/2 · ora */
 .bsep{flex:0 0 auto;opacity:.6;font-size:12px}
 .bprima{flex:1 1 0;min-width:0;font-size:12px}
+.bprima::before{content:"· ";opacity:.6}
 .bvuoto{flex:1 1 0}
 .blk.corta .bi{flex:1 1 0;min-width:0}
 .blk.corta .bn,.blk.corta .bt{flex:0 0 auto}

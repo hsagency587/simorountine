@@ -1475,7 +1475,8 @@ function rigaCorta(row, x, k, tb, end, stretta) {
   const tot = tb.n, fatte = tb.fatte.length;
   if (tot && !stretta) {
     if (tb.da.length) {
-      row.appendChild(el('span', 'bsep', '·'));
+      /* il «·» davanti e' della task stessa (.bprima::before): quando la
+         task non ha posto sparisce anche lui, non resta da solo */
       const n = el('span', 'tnome bprima', tb.da[0].task.nome);
       n.dataset.az = 'apri';
       n.dataset.task = tb.da[0].task.id;
