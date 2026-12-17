@@ -942,8 +942,9 @@ function workoutFatti(k) {
 /* I rapporti di un giorno come si leggono nello Storico e in «Scarica .md»:
    in ordine d'ora, quelli con lo stesso nome (due rapporti della stessa
    sessione) insieme, con i punti in fila. In fondo i workout segnati fatti
-   senza un rapporto: il nome della scheda e «Fatto» (Simone: «se mi sono
-   allenato e cosa ho fatto»). [{ nome, punti, scheda }] */
+   senza un rapporto: il nome della scheda e, sulla stessa riga, «fatto»
+   (Simone: «se mi sono allenato e cosa ho fatto»).
+   [{ nome, punti, scheda, fatto }] */
 function rapportiDelGiorno(k) {
   const gruppi = [];
   const rps = (rapporti[k] || []).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
@@ -956,7 +957,7 @@ function rapportiDelGiorno(k) {
   }
   for (const w of workoutFatti(k)) {
     if (rps.some(rp => (rp.tappe || []).indexOf(w.id) >= 0) || gruppi.some(g => g.nome === w.nome)) continue;
-    gruppi.push({ nome: w.nome, punti: ['Fatto'], scheda: null });
+    gruppi.push({ nome: w.nome, punti: [], scheda: null, fatto: true });
   }
   return gruppi;
 }
@@ -991,7 +992,7 @@ function monthMarkdown(m, suo) {
     if (c) out.push('', c);
 
     for (const g of rapportiDelGiorno(k)) {
-      out.push('', '### ' + g.nome);
+      out.push('', '### ' + g.nome + (g.fatto ? ' · fatto' : ''));
       for (const p of g.punti) out.push('- ' + p);
       const es = (g.scheda || []).filter(e => e && e.nome);
       if (es.length) out.push('', 'Scheda: ' + es.map(e => e.nome + (e.q ? ' ' + e.q : '')).join(' · '));
@@ -6907,7 +6908,9 @@ function leggiPaginaStorico() {
 }
 
 /* Un giorno dello Storico: a sinistra «mer 16» e sotto la sveglia, a destra i
-   rapporti a punti. Allargato: anche la scheda del workout e «Apri la giornata». */
+   rapporti a punti (il workout solo segnato fatto: «Gambe · fatto», una riga).
+   Allargato: anche la scheda del workout e, in una striscia in fondo, «Apri
+   la giornata». */
 function nodoGiornoStorico(k) {
   const aperto = stGiorni.has(k);
   const d = new Date(k + 'T00:00:00');
@@ -6923,7 +6926,9 @@ function nodoGiornoStorico(k) {
   const rr = el('div', 'strapp');
   for (const g of rapportiDelGiorno(k)) {
     const blocco = el('div', 'strapp1');
-    blocco.appendChild(el('b', 'strappn', g.nome));
+    const nome = el('b', 'strappn', g.nome);
+    if (g.fatto) nome.appendChild(el('span', 'strappf', ' · fatto'));
+    blocco.appendChild(nome);
     if (g.punti.length) {
       const pu = el('ul', 'rappunti');
       for (const p of g.punti) pu.appendChild(el('li', null, p));
@@ -6933,9 +6938,14 @@ function nodoGiornoStorico(k) {
     rr.appendChild(blocco);
   }
   if (aperto) {
+    /* il bottone sta in una striscia piena, larga quanto i rapporti: in un
+       giorno lungo resta a vista sopra la barra in basso senza galleggiare
+       sul testo dei punti */
+    const piede = el('div', 'stpiede');
     const vai = el('button', 'btn piccolo stvai', 'Apri la giornata');
     vai.type = 'button';
-    rr.appendChild(vai);
+    piede.appendChild(vai);
+    rr.appendChild(piede);
   }
   li.appendChild(rr);
   return li;
@@ -6991,7 +7001,9 @@ function paintStorico() {
   box.appendChild(corpo);
   riempiSettimane(ul);
   /* un tocco allarga il giorno sul posto, un secondo lo richiude; piu' giorni
-     possono restare aperti; la pagina non si sposta */
+     possono restare aperti; la pagina non si sposta (overflow-anchor:none su
+     .stsettimane: se no Chrome la sposta quando la cima del giorno e' sopra
+     lo schermo) */
   const tocca = ev => {
     const li = ev.target.closest('li.stg[data-k]');
     if (!li) return;
@@ -7011,7 +7023,8 @@ function paintStorico() {
   });
 }
 /* Quanto e' alto, piu' o meno, un giorno chiuso dello Storico (px): il nome di
-   ogni rapporto 18 + 6 di stacco, ogni punto 19, 12 di margine; almeno 48.
+   ogni rapporto 18 + 6 di stacco, ogni punto 19, 12 di margine; almeno 48
+   (il workout solo segnato fatto e' una riga: 24).
    Serve solo a dividere la settimana in due pile alte uguali. */
 function stimaGiornoStorico(k) {
   return Math.max(48, rapportiDelGiorno(k).reduce((s, g) => s + 24 + 19 * g.punti.length, 12));

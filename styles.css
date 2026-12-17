@@ -1972,8 +1972,10 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .stcima .nav{flex:0 0 auto;width:36px;height:36px}
 .stcima .sttit{flex:0 0 auto;font-size:15px;font-weight:700;white-space:nowrap;text-align:left}
 .stcima .cercaidee{flex:1 1 0;min-width:0;width:auto;margin:0 0 0 4px;min-height:36px;height:36px}
-/* le settimane a tendina */
-.stsettimane{margin-top:8px}
+/* le settimane a tendina. Quando un giorno si allarga la pagina resta ferma
+   sotto il dito: senza overflow-anchor:none Chrome la sposta se la cima del
+   giorno e' sopra lo schermo */
+.stsettimane{margin-top:8px;overflow-anchor:none}
 .stsettimane > .nota{margin:var(--s3) 6px}
 .stsettd{border-bottom:1px solid var(--line)}
 /* la tendina resta fissa sotto la barra in alto (52 px nello Storico) mentre
@@ -1995,12 +1997,17 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .stsv{display:block;font-size:11.5px;font-weight:400;line-height:15px;color:var(--muted)}
 .strapp{display:flex;flex-direction:column;gap:6px;min-width:0}
 .strappn{display:block;font-size:13px;font-weight:700;line-height:18px;color:var(--text)}
+/* il workout solo segnato fatto: «Gambe · fatto», una riga sola */
+.strappf{color:var(--muted);font-weight:400}
 .stg .rappunti{padding-left:16px;font-size:13.5px;line-height:19px;color:var(--text-2)}
 .stg .rapscheda{margin-top:4px}
-/* in un giorno lungo il bottone resta a vista, sopra la barra in basso, finche'
-   non si arriva in fondo al giorno: li' sta al suo posto. A destra, dove le
-   righe corte dei punti non arrivano */
-.stvai{align-self:flex-end;flex:0 0 auto;position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
+/* «Apri la giornata» sta in una striscia piena (il fondo del giorno aperto),
+   larga quanto i rapporti, come il piede «Segna fatto» della sessione: in un
+   giorno lungo resta a vista sopra la barra in basso finche' non si arriva
+   in fondo al giorno, e i punti le passano sotto, mai sotto il solo bottone */
+.stpiede{position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;
+  margin:0 -6px -6px;padding:6px;background:var(--surface-2);border-top:1px solid var(--line)}
+.stvai{flex:0 0 auto}
 /* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
 .stg.on .stvai{background:var(--surface)}
 .stscarica{display:block;margin:12px 6px 0}
