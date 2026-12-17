@@ -6993,21 +6993,37 @@ function riempiSettimane(ul) {
   const giorni = giorniStorico(stMese);
   if (!giorni.length && stInArrivo !== stMese) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
   if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(giorni[0])] : []);
-  let lista = null, settPrima = null;
+  /* i giorni di una settimana stanno in due pile: la prima meta' (i piu'
+     recenti) e gli altri. Sul telefono chiuso le pile sono una sotto l'altra;
+     aperto (da 680 px) una accanto all'altra: aprire un giorno sposta solo
+     quelli sotto di lui, e sotto un giorno corto non resta un vuoto */
+  let sett = null, settPrima = null;
+  const chiudi = () => {
+    if (!sett) return;
+    const meta = Math.ceil(sett.giorni.length / 2);
+    for (const pila of [sett.giorni.slice(0, meta), sett.giorni.slice(meta)]) {
+      if (!pila.length) continue;
+      const lista = el('ul', 'stlista');
+      for (const k of pila) lista.appendChild(nodoGiornoStorico(k));
+      sett.col.appendChild(lista);
+    }
+  };
   for (const k of giorni) {
     const lun = GWStorico.lunedi(k);
     if (lun !== settPrima) {
+      chiudi();
       settPrima = lun;
       const sd = el('details', 'stsettd');
       sd.open = stAperte.has(lun);
       sd.addEventListener('toggle', () => { if (sd.open) stAperte.add(lun); else stAperte.delete(lun); });
       sd.appendChild(el('summary', 'stsettt', GWStorico.titolo(lun)));
-      lista = el('ul', 'stlista');
-      sd.appendChild(lista);
+      sett = { col: el('div', 'stcol'), giorni: [] };
+      sd.appendChild(sett.col);
       ul.appendChild(sd);
     }
-    lista.appendChild(nodoGiornoStorico(k));
+    sett.giorni.push(k);
   }
+  chiudi();
   const sc = ul.parentNode && ul.parentNode.querySelector('.stscarica');
   if (sc) sc.hidden = !(giorni.length || storicoDays(stMese, nellaPaginaStorico(stMese)).length);
 }

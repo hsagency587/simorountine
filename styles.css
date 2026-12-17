@@ -2028,10 +2028,12 @@ body.conpannello .statobox{max-width:calc(100vw - var(--pan) - 24px)}
   /* Idee e Storie: l'elenco a sinistra, l'idea o la storia aperta a destra */
   #ideeVista .stcorpo,#storieVista .stcorpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
   .stdet{position:sticky;top:120px;border-left:1px solid var(--line)}
-  /* lo Storico: i giorni su due colonne dentro la settimana */
-  /* lo stacco fra le colonne sta dentro il giorno di sinistra: la linea sopra i giorni resta continua */
-  .stsettd > .stlista{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:0;align-items:start}
-  .stsettd > .stlista > .stg:nth-child(odd){padding-right:14px}
+  /* lo Storico: i giorni su due colonne dentro la settimana. Ogni colonna e'
+     una pila (a sinistra i giorni piu' recenti, a destra gli altri): si legge
+     dall'alto in basso, e sotto un giorno corto non resta un vuoto */
+  /* lo stacco fra le colonne sta dentro i giorni di sinistra: la linea sopra i giorni resta continua */
+  .stsettd > .stcol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:0;align-items:start}
+  .stsettd > .stcol > .stlista:first-child > .stg{padding-right:14px}
 }
 /* nel pannello a destra: il campo del rapporto, il microfono e «Segna fatto»
    stanno in fondo, vicino al pollice */
