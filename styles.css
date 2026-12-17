@@ -186,8 +186,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 .pct{font-size:15px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .sep{opacity:.4}
 .act{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.streak{flex:0 0 auto;font-variant-numeric:tabular-nums}
-.streak.hot{color:var(--accent);font-weight:600}
 
 /* ---------- elenco ---------- */
 
@@ -1311,9 +1309,10 @@ button.tendina:active{background-color:var(--line)}
 .cx.cev.alarm .ctime{color:var(--danger)}
 .cx.ctask.fatta .cttl{text-decoration:line-through;opacity:.6}
 .cx.mancata{opacity:.55}
+/* la nota: righe da 16 px (NOTA_PX in app.js), solo intere; a filo col titolo */
 .bnota{
-  flex:0 0 auto;margin:2px 0 0;
-  font-size:12px;line-height:1.35;opacity:.8;
+  flex:0 0 auto;margin:2px 0 0;padding-left:4px;
+  font-size:12px;line-height:16px;opacity:.8;overflow:hidden;
   white-space:pre-line;overflow-wrap:anywhere;
 }
 
@@ -1723,8 +1722,8 @@ body.settimana .foot-row{margin-top:0}
 .pct{font-size:13px}
 .top.has-siren .bar{padding-left:46px}
 
-/* percentuale e streak non servono: in testata resta solo l'attivita' di adesso */
-.stats .pct,.stats .streak,.stats .sep{display:none}
+/* la percentuale non serve: in testata resta solo l'attivita' di adesso */
+.stats .pct,.stats .sep{display:none}
 
 /* ---------- Red lines: le regole fisse, sotto la giornata ---------- */
 
@@ -1847,7 +1846,7 @@ body.trascina .barra{visibility:hidden}
 .tq + .tfr{margin-left:4px}
 /* «+», «+N altre», il pasto, il workout: senza linea e senza fondo */
 .tr.tadd,.tr.tpiu,.tr.tcibo{border-left-color:transparent;background:none}
-.tadd .taddb{min-width:36px;height:22px;padding:0 4px;text-align:left;color:inherit;opacity:.6;font-size:14px;position:relative}
+.tadd .taddb{min-width:36px;height:22px;padding:0 4px 0 0;text-align:left;color:inherit;opacity:.6;font-size:14px;position:relative}
 .tadd .taddb::before{content:"";position:absolute;left:-9px;right:0;top:-5px;bottom:-5px}
 .tcampo{flex:1 1 auto;min-width:0;height:22px;padding:0 6px;border:1px solid var(--accent);border-radius:4px;
   background:var(--bg);color:var(--text);font:inherit;font-size:15px}
@@ -1938,7 +1937,7 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 
 /* --- la Raccolta: «Nuova task…» in cima, col microfono a destra --- */
 .nuovarapida{display:block;width:calc(100% - 2 * var(--s3));margin:0 var(--s3) var(--s2);min-height:40px}
-.rigamic{display:flex;align-items:center;gap:8px;margin:0 var(--s3) var(--s2)}
+.rigamic{display:flex;align-items:center;gap:8px;margin:var(--s2) var(--s3)}
 .rigamic .nuovarapida{flex:1 1 auto;min-width:0;width:auto;margin:0}
 
 /* --- la Dieta --- */
@@ -2021,8 +2020,6 @@ body.conpannello #sessione.dock .sespag:not([hidden]){flex:1 0 auto;display:flex
 body.conpannello #sessione.dock .rapscrivi{margin-top:auto}
 /* lo stato del salvataggio sta nel pallino in testata, non piu' in fondo alla Raccolta */
 .drawer-foot{display:none}
-/* il blocco Workout: ⋯ apre la sessione (il tocco sul blocco apre la scheda) */
-.bses{flex:0 0 auto;width:26px;height:20px;border-radius:4px;font-size:15px;line-height:20px;opacity:.85}
 
 
 /* ========================================================== Rilascio B ===

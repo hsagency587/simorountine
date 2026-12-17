@@ -1175,8 +1175,9 @@ const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
    px (TESTA_PX); sotto, righe da 22 px con 2 di stacco, cioe' un passo di 24
    (RIGA_PX): eventi, task da fare (A, B, C), task fatte, «+», il pasto o il
    workout, la nota. Quello che non ci sta diventa «+N altre», e un tocco apre
-   la sessione. Le due misure sono le stesse di styles.css (.blk .row, .tr). */
-const TESTA_PX = 22, RIGA_PX = 24;
+   la sessione. Le due misure sono le stesse di styles.css (.blk .row, .tr).
+   La nota ha righe da 16 px (NOTA_PX, .bnota): se ne mostrano solo di intere. */
+const TESTA_PX = 22, RIGA_PX = 24, NOTA_PX = 16;
 
 /* le task di un blocco: da fare per rank e, a parita', la messa prima; poi le fatte */
 const perRankCreata = (a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)
@@ -1611,13 +1612,14 @@ function render() {
     const posto = Math.max(0, Math.floor((alto - TESTA_PX) / RIGA_PX));
     const prima = [];
     for (const e of evs) if (!e.task && !e.mancata) prima.push(() => chipNode(e));
-    /* ieri: le task lasciate indietro, con «→» se si possono ancora portare a oggi */
+    for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
+    for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
+    /* in fondo, come nella sessione: le task tornate nella Raccolta (ieri con
+       «→», se si possono ancora portare a oggi) */
     for (const e of evs) {
       if (!e.mancata) continue;
       prima.push(() => rigaMancata(e.mancata, portabili.has(e.mancata) ? (mancate[viewKey] || []).indexOf(e.mancata) : null));
     }
-    for (const e of tb.da) prima.push(() => rigaTask(e, viewKey, x.gws, false, frecciaDi(viewKey, end, false), ro));
-    for (const e of tb.fatte) prima.push(() => rigaTask(e, viewKey, x.gws, true, '', ro));
     const dopo = [];
     /* il campo appena usato resta aperto: la riga «+ aggiungi» c'e' sempre */
     const forza = !!(campoAperto && campoAperto.casa === 'blk' && campoAperto.k === viewKey && campoAperto.g === x.gws);
@@ -1656,8 +1658,13 @@ function render() {
     }
     const corpo = el('div', 'bcorpo');
     if (ul.childNodes.length) corpo.appendChild(ul);
-    /* la nota sta nel posto che resta: un blocco senza task non e' piu' una scatola vuota */
-    if (x.nota && usate < posto) corpo.appendChild(el('p', 'bnota', x.nota));
+    /* la nota sta nel posto che resta, a righe intere: mai una riga tagliata a meta' */
+    const righeNota = Math.floor((alto - TESTA_PX - usate * RIGA_PX - 2) / NOTA_PX);
+    if (x.nota && righeNota > 0) {
+      const pn = el('p', 'bnota', x.nota);
+      pn.style.maxHeight = righeNota * NOTA_PX + 'px';
+      corpo.appendChild(pn);
+    }
     if (corpo.childNodes.length) li.appendChild(corpo);
 
     list.appendChild(li);
