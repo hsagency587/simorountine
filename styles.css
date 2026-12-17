@@ -1998,7 +1998,10 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .strappn{display:block;font-size:13px;font-weight:700;line-height:18px;color:var(--text)}
 .stg .rappunti{padding-left:16px;font-size:13.5px;line-height:19px;color:var(--text-2)}
 .stg .rapscheda{margin-top:4px}
-.stvai{align-self:flex-start;flex:0 0 auto}
+/* in un giorno lungo il bottone resta a vista, sopra la barra in basso, finche'
+   non si arriva in fondo al giorno: li' sta al suo posto. A destra, dove le
+   righe corte dei punti non arrivano */
+.stvai{align-self:flex-end;flex:0 0 auto;position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
 /* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
 .stg.on .stvai{background:var(--surface)}
 .stscarica{display:block;margin:12px 6px 0}
