@@ -290,7 +290,9 @@ with sync_playwright() as p:
         controlla(pg.evaluate('k => GWRegistro.giorno(regStore(), k).sveglia', OGGI) == '06:40', 'e va nel registro del giorno')
         pg.evaluate('render()')
         controlla(pg.evaluate('document.querySelector(".sveglia-vera").value') == '06:40', 'dopo il ridisegno il campo la mostra ancora')
-        controlla(pg.evaluate('document.querySelector(".sveglia-vera").offsetHeight') == 28, 'il campo della sveglia e\' alto 28 px')
+        svm = pg.evaluate('(() => { const i = document.querySelector(".sveglia-vera"), b = i.closest(".blk").getBoundingClientRect(), r = i.getBoundingClientRect(); return { tocco: [i.offsetWidth, i.offsetHeight], visto: [i.clientWidth, i.clientHeight], dentro: r.top >= b.top && r.bottom <= b.bottom }; })()')
+        controlla(svm == {'tocco': [104, 32], 'visto': [100, 28], 'dentro': True},
+                  'il campo della sveglia: riquadro da 100 x 28 px, zona da toccare 104 x 32, dentro il blocco: ' + json.dumps(svm))
         pg.screenshot(path=os.path.join(FOTO, 'd-giornata-412.png'))
 
     # --- 5. lo Storico: la lista e' lo Storico ---
@@ -372,7 +374,7 @@ with sync_playwright() as p:
     controlla('## Martedì 15 dicembre 2026' in md and 'Sveglia 7:05' in md, 'nel file c\'e\' anche il giorno con la sola sveglia')
     controlla('Giorni con attivit' not in md and 'Giornata non chiusa' not in md and 'voto medio' not in md,
               '«Scarica .md» senza conti dei giorni, senza voto medio e senza «Giornata non chiusa»: ' + repr(md[:120]))
-    # la settimana a cavallo di due mesi sta intera in una pagina sola: quella del mese nuovo
+    # la settimana a cavallo di due mesi sta intera in tutte e due le pagine
     pg.evaluate('''(() => { sveglie['2026-11-30'] = '06:50'; sveglie['2026-12-01'] = '07:10'; writeStore(SVEGLIE_KEY, sveglie);
       segnaLog('2026-11-30'); segnaLog('2026-12-01'); paintStorico(); })()''')
     pg.wait_for_timeout(300)
@@ -384,13 +386,22 @@ with sync_playwright() as p:
       document.querySelector('#storicoVista .stscarica').click(); download = vera; return t; })()''')
     controlla(bool(scaricato) and scaricato[0] == 'G Work 2026-12.md' and '## Lunedì 30 novembre 2026' in scaricato[1] and '## Mercoledì 16 dicembre 2026' in scaricato[1],
               '«Scarica .md» della pagina ha gli stessi giorni della pagina, anche lunedi\' 30 novembre')
+    # novembre: la stessa settimana a cavallo, intera anche qui
+    pg.click('#storicoVista .stcima .nav >> nth=0')
+    pg.wait_for_timeout(400)
+    nov = pg.evaluate('''(() => { const v = document.getElementById('storicoVista');
+      return { mese: v.querySelector('.stcima').innerText.replace(/\\s+/g, ' ').trim(), sett: [...v.querySelectorAll('.stsettd')].map(d => [d.querySelector('.stsettt').textContent, [...d.querySelectorAll('.stg')].map(g => g.dataset.k)]) }; })()''')
+    controlla('Novembre 2026' in nov['mese'] and nov['sett'] == [['30 nov–6 dic', ['2026-12-01', '2026-11-30']]],
+              'la settimana «30 nov–6 dic» sta intera anche nella pagina di novembre: ' + json.dumps(nov))
     # un mese vuoto
     pg.click('#storicoVista .stcima .nav >> nth=0')
     pg.wait_for_timeout(300)
     pg.wait_for_function('!!document.querySelector("#storicoVista .stsettimane .nota")', timeout=5000)
     vuoto = pg.evaluate('[(document.querySelector("#storicoVista .stsettimane .nota") || {}).textContent, document.querySelectorAll("#storicoVista .stg").length, document.querySelector("#storicoVista .stscarica").hidden]')
-    controlla(vuoto[:2] == ['Nessun rapporto in questo mese.', 0], 'novembre: «Nessun rapporto in questo mese.» (il 30 novembre sta nella pagina di dicembre): ' + json.dumps(vuoto))
+    controlla(vuoto[:2] == ['Nessun rapporto in questo mese.', 0], 'ottobre: «Nessun rapporto in questo mese.»: ' + json.dumps(vuoto))
     controlla(vuoto[2] is True, 'in una pagina senza giorni «Scarica .md» non c\'e\'')
+    pg.click('#storicoVista .stcima .nav >> nth=1')
+    pg.wait_for_timeout(300)
     pg.click('#storicoVista .stcima .nav >> nth=1')
     pg.wait_for_timeout(300)
     controlla(not stor()['aperti'], 'cambiato mese, i giorni tornano chiusi')
@@ -511,6 +522,145 @@ with sync_playwright() as p:
     pg.click('#chiudiW')
     pg.wait_for_timeout(300)
     controlla(pg.evaluate('document.getElementById("sessione").open && !document.getElementById("chiudiW").classList.contains("torna")'), '«← Sessione» riporta alla sessione')
+    b.close()
+
+    # --- 8. giro 2: lo Storico con tanti dati, il workout segnato fatto, i tocchi, gli errori ---
+    gh2 = GitHub()
+    gh2.metti('tasks.json', tasks_v55())
+    b, ctx, pg = B.avvia(p, gh2, ia, sito)
+    pg.evaluate('''(() => { tstore.wk.workout = Object.assign({}, tstore.wk.workout, { 2: ['Gambe', ''], 3: ['Gambe', ''] });
+      tstore.wk.schede = Object.assign({}, tstore.wk.schede, { Gambe: { es: [['Squat', '4x8'], ['Affondi bulgari con manubri', '3x10 per gamba']], rec: '' } });
+      tstore.wk = WK.valida(tstore.wk); touch(); render(); })()''')
+    pg.wait_for_timeout(300)
+    # i tocchi piccoli: le frecce del giorno e la matita della nota restano uguali, la zona cresce
+    zone = pg.evaluate('''(() => { const n = document.querySelector('.daybar .nav'), r = n.getBoundingClientRect(), z = getComputedStyle(n, '::before');
+      return { nav: [Math.round(r.width), Math.round(r.height)], zona: [parseFloat(z.width), parseFloat(z.height)],
+               sopra: document.elementFromPoint(r.left + 10, r.top - 4) === n, sotto: document.elementFromPoint(r.left + 10, r.bottom + 4) === n }; })()''')
+    controlla(zone['nav'] == [34, 26] and zone['zona'] == [34, 36] and zone['sopra'] and zone['sotto'],
+              'le frecce del giorno: 34 x 26 px a vista, 34 x 36 da toccare: ' + json.dumps(zone))
+    bl8 = pg.evaluate('(() => { const k = dayKey(today()); const b = blocchiDi(k).filter(b => b.task && b.a - b.da >= 60)[0]; return { tid: b.tid, id: b.id, gws: b.gws }; })()')
+    pg.evaluate('id => openSessione(id)', bl8['tid'])
+    pg.wait_for_timeout(300)
+    mat = pg.evaluate('''(() => { const n = document.getElementById('sesNotaEdit'), r = n.getBoundingClientRect(), z = getComputedStyle(n, '::before'), c = document.querySelector('#sesCampo input');
+      return { testo: n.textContent, zona: [Math.round(parseFloat(z.width)), Math.round(parseFloat(z.height))], vista: Math.round(r.height),
+               campo: getComputedStyle(c).backgroundColor, rap: getComputedStyle(document.getElementById('sesRapTesto')).backgroundColor }; })()''')
+    controlla(mat['testo'] == '✎' and mat['zona'][0] >= 40 and mat['zona'][1] >= 36 and mat['vista'] <= 24,
+              'la matita della nota: piccola a vista, zona da toccare %s px' % json.dumps(mat['zona']))
+    controlla(mat['campo'] == mat['rap'], 'nella sessione «+ scrivi una task» e «Cosa hai fatto?» hanno lo stesso fondo: ' + json.dumps([mat['campo'], mat['rap']]))
+    pg.evaluate('document.documentElement.dataset.theme = "light"')
+    ok8 = pg.evaluate('(() => { const s = getComputedStyle(document.getElementById("sesFatto")); return [s.backgroundColor, s.borderTopColor, getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()]; })()')
+    pg.evaluate('delete document.documentElement.dataset.theme')
+    controlla('111, 174, 142' not in ok8[0] and '0.14' in ok8[0] and ok8[2] == '#3d7a5c',
+              'tema chiaro: «Segna fatto» prende il verde del tema (--accent), non quello scuro scritto a mano: ' + json.dumps(ok8))
+    pg.evaluate('chiudiSessione()')
+    # una task tolta da un rapporto e rimessa a mano: a mezzanotte fra le mancate c'e' una volta sola; se fatta, non c'e'
+    man = pg.evaluate('''g => { const ieri = dayKey(shift(today(), -1));
+      const x = nuovaTask('Loom di ieri', ieri, g, true), y = nuovaTask('Fattura di ieri', ieri, g, true);
+      mancate[ieri] = (mancate[ieri] || []).concat([{ id: x.id, nome: x.nome, rank: x.rank, gws: [g] }, { id: y.id, nome: y.nome, rank: y.rank, gws: [g] }]);
+      checks[ieri] = Object.assign({}, checks[ieri], { [chiaveTask(y, g)]: 1 });
+      tidyTasks();
+      return { loom: (mancate[ieri] || []).filter(m => m.id === x.id).length, fattura: (mancate[ieri] || []).filter(m => m.id === y.id).length,
+               raccolta: findTask(x.id).giorno === null, md: (monthMarkdown('2026-12').match(/Loom di ieri/g) || []).length }; }''', bl8['gws'])
+    controlla(man == {'loom': 1, 'fattura': 0, 'raccolta': True, 'md': 1},
+              'la task tolta dal rapporto e rimessa a mano: fra le mancate una volta sola; fatta a mano, non e\' piu\' fra le lasciate indietro: ' + json.dumps(man))
+    # a voce «l'idea X diventa una task» su un'idea che e' gia' una task: non ne nasce una seconda
+    idea8 = pg.evaluate('(() => { const i = creaIdea({ titolo: "Sito nuovo", testo_ordinato: "Il sito." }, "sito"); ideaDiventaTask(i.id, null); return i.id; })()')
+    ia.piano['idea del sito diventa'] = [{'tipo': 'idea_task', 'idea_id': idea8}]
+    B.frase(pg, 'l\'idea del sito diventa una task')
+    pg.wait_for_timeout(300)
+    quante = pg.evaluate('tstore.tasks.filter(t => t.nome === "Sito nuovo").length')
+    controlla(quante == 1 and 'gia\' una task' in B.banner(pg), 'a voce un\'idea che e\' gia\' una task non ne fa una seconda: %d task, banner %r' % (quante, B.banner(pg)))
+    del ia.piano['idea del sito diventa']
+    pg.evaluate('(() => { if (typeof nascondiUndo === "function") nascondiUndo(); })()')
+    # la sessione di ieri aperta e il modello che mette «oggi»: il rapporto va su ieri, non si scarta
+    ieri8 = pg.evaluate('''(() => { const ieri = dayKey(shift(today(), -1)); goTo(shift(today(), -1));
+      const b = blocchiDi(ieri).filter(b => b.task && b.a - b.da >= 60)[0]; openSessione(b.tid, 'rapporto'); return { k: ieri, id: b.id, tid: b.tid, nome: b.nome }; })()''')
+    pg.wait_for_timeout(300)
+    ia.piano['preventivo di ieri'] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [ieri8['id']], 'fatto': [], 'punti': ['Preventivo mandato']}]
+    r8 = pg.evaluate('t => eseguiFrase(t, "sessione", { sessione: sessioneAperta() })', 'ho mandato il preventivo di ieri')
+    pg.wait_for_timeout(300)
+    dove8 = pg.evaluate('([i, o, tid]) => ({ ieri: (rapporti[i] || []).filter(r => (r.tappe || []).indexOf(tid) >= 0 && (r.punti || []).indexOf("Preventivo mandato") >= 0).length, oggi: (rapporti[o] || []).filter(r => (r.punti || []).indexOf("Preventivo mandato") >= 0).length, punti: [...document.querySelectorAll("#sesRapPunti li")].map(x => x.textContent) })', [ieri8['k'], OGGI, ieri8['tid']])
+    controlla(r8['stato'] == 'ok' and dove8 == {'ieri': 1, 'oggi': 0, 'punti': ['Preventivo mandato']},
+              'sessione di ieri aperta, il modello mette «oggi»: il rapporto va su ieri e si vede subito: ' + json.dumps([r8['stato'], dove8]))
+    del ia.piano['preventivo di ieri']
+    pg.evaluate('(() => { chiudiSessione(); goTo(today()); if (typeof nascondiUndo === "function") nascondiUndo(); })()')
+    # lo Storico con tanti dati: 5 rapporti al giorno per tre settimane; oggi il workout solo segnato fatto, ieri il workout con la scheda
+    pg.evaluate('''(() => { const P = [['30 outreach', '3 follow up', '1 Loom per il cliente nuovo', 'Risposto a tutte le mail'],
+        ['Offerta high ticket: prima bozza', 'Prezzi da rivedere', 'Chiamata di vendita: chiusa'],
+        ['Scheda Google: 12 foto caricate', 'Report mensile mandato', 'Sito: pagina contatti', 'Annunci: budget alzato'],
+        ['SOP onboarding finita', 'Procedura delle recensioni scritta', 'Da fare domani: video'],
+        ['Follow up ai 5 prospect caldi', '2 chiamate fissate', 'Nessuna risposta dal dentista']];
+      for (let g = 0; g <= 16; g++) { const d = shift(today(), -g), kk = dayKey(d); if (d.getDay() === 0) continue;
+        const r = routineFor(kk); sveglie[kk] = '06:' + String(15 + g).padStart(2, '0');
+        rapporti[kk] = r.filter(t => !t.linea && t.gws != null).slice(0, 5).map((t, i) => ({ id: 'f' + kk + i, tappe: [t.id], ora: kk + 'T' + String(9 + i).padStart(2, '0') + ':00:00.000Z',
+          previsto: [], fatto: [], testo: '', punti: P[(i + g) % P.length], agg: kk + 'T20:00:00.000Z', voce: true }));
+        if (g === 1) { const w = r.find(t => t.slot != null); rapporti[kk].push({ id: 'w' + kk, tappe: [w.id], ora: kk + 'T12:45:00.000Z', previsto: [], fatto: [], testo: '', agg: kk + 'T20:00:00.000Z',
+          workout: { scheda: 'Gambe', esercizi: schedaDelGiorno(kk, w.slot).esercizi, seguita: true, nota: '' } }); }
+        segnaLog(kk); }
+      const k = dayKey(today()); setCheck(k, routineFor(k).find(t => t.slot != null).id, true);
+      /* un giorno col solo workout segnato fatto: domenica 13 */
+      const dom = '2026-12-13'; checks[dom] = Object.assign({}, checks[dom], { [routineFor(dom).find(t => t.slot != null) ? routineFor(dom).find(t => t.slot != null).id : 'x']: 1 });
+      writeStore(SVEGLIE_KEY, sveglie); writeStore(RAPPORTI_KEY, rapporti); touch(); render(); })()''')
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
+    wf = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'); const bb = [...g.querySelectorAll('.strapp1')].map(b => [b.querySelector('.strappn').textContent, [...b.querySelectorAll('.rappunti li')].map(x => x.textContent)]);
+      return { ultimo: bb[bb.length - 1], quanti: bb.filter(b => b[0] === 'Gambe').length, md: monthMarkdown('2026-12').indexOf('### Gambe\\n- Fatto') >= 0 }; }''', OGGI)
+    controlla(wf == {'ultimo': ['Gambe', ['Fatto']], 'quanti': 1, 'md': True},
+              'il workout segnato fatto senza rapporto si legge nello Storico («Gambe» · «Fatto») e in «Scarica .md»: ' + json.dumps(wf))
+    wi = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'); return [...g.querySelectorAll('.strapp1')].filter(b => b.querySelector('.strappn').textContent === 'Gambe').map(b => [...b.querySelectorAll('.rappunti li')].map(x => x.textContent)); }''', '2026-12-15')
+    controlla(wi == [['Scheda seguita']], 'col rapporto del workout resta il rapporto, senza un «Fatto» in piu\': ' + json.dumps(wi))
+    # la tendina e la data restano fisse mentre si scorre
+    pg.evaluate('window.scrollTo(0, 700)')
+    pg.wait_for_timeout(200)
+    fis = pg.evaluate('''(() => { const s = document.querySelector('#storicoVista .stsettd[open] > summary').getBoundingClientRect(), t = document.querySelector('.top').getBoundingClientRect();
+      const viste = [...document.querySelectorAll('#storicoVista .stsettd[open] .stg')].filter(g => { const r = g.getBoundingClientRect(); return r.top < 200 && r.bottom > 200; });
+      const d = viste.length ? viste[0].querySelector('.stdata').getBoundingClientRect() : null;
+      return { y: scrollY, barra: Math.round(t.bottom), tendina: Math.round(s.top), data: d ? Math.round(d.top) : null, giorno: viste.length ? viste[0].querySelector('.stdata').firstChild.textContent : '' }; })()''')
+    controlla(fis['y'] == 700 and fis['tendina'] == fis['barra'] and fis['data'] is not None and 52 <= fis['data'] <= 110,
+              'scorrendo, la tendina della settimana resta sotto la barra e la data del giorno in vista resta li\' sotto: ' + json.dumps(fis))
+    pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-scorso-412.png'))
+    # un tocco sulla tendina fissa chiude la settimana: quelle prima salgono in cima
+    bb = pg.locator('#storicoVista .stsettd >> nth=0 >> summary').bounding_box()
+    pg.mouse.click(bb['x'] + 60, bb['y'] + 20)
+    pg.wait_for_timeout(400)
+    ch = pg.evaluate('[...document.querySelectorAll("#storicoVista .stsettd")].map(d => [d.querySelector("summary").textContent, d.open, Math.round(d.getBoundingClientRect().top)])')
+    controlla(len(ch) == 3 and not ch[0][1] and all(52 <= c[2] <= 260 for c in ch),
+              'un tocco sulla tendina fissa chiude la settimana e le altre due sono subito a vista: ' + json.dumps(ch))
+    pg.mouse.click(bb['x'] + 60, pg.locator('#storicoVista .stsettd >> nth=0 >> summary').bounding_box()['y'] + 20)
+    pg.wait_for_timeout(300)
+    pg.evaluate('window.scrollTo(0, 0)')
+    # il giorno aperto: la quantita' lunga della scheda va a capo, al nome resta meta' riga; il bottone si stacca dal fondo
+    pg.click('#storicoVista .stg[data-k="2026-12-15"] .stdata')
+    pg.wait_for_timeout(300)
+    sc8 = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'); const li = [...g.querySelectorAll('.rapscheda li')].find(l => /bulgari/.test(l.textContent));
+      const n = li.querySelector('.n').getBoundingClientRect(), q = li.querySelector('.q').getBoundingClientRect(), l = li.getBoundingClientRect(), v = g.querySelector('.stvai');
+      return { nome: Math.round(n.width), riga: Math.round(l.width), q: Math.round(q.width), alto: Math.round(l.height), fondi: [getComputedStyle(v).backgroundColor, getComputedStyle(g).backgroundColor] }; })()''')
+    controlla(sc8['nome'] >= sc8['riga'] / 2 - 9 and sc8['q'] <= sc8['riga'] / 2 + 1,
+              'scheda con «3x10 per gamba»: al nome resta almeno meta\' riga (%d px su %d), l\'esercizio e\' alto %d px' % (sc8['nome'], sc8['riga'], sc8['alto']))
+    controlla(sc8['fondi'][0] != sc8['fondi'][1], '«Apri la giornata» non ha lo stesso fondo del giorno aperto: ' + json.dumps(sc8['fondi']))
+    pg.evaluate('document.querySelector("#storicoVista .stg.on .stvai").scrollIntoView({ block: "end" }); window.scrollBy(0, 80)')
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-aperto-412.png'))
+    pg.evaluate('window.scrollTo(0, 0)')
+    solo = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg[data-k="2026-12-13"]');
+      return g ? [g.querySelector('.stdata').textContent, [...g.querySelectorAll('.strappn')].map(x => x.textContent), [...g.querySelectorAll('.rappunti li')].map(x => x.textContent)] : null; })()''')
+    controlla(solo == ['dom 13', ['Workout 1'], ['Fatto']],
+              'un giorno col solo workout segnato fatto e\' nello Storico (domenica 13; senza scheda nel piano resta il nome del blocco): ' + json.dumps(solo))
+    pg.click('#bOggi')
+    pg.wait_for_timeout(200)
+    # da lunedi' 28 dicembre lo Storico si apre su dicembre, con la settimana «28 dic–3 gen» (prima: «Gennaio 2027»)
+    pg.clock.set_fixed_time('2026-12-28T10:00:00+01:00')
+    pg.evaluate('''(() => { stMese = null; sveglie['2026-12-28'] = '06:30'; writeStore(SVEGLIE_KEY, sveglie); })()''')
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
+    fine = pg.evaluate('''(() => { const v = document.getElementById('storicoVista'); const d = v.querySelector('.stsettd');
+      return { mese: v.querySelector('.sttit').textContent, sett: d ? d.querySelector('summary').textContent : '', aperta: d ? d.open : false, giorni: d ? [...d.querySelectorAll('.stg')].map(g => g.dataset.k) : [] }; })()''')
+    controlla(fine == {'mese': 'Dicembre 2026', 'sett': '28 dic–3 gen', 'aperta': True, 'giorni': ['2026-12-28']},
+              'lunedi\' 28 dicembre lo Storico si apre su «Dicembre 2026» con la settimana di adesso: ' + json.dumps(fine))
+    pg.click('#storicoVista .stcima .nav >> nth=1')
+    pg.wait_for_timeout(400)
+    gen = pg.evaluate('''(() => { const v = document.getElementById('storicoVista'); return [v.querySelector('.sttit').textContent, [...v.querySelectorAll('.stsettt')].map(x => x.textContent)]; })()''')
+    controlla(gen == ['Gennaio 2027', ['28 dic–3 gen']], 'la stessa settimana sta anche nella pagina di gennaio: ' + json.dumps(gen))
     b.close()
 
     controlla(not B.errori, 'nessun errore nella pagina: ' + str(B.errori[:5]))

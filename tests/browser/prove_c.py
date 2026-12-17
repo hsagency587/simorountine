@@ -178,8 +178,13 @@ with sync_playwright() as p:
     controlla(all(h == 32 for h in vista['linguette']), 'le linguette Task / Rapporto sono alte 32 px: ' + json.dumps(vista['linguette']))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-fatto-412.png'))
     # scrivere: «Salva» prende il posto del microfono; il campo cresce fino a 3 righe
+    largo0 = pg.evaluate('document.getElementById("sesRapTesto").getBoundingClientRect().width')
     pg.fill('#sesRapTesto', 'una riga')
     v1 = pg.evaluate('({ salva: !document.getElementById("sesRapSalva").hidden, mic: !document.getElementById("sesMic").hidden, h: document.getElementById("sesRapTesto").offsetHeight, s: document.getElementById("sesRapSalva").offsetHeight })')
+    largo1 = pg.evaluate('''(() => { const s = document.getElementById('sesRapSalva'); const rg = document.createRange(); rg.selectNodeContents(s);
+      return [document.getElementById('sesRapTesto').getBoundingClientRect().width, s.offsetWidth, rg.getBoundingClientRect().width <= s.clientWidth]; })()''')
+    controlla(largo1[0] == largo0 and largo1[1] == 40 and largo1[2],
+              'il campo non cambia larghezza mentre scrivi (%s px): «Salva» e\' largo 40 px come il microfono e la scritta ci sta' % largo0)
     pg.fill('#sesRapTesto', 'riga uno\nriga due\nriga tre\nriga quattro\nriga cinque')
     h5 = pg.evaluate('document.getElementById("sesRapTesto").offsetHeight')
     pg.fill('#sesRapTesto', '')
@@ -441,7 +446,7 @@ with sync_playwright() as p:
     pan = pg.evaluate('''(() => { const g = id => document.getElementById(id); const r = e => e.getBoundingClientRect();
       return { pannello: document.body.classList.contains('conpannello'), punti: Math.round(r(g('sesRapPunti')).top), campo: Math.round(r(g('sesRapTesto')).bottom),
                fatto: Math.round(r(g('sesFatto')).bottom), fondo: Math.round(r(g('sessione')).bottom), mic: Math.round(r(g('sesMic')).width) }; })()''')
-    controlla(pan['pannello'] and pan['fondo'] - pan['fatto'] <= 24 and pan['fatto'] - pan['campo'] <= 80 and pan['campo'] - pan['punti'] > 300,
+    controlla(pan['pannello'] and pan['fondo'] - pan['fatto'] <= 13 and pan['fatto'] - pan['campo'] <= 80 and pan['campo'] - pan['punti'] > 300,
               'a 884 px: i punti in alto, il campo col microfono e «Segna fatto» in fondo al pannello: ' + json.dumps(pan))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-884.png'))
 
