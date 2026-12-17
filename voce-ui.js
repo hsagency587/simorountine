@@ -361,7 +361,8 @@ function eseguiAzione(a, f, frase) {
       if (!(k in f.rap)) f.rap[k] = copia(rapporti[k] || null);
       const esito = rapportoNelBlocco(k, bl, a, f);
       const ora = new Date().toISOString();
-      const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid), ora: ora,
+      const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: bl.map(b => b.tid),
+                  nome: nomeBlocchi(k, bl.map(b => b.tid)), ora: ora,
                   previsto: esito.previsto, fatto: esito.fatto, testo: frase, agg: ora, voce: true };
       let punti = (Array.isArray(a.punti) ? a.punti : []).map(p => String(p || '').trim()).filter(Boolean).slice(0, GWRegistro.MAX_PUNTI);
       /* senza i punti del modello: le cose fatte, una per riga (non la frase dettata, grezza) */

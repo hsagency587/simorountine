@@ -940,18 +940,21 @@ function workoutFatti(k) {
 }
 
 /* I rapporti di un giorno come si leggono nello Storico e in «Scarica .md»:
-   in ordine d'ora, quelli con lo stesso nome (due rapporti della stessa
-   sessione) insieme, con i punti in fila. In fondo i workout segnati fatti
-   senza un rapporto: il nome della scheda e, sulla stessa riga, «fatto»
-   (Simone: «se mi sono allenato e cosa ho fatto»).
-   [{ nome, punti, scheda, fatto }] */
+   in ordine d'ora, quelli della stessa sessione (gli stessi blocchi) insieme,
+   con i punti in fila. Si uniscono per blocchi, non per nome: due sessioni
+   diverse con lo stesso nome, o due sessioni tolte dalla routine (tutte e due
+   «Rapporto»), restano due gruppi. In fondo i workout segnati fatti senza un
+   rapporto: il nome della scheda e, sulla stessa riga, «fatto» (Simone: «se
+   mi sono allenato e cosa ho fatto»).
+   [{ chi, nome, punti, scheda, fatto }] */
 function rapportiDelGiorno(k) {
   const gruppi = [];
   const rps = (rapporti[k] || []).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
   for (const rp of rps) {
     const nome = nomeRapporto(rp, k);
-    let g = gruppi.find(x => x.nome === nome);
-    if (!g) { g = { nome: nome, punti: [], scheda: null }; gruppi.push(g); }
+    const chi = (rp.tappe || []).join('+') || nome;
+    let g = gruppi.find(x => x.chi === chi);
+    if (!g) { g = { chi: chi, nome: nome, punti: [], scheda: null }; gruppi.push(g); }
     for (const p of GWRegistro.puntiDi(rp)) g.punti.push(p);
     if (rp.workout && Array.isArray(rp.workout.esercizi)) g.scheda = rp.workout.esercizi;
   }
@@ -5839,14 +5842,26 @@ function paintSessione() {
   paintRapporto(t, evs, c);
 }
 
+/* Il nome dei blocchi di un rapporto quando nasce, uniti con « + »: si salva
+   nel rapporto (rp.nome), cosi' lo Storico lo sa ancora se la sessione viene
+   tolta dalla routine. ids: gli id delle tappe di quel giorno. */
+function nomeBlocchi(k, ids) {
+  const r = routineFor(k);
+  return (ids || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
+    .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i).join(' + ');
+}
 /* Il nome di un rapporto, per lo Storico e per «Scarica .md»: nel workout la
-   scheda; altrimenti i blocchi del rapporto, uniti con « + ». */
+   scheda; altrimenti i blocchi del rapporto, uniti con « + », come si
+   chiamano adesso nella routine. Se un blocco non c'e' piu' (sessione tolta
+   dalla routine) vale il nome salvato nel rapporto; un rapporto vecchio
+   senza nome resta «Rapporto». */
 function nomeRapporto(rp, k) {
   if (rp.workout && rp.workout.scheda) return rp.workout.scheda;
   const r = routineFor(k);
-  const nomi = (rp.tappe || []).map(id => { const t = r.find(x => x.id === id); return t ? nomeTappa(t) : ''; })
-    .filter(Boolean).filter((n, i, l) => l.indexOf(n) === i);
-  return nomi.join(' + ') || 'Rapporto';
+  const ids = rp.tappe || [];
+  const adesso = nomeBlocchi(k, ids);
+  if (ids.length && ids.every(id => r.some(x => x.id === id))) return adesso || rp.nome || 'Rapporto';
+  return rp.nome || adesso || 'Rapporto';
 }
 
 /* La scheda di un workout in forma compatta: «Squat ……… 4x8», su due colonne.
@@ -5962,7 +5977,7 @@ function salvaRapporto() {
   if (typeof rapportoScritto === 'function' && rapportoScritto(testo, chiave)) return;
   const evs = childrenOf(k)[i] || [];
   const ora = new Date().toISOString();
-  const r = { id: 'r' + Date.now().toString(36), tappe: [id], ora: ora,
+  const r = { id: 'r' + Date.now().toString(36), tappe: [id], nome: nomeTappa(t), ora: ora,
               previsto: GWRegistro.previsto(evs.filter(e => e.task).map(e => e.task)),
               fatto: GWQuantita.leggiFatto(testo), testo: testo, agg: ora };
   rapporti[k] = (rapporti[k] || []).concat([r]);
@@ -6835,6 +6850,8 @@ function apriDietaSu(idTappa) {
 /* --- lo Storico: una vista dentro l'app (piano 5.9) --- */
 let stMese = null;
 let stGiorni = new Set();   /* i giorni allargati nello Storico */
+let stTorna = null;         /* da «Apri la giornata»: dove tornare nello Storico { y, k } */
+let stTrovato = null;       /* la riga toccata fra i risultati della ricerca { k, t }: resta segnata nel giorno */
 const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
                  'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -6852,13 +6869,18 @@ function chiudiViste() {
   $('bOggi').classList.add('on');
 }
 function apriStorico() {
+  /* di ritorno da «Apri la giornata», con quella giornata ancora davanti: lo
+     Storico e' dov'era (stesse settimane, stessi giorni allargati, stesso
+     punto della pagina) */
+  const torna = stTorna && stTorna.k === viewKey ? stTorna : null;
+  stTorna = null;
   apriVista('vistastorico', 'bStorico');
   if (!stMese) stMese = monthKey(dayKey(today()));
-  /* si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
-  stGiorni = new Set();
-  stAperte = null;
+  /* altrimenti si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
+  if (!torna) { stGiorni = new Set(); stAperte = null; stTrovato = null; }
   leggiPaginaStorico();
   paintStorico();
+  if (torna) window.scrollTo(0, torna.y);
 }
 const chiudiStorico = chiudiViste;
 
@@ -6927,7 +6949,8 @@ function nodoGiornoStorico(k) {
     blocco.appendChild(nome);
     if (g.punti.length) {
       const pu = el('ul', 'rappunti');
-      for (const p of g.punti) pu.appendChild(el('li', null, p));
+      /* arrivati da un risultato della ricerca: la riga trovata resta segnata */
+      for (const p of g.punti) pu.appendChild(el('li', stTrovato && stTrovato.k === k && stTrovato.t === p ? 'trovato' : null, p));
       blocco.appendChild(pu);
     }
     if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); if (paintScheda(sc, g.scheda)) blocco.appendChild(sc); }
@@ -6959,7 +6982,7 @@ function paintStorico() {
     const d = new Date(stMese + '-01T00:00:00');
     d.setMonth(d.getMonth() + n);
     stMese = monthKey(dayKey(d));
-    stGiorni = new Set(); stAperte = null;
+    stGiorni = new Set(); stAperte = null; stTrovato = null;
     leggiPaginaStorico(); paintStorico();
   };
   prec.addEventListener('click', () => sposta(-1));
@@ -6975,6 +6998,8 @@ function paintStorico() {
   cerca.setAttribute('aria-label', 'Cerca nei rapporti degli ultimi 12 mesi');
   cerca.addEventListener('input', () => {
     stCerca = cerca.value;
+    /* una ricerca nuova: la riga segnata da quella di prima non vale piu' */
+    if (stTrovato) { stTrovato = null; for (const li of box.querySelectorAll('.rappunti li.trovato')) li.classList.remove('trovato'); }
     caricaDodiciMesi();
     paintRisultati(box.querySelector('.stris'));
     box.querySelector('.stcorpo').hidden = !!stCerca.trim();
@@ -7004,7 +7029,7 @@ function paintStorico() {
     const li = ev.target.closest('li.stg[data-k]');
     if (!li) return;
     const k = li.dataset.k;
-    if (ev.target.closest('.stvai')) { chiudiStorico(); goTo(new Date(k + 'T00:00:00')); vaiAlRapporto(); return; }
+    if (ev.target.closest('.stvai')) { stTorna = { y: window.scrollY, k: k }; chiudiStorico(); goTo(new Date(k + 'T00:00:00')); vaiAlRapporto(); return; }
     if (stGiorni.has(k)) stGiorni.delete(k); else stGiorni.add(k);
     const nuovo = nodoGiornoStorico(k);
     li.replaceWith(nuovo);
@@ -7075,13 +7100,16 @@ function riempiSettimane(ul) {
   if (sc) sc.hidden = !(giorni.length || storicoDays(stMese, nellaPaginaStorico(stMese)).length);
 }
 /* Da «Apri la giornata»: un giorno che non e' oggi si apre sul primo blocco
-   con un rapporto (o in cima), non all'ora di adesso. */
+   con un rapporto (o in cima), non all'ora di adesso. Sul telefono aperto il
+   pannello a destra mostra subito quel rapporto, non la sessione di adesso. */
 function vaiAlRapporto() {
   if (viewKey === dayKey(today())) return;
   const b = document.querySelector('#list .blk .blog');
   if (!b) { window.scrollTo(0, 0); return; }
+  const blk = b.closest('.blk');
   const testa = document.querySelector('.top');
-  const y = b.closest('.blk').getBoundingClientRect().top + window.scrollY - (testa ? testa.getBoundingClientRect().height : 0) - 8;
+  const y = blk.getBoundingClientRect().top + window.scrollY - (testa ? testa.getBoundingClientRect().height : 0) - 8;
+  if (nelPannello() && blk.dataset.tappa) openSessione(blk.dataset.tappa, 'rapporto');
   window.scrollTo(0, Math.max(0, y));
 }
 let stCerca = '';
@@ -7128,10 +7156,13 @@ function paintRisultati(box) {
       stMese = monthKey(h.k);
       stAperte = new Set([GWStorico.lunedi(h.k)]);
       stGiorni.add(h.k);
+      /* la riga trovata: nel giorno resta segnata, e a vista va lei (in un
+         giorno lungo il centro del giorno puo' essere lontano dalla riga) */
+      stTrovato = { k: h.k, t: h.pezzi.map(p => p.t).join('') };
       leggiPaginaStorico();
       paintStorico();
       const g = Array.from(document.querySelectorAll('#storicoVista li.stg')).find(x => x.dataset.k === h.k);
-      if (g) g.scrollIntoView({ block: 'center' });
+      if (g) (g.querySelector('.rappunti li.trovato') || g).scrollIntoView({ block: 'center' });
     };
     li.addEventListener('click', vai);
     li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); vai(); } });

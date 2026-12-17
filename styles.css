@@ -2005,13 +2005,15 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 /* il workout solo segnato fatto: «Gambe · fatto», una riga sola */
 .strappf{color:var(--muted);font-weight:400}
 .stg .rappunti{padding-left:16px;font-size:13.5px;line-height:19px;color:var(--text-2)}
+/* la riga arrivata da un risultato della ricerca */
+.stg .rappunti li.trovato{color:var(--text);font-weight:600}
 .stg .rapscheda{margin-top:4px}
 /* «Apri la giornata» sta in una striscia piena (il fondo del giorno aperto),
    larga quanto i rapporti, come il piede «Segna fatto» della sessione: in un
    giorno lungo resta a vista sopra la barra in basso finche' non si arriva
    in fondo al giorno, e i punti le passano sotto, mai sotto il solo bottone */
 .stpiede{position:sticky;bottom:calc(var(--barra) + env(safe-area-inset-bottom));display:flex;justify-content:flex-end;
-  margin:0 -6px -6px;padding:6px;background:var(--surface-2)}
+  margin:0 -6px -6px;padding:6px;background:var(--surface-2);border-top:1px solid var(--line)}
 .stvai{flex:0 0 auto}
 /* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
 .stg.on .stvai{background:var(--surface)}

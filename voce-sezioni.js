@@ -153,7 +153,8 @@ function schedaDelGiorno(k, slot) {
 function nuovoRapportoWorkout(k, b, campi, frase) {
   const sc = schedaDelGiorno(k, b.slot);
   const ora = new Date().toISOString();
-  const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: [b.tid], ora: ora,
+  const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), tappe: [b.tid],
+              nome: nomeBlocchi(k, [b.tid]), ora: ora,
               previsto: [], fatto: [], testo: frase, agg: ora,
               workout: { scheda: sc.nome, esercizi: sc.esercizi, seguita: campi.seguita, nota: campi.nota || '' } };
   if (campi.voce) r.voce = true;
