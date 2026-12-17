@@ -2902,6 +2902,15 @@ function tidyTasks() {
     }
     if (!x.giorno) return true;
     if (taskFatta(x, dayChecks(x.giorno))) {
+      /* tolta da un rapporto, rimessa a mano nel blocco e poi fatta: non e'
+         piu' fra le lasciate indietro di quel giorno */
+      const mm = mancate[x.giorno];
+      if (mm && mm.some(m => m.id === x.id)) {
+        mancate[x.giorno] = mm.filter(m => m.id !== x.id);
+        if (!mancate[x.giorno].length) delete mancate[x.giorno];
+        toccati.add(x.giorno);
+        changed = true;
+      }
       if (win.indexOf(x.giorno) >= 0) return true;
       if (!archivio[x.giorno]) archivio[x.giorno] = [];
       archivio[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
@@ -2913,8 +2922,10 @@ function tidyTasks() {
       /* Finito il giorno, una task non spuntata torna nel serbatoio senza
          giorno e senza sessione: la si rimette in calendario a mano, se serve.
          Il giorno passato la ricorda con la riga grigia, non spuntabile. */
+      /* gia' fra le mancate di quel giorno (tolta da un rapporto e rimessa a
+         mano): una volta sola */
       if (!mancate[x.giorno]) mancate[x.giorno] = [];
-      mancate[x.giorno].push({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws });
+      if (!mancate[x.giorno].some(m => m.id === x.id)) mancate[x.giorno].push({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws });
       toccati.add(x.giorno);
       x.giorno = null; x.gws = null; delete x.fatta; changed = true;
     }

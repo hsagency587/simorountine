@@ -1559,8 +1559,8 @@ body.trascina .blk:not(.posa){opacity:.35}
 /* I bottoni che confermano non sono piu' un blocco verde pieno: un velo di
    verde, il bordo e la scritta. Il verde dice dove si conferma, senza gridare. */
 .btn-ok,.salva{
-  background:rgba(111,174,142,.14);
-  border:1px solid rgba(111,174,142,.5);
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+  border:1px solid color-mix(in srgb, var(--accent) 50%, transparent);
   color:var(--accent);
 }
 .salva.err{background:var(--danger);border-color:var(--danger);color:#fff}
@@ -1715,6 +1715,9 @@ body.settimana .foot-row{margin-top:0}
 .salva{min-height:30px}
 .daybar{grid-template-columns:34px 1fr 34px;gap:var(--s1)}
 .nav{height:26px;font-size:24px}
+/* le frecce del giorno restano da 26 px, la zona da toccare e' alta 36 */
+.daybar .nav{position:relative}
+.daybar .nav::before{content:"";position:absolute;inset:-5px 0}
 .date{height:26px;line-height:26px;font-size:16px}
 /* la barretta di completamento non serve: resta la percentuale in numeri */
 .prog{display:none}
@@ -2133,6 +2136,7 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .micpicico{width:18px;height:18px;display:block}
 .micpicico svg{width:100%;height:100%;display:block}
 .micpic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
+.micpic:active{background:color-mix(in srgb, var(--accent) 14%, transparent)}
 .micpic.lavora{opacity:.6}
 .micpic:disabled{opacity:.35}
 .rapscrivi .micpic,.rigamic .micpic{width:40px;height:40px}
@@ -2141,8 +2145,10 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 /* nel pannello Workout: al centro della riga delle linguette, 4 px sopra e sotto */
 #wMic{align-self:center;margin:0 12px 0 6px}
 
-/* la sveglia: l'ora vera accanto a quella fissa */
-.sveglia-vera{flex:0 0 auto;width:100px;height:28px;margin-left:6px;padding:0 4px;
-  border:1px solid color-mix(in srgb, currentColor 45%, transparent);border-radius:4px;
+/* la sveglia: l'ora vera accanto a quella fissa. Si vede un riquadro da
+   100 x 28 px (la linea e' un'ombra interna); il campo che si tocca e' 104 x 32:
+   il bordo trasparente da 2 px e' zona da toccare, dentro il blocco da 34 px */
+.sveglia-vera{flex:0 0 auto;width:104px;height:32px;margin-left:4px;padding:0 3px;
+  border:2px solid transparent;border-radius:6px;box-shadow:inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
   background:transparent;color:inherit;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
 .sveglia-vera:disabled{opacity:.5}
