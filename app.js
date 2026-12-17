@@ -6762,8 +6762,7 @@ function mostraPannello(tab, wk) {
   wd.classList.toggle('dock', wOn);
   wd.classList.toggle('open', wOn);
   if (wOn) { setTab(panWk ? 'w' : 'd'); }
-  $('chiudiW').textContent = panWk ? '← Sessione' : '×';
-  $('chiudiW').classList.toggle('torna', panWk);
+  /* la chiusura (#chiudiW) nel pannello non si vede: si torna dalla linguetta «Sessione» qui sopra */
   $('velo').hidden = true;
   document.body.classList.remove('menu-open');
   for (const r of rows) r.el.classList.toggle('scelto', tab === 's' && sesScelta && r.t.id === sesId);
@@ -6806,8 +6805,6 @@ function riponiPannello() {
     const d = $(id);
     if (d.classList.contains('dock')) d.classList.remove('dock', 'open');
   }
-  $('chiudiW').textContent = '×';
-  $('chiudiW').classList.remove('torna');
 }
 mqLargo.addEventListener('change', aggiornaLargo);
 

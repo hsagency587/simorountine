@@ -141,7 +141,8 @@ function paintListaIdee(box, tutte) {
     li.appendChild(sel);
     const t = el('div', 'ideatesto');
     t.appendChild(el('b', 'ideatit', i.titolo));
-    const meta = new Date(i.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + (i.task ? ' · ✓ task' : '');
+    /* «✓ task» solo se la task c'e' ancora (eliminata o archiviata: l'idea torna libera) */
+    const meta = new Date(i.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + (i.task && findTask(i.task) ? ' · ✓ task' : '');
     t.appendChild(el('small', 'ideameta', meta));
     t.appendChild(el('span', 'ideariga', String(i.testo_ordinato || '').split('\n')[0].slice(0, 120)));
     li.appendChild(t);
@@ -181,8 +182,11 @@ function paintIdea(box, i) {
   md.addEventListener('click', () => modificaIdea(i.id));
   const cp = el('button', 'btn piccolo', 'Copia per Claude'); cp.type = 'button';
   cp.addEventListener('click', () => copiaPerClaude([i], cp));
-  const tk = el('button', 'btn piccolo', i.task ? '✓ è una task' : 'Idea → Task'); tk.type = 'button';
-  tk.disabled = !!i.task;
+  /* spento solo finche' la task nata dall'idea esiste: se viene eliminata il
+     bottone si riaccende (a voce si controlla allo stesso modo) */
+  const gia = !!(i.task && findTask(i.task));
+  const tk = el('button', 'btn piccolo', gia ? '✓ è una task' : 'Idea → Task'); tk.type = 'button';
+  tk.disabled = gia;
   tk.addEventListener('click', () => ideaInTask(i.id, tk));
   const ch = el('button', 'btn piccolo', '✓ Chiudi'); ch.type = 'button';
   ch.setAttribute('aria-label', 'Chiudi l\'idea: si cancella');
@@ -286,7 +290,7 @@ function ideaDiventaTask(id, dove) {
   return { x: x, prima: prima };
 }
 
-/* Un'idea chiusa si cancella (con Annulla). */
+/* Un'idea chiusa si cancella: «Annulla» resta 15 secondi, come a voce. */
 function chiudiIdea(id) {
   const i = ideaDi(id);
   if (!i) return;
@@ -295,7 +299,7 @@ function chiudiIdea(id) {
   segnaIdea(id);
   if (ideaAperta === id) ideaAperta = null;
   paintIdee();
-  mostraUndo('Idea chiusa: ' + i.titolo, () => { rimettiIdea(id, prima); paintIdee(); });
+  mostraUndo('Idea chiusa: ' + i.titolo, () => { rimettiIdea(id, prima); paintIdee(); }, null, 15000);
 }
 
 async function copiaPerClaude(lista, bottone) {

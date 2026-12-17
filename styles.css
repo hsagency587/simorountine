@@ -429,8 +429,6 @@ body.menu-open{overflow:hidden}
 .wtab.on{color:var(--accent);border-bottom-color:var(--accent)}
 /* la chiusura sta in fondo alla riga del selettore: sopra non c'e' piu' niente */
 .wchiudi{flex:0 0 auto;width:40px;height:auto;align-self:stretch;border-radius:0}
-/* «← Sessione» (pannello a destra): una scritta, non una × */
-.wchiudi.torna{width:auto;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}
 /* flex:0 0 auto: dentro il pannello, che e' una colonna flessibile, il flex:1
    della classe .switch la farebbe crescere fino a riempire tutta l'altezza.
    Scorrendo in giu' si ritira, come una barra che si toglie di mezzo. */
@@ -2029,6 +2027,8 @@ body.conpannello #sessione.dock[open], body.conpannello .drawer.dock{
   border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;visibility:visible;
   animation:none;transition:none;overflow-y:auto;padding-top:0;padding-bottom:0}
 body.conpannello .drawer.dock #chiudiMenu{display:none}
+/* anche nel pannello Workout / Dieta: per tornare c'e' la linguetta «Sessione» 44 px sopra */
+body.conpannello .drawer.dock #chiudiW{display:none}
 body.conpannello .drawer.sx.dock.ed-largo{width:100vw;left:0}
 body.conpannello .orabtn{right:calc(var(--pan) + 12px)}
 body.conpannello .undo{left:calc((100% - var(--pan)) / 2)}
@@ -2135,7 +2135,9 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .luce{animation:luce 1s ease-out}
 @keyframes luce{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 
-.ideabtn .btn{flex:0 0 auto;white-space:nowrap}
+/* i bottoni non si allargano; quello senza «piccolo» («+ Aggiungi pagina da
+   foto») ha lo stesso spazio ai lati */
+.ideabtn .btn{flex:0 0 auto;white-space:nowrap;padding:0 12px}
 
 /* ---------- i microfoni delle sezioni, la sveglia ---------- */
 

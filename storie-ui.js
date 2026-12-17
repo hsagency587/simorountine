@@ -211,8 +211,8 @@ function paintListaStorie(box) {
     const li = el('li', 'idearow' + (v.id === storiaAperta ? ' on' : ''));
     const t = el('div', 'ideatesto');
     t.appendChild(el('b', 'ideatit', v.titolo));
+    /* solo la data e le parole: stato e origine non si dividono piu' */
     t.appendChild(el('small', 'ideameta', [new Date(v.creata).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
-      v.stato === 'finita' ? 'finita' : 'bozza', v.origine === 'foto' ? 'da foto' : v.origine === 'dettata' ? 'dettata' : 'scritta',
       (v.parole || 0) + ' parole'].join(' · ')));
     li.appendChild(t);
     li.tabIndex = 0;
