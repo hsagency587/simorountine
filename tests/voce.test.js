@@ -283,6 +283,19 @@ test('rapporto del workout dal suo blocco: senza giorno (o con «oggi») vale il
   assert.match(V.ISTRUZIONI, /giorno: quello di workout_aperto se c'e'/);
 });
 
+test('secondo rapporto sulla stessa task: il modello vede quanti ne erano gia\' fatti («fatti 40») e sa sommare «altri 10»', () => {
+  const fonte = {
+    oggi: OGGI, ora: '15:10',
+    blocchi: () => [{ id: 's1', nome: 'Outreach / Loom', da: 540, a: 660, task: true }],
+    taskDi: () => [{ id: 't1', nome: 'Outreach', q: 20, qFatto: 40, blocco: 's1', fatta: true }, { id: 't2', nome: 'Loom', q: 2, blocco: 's1', fatta: false }],
+    raccolta: () => [], clienti: [], categorie: [], routine: [], idee: [], pasti: () => [], esercizi: () => []
+  };
+  const c = V.contesto(fonte, 'altri 10 outreach', { sessione: { giorno: OGGI, tappa_id: 's1', nome: 'Outreach / Loom' } });
+  assert.equal(c.giorni[0].task[0], 't1 · Outreach · q 20 · fatti 40 · blocco s1 · fatta');
+  assert.equal(c.giorni[0].task[1], 't2 · Loom · q 2 · blocco s1');
+  assert.match(V.ISTRUZIONI, /«fatti N».*«altri M», q = N \+ M/);
+});
+
 test('le istruzioni chiedono righe che stanno in una riga del telefono (40 caratteri)', () => {
   assert.match(V.ISTRUZIONI, /Ogni riga al massimo 40 caratteri/);
   assert.match(V.ISTRUZIONI, /al massimo 4 righe corte, ognuna al massimo 40 caratteri/);

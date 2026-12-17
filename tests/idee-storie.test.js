@@ -147,6 +147,11 @@ test('rapporto: i punti da una fonte sola (GWRegistro.puntiDi), al massimo 5', (
   /* 4. al massimo 5 */
   assert.equal(R.puntiDi({ punti: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }).length, 5);
   assert.deepEqual(R.puntiDi({ punti: ['a', 'b', 'c', 'd', 'e'], workout: { seguita: true } }), ['Scheda seguita', 'a', 'b', 'c', 'd']);
+  /* 5. senza il modello (il testo diviso a frasi) niente si perde: oltre 5, i primi 4 e il resto nel quinto, unito con « · » */
+  assert.deepEqual(R.puntiDi({ testo: 'uno. due. tre. quattro. cinque. sei. sette.' }), ['uno', 'due', 'tre', 'quattro', 'cinque · sei · sette']);
+  assert.deepEqual(R.puntiDi({ testo: 'uno\ndue\ntre\nquattro\ncinque' }), ['uno', 'due', 'tre', 'quattro', 'cinque']);
+  assert.deepEqual(R.puntiDi({ testo: 'x', workout: { seguita: true, nota: 'a. b. c. d. e.' } }), ['Scheda seguita', 'a', 'b', 'c', 'd · e']);
+  assert.deepEqual(R.puntiDi({ testo: 'x', workout: { seguita: null, nota: 'a; b; c; d; e; f' } }), ['a', 'b', 'c', 'd', 'e · f']);
   assert.deepEqual(R.puntiDi(null), []);
   assert.deepEqual(R.puntiDi({}), []);
 });

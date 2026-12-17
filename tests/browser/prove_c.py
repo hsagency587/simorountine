@@ -429,6 +429,88 @@ with sync_playwright() as p:
     controlla(r11 == [None, None], 'microfono delle Idee: idea → task va nella Raccolta, non in un blocco: ' + json.dumps(r11))
     controlla(any('la task va nella Raccolta' in m for m in ia.messaggi), 'e il modello lo sa («la task va nella Raccolta»)')
 
+    # --- 8b. giro 3: il microfono centrale sulla linguetta Rapporto; «Segna fatto» resta dopo un rapporto; due tocchi svelti ---
+    pg.click('#bOggi')
+    pg.wait_for_timeout(300)
+    pg.evaluate('(() => { if (typeof nascondiUndo === "function") nascondiUndo(); })()')
+    g3 = pg.evaluate('''(() => { const k = dayKey(today()); const b = blocchiDi(k).filter(b => b.task && !rapportiDi(k, b.tid).length).pop();
+      const x = nuovaTask('Preventivo', null, null, true); render(); return { k: k, sid: b.id, tid: b.tid, nome: b.nome, prev: x.id }; })()''')
+    vecchio = ia.piano.pop('RAPPORTO DETTATO DENTRO LA SESSIONE', None)
+    ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE ' + g3['sid']] = [{
+        'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [g3['sid']],
+        'fatto': [{'nome': 'Preventivo', 'task_id': g3['prev']}, {'nome': 'Chiamata con Luca'}],
+        'punti': ['Preventivo mandato', 'Chiamata con Luca']}]
+    # la sessione e' gia' segnata fatta; linguetta Rapporto aperta; tocco il microfono grande in basso
+    pg.evaluate('o => { setCheck(o.k, o.tid, true); render(); openSessione(o.tid, "rapporto"); }', g3)
+    pg.wait_for_timeout(300)
+    prima3 = pg.evaluate('o => ({ sessione: !!dayChecks(o.k)[o.tid], bottone: document.getElementById("sesFatto").textContent })', g3)
+    n0 = len(ia.messaggi)
+    ia.testi = ['ho mandato il preventivo e ho chiamato Luca']
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1500)
+    st3 = pg.evaluate('''({ centrale: document.getElementById('mic').classList.contains('registra'), piccolo: document.getElementById('sesMic').classList.contains('registra'),
+      sessione: reg && reg.sessione ? reg.sessione.tappa_id : null, segna: document.getElementById('sesRapTesto').placeholder.slice(0, 9) })''')
+    controlla(st3 == {'centrale': True, 'piccolo': True, 'sessione': g3['sid'], 'segna': 'Registro…'},
+              'linguetta Rapporto aperta: il microfono centrale registra il rapporto di quella sessione (rossi lui e quello accanto al campo): ' + json.dumps(st3, ensure_ascii=False))
+    pg.screenshot(path=os.path.join(FOTO, 'c-g3-mic-centrale-rapporto-412.png'))
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(2000)
+    nuovi = ia.messaggi[n0:]
+    controlla(len(nuovi) == 1 and 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + g3['sid'] in nuovi[0] and '"rapporto_della_sessione"' in nuovi[0] and 'FRASE DETTATA:' not in nuovi[0],
+              'un secondo tocco lo ferma e al modello arriva «RAPPORTO DETTATO DENTRO LA SESSIONE %s», non «FRASE DETTATA»' % g3['sid'])
+    leggi3 = '''o => { const r = (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0); const x = findTask(o.prev), n = tstore.tasks.find(t => t.nome === 'Chiamata con Luca');
+      return { rapporti: r.length, punti: r.length ? r[0].punti : [], vista: [...document.querySelectorAll('#sesRapPunti li')].map(x => x.textContent),
+               prev: !!x && x.giorno === o.k && taskFatta(x, dayChecks(o.k)), nuova: !!n && taskFatta(n, dayChecks(o.k)), raccolta: !!x && !x.giorno,
+               sessione: !!dayChecks(o.k)[o.tid], bottone: document.getElementById('sesFatto').textContent }; }'''
+    dopo3 = pg.evaluate(leggi3, g3)
+    controlla(dopo3['rapporti'] == 1 and dopo3['punti'] == ['Preventivo mandato', 'Chiamata con Luca'] and dopo3['vista'] == dopo3['punti'] and dopo3['prev'] and dopo3['nuova'],
+              'il rapporto va nella sessione aperta (non nel blocco in corso) e si vede subito: ' + json.dumps([dopo3['rapporti'], dopo3['vista']], ensure_ascii=False))
+    controlla(prima3['sessione'] and dopo3['sessione'] and dopo3['bottone'] == prima3['bottone'] and dopo3['bottone'] != 'Segna fatto',
+              '«Segna fatto» resta dopo un rapporto con una task della Raccolta e una cosa nuova (prima la sessione tornava non fatta): bottone «%s»' % dopo3['bottone'])
+    pg.click('#undo .undob')
+    pg.wait_for_timeout(400)
+    ann3 = pg.evaluate(leggi3, g3)
+    controlla(ann3['rapporti'] == 0 and ann3['raccolta'] and not ann3['nuova'] and ann3['sessione'] and ann3['bottone'] == prima3['bottone'],
+              'dopo «Annulla» il rapporto non c\'e\' piu\' e la sessione e\' ancora fatta: ' + json.dumps(ann3, ensure_ascii=False))
+    # sulla linguetta Task il microfono centrale resta il comando generale
+    pg.click('#sesTabT')
+    pg.wait_for_timeout(200)
+    n1 = len(ia.messaggi)
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1000)
+    tk3 = pg.evaluate('({ origine: reg && reg.origine, sessione: reg ? reg.sessione : "?", piccolo: document.getElementById("sesMic").classList.contains("registra") })')
+    ia.testi = ['domani ricordami la newsletter']
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1500)
+    dett3 = ia.messaggi[n1:]
+    controlla(tk3 == {'origine': 'mic', 'sessione': None, 'piccolo': False} and len(dett3) == 1 and 'FRASE DETTATA:' in dett3[0] and 'RAPPORTO DETTATO' not in dett3[0],
+              'sulla linguetta Task il microfono centrale resta il comando generale («FRASE DETTATA»): ' + json.dumps(tk3))
+    pg.evaluate('o => { nascondiUndo(); setCheck(o.k, o.tid, false); chiudiSessione(); render(); }', g3)
+    del ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE ' + g3['sid']]
+    if vecchio is not None:
+        ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE'] = vecchio
+    # due tocchi svelti sullo stesso microfono: una registrazione sola, e dopo lo stop nessun microfono resta acceso
+    pg.evaluate('''(() => { const v = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window._flussi = [];
+      navigator.mediaDevices.getUserMedia = async c => { const s = await v(c); window._flussi.push(s); return s; }; })()''')
+    for chi, apri in (('mic', None), ('sesMic', g3['tid'])):
+        if apri:
+            pg.evaluate('id => openSessione(id, "rapporto")', apri)
+            pg.wait_for_timeout(300)
+        pg.evaluate('id => { window._flussi.length = 0; const m = document.getElementById(id); m.click(); m.click(); }', chi)
+        pg.wait_for_timeout(1300)
+        due3 = pg.evaluate('({ flussi: window._flussi.length, registra: !!reg })')
+        ia.testi = ['']
+        pg.evaluate('id => document.getElementById(id).click()', chi)
+        pg.wait_for_timeout(1000)
+        due3['vivi'] = pg.evaluate('window._flussi.filter(s => s.getTracks().some(t => t.readyState === "live")).length')
+        due3['fermo'] = pg.evaluate('reg === null')
+        controlla(due3 == {'flussi': 1, 'registra': True, 'vivi': 0, 'fermo': True},
+                  'due tocchi svelti su #%s: parte una registrazione sola e dopo lo stop nessun microfono resta acceso (prima 2 flussi, 1 vivo): %s' % (chi, json.dumps(due3)))
+        if apri:
+            pg.evaluate('chiudiSessione()')
+    pg.evaluate('(() => { if (typeof nascondiUndo === "function") nascondiUndo(); })()')
+    pg.wait_for_timeout(300)
+
     # --- 9. Storie: niente filtri ---
     pg.click('#bStorie')
     pg.wait_for_timeout(400)
@@ -449,6 +531,14 @@ with sync_playwright() as p:
     controlla(pan['pannello'] and pan['fondo'] - pan['fatto'] <= 13 and pan['fatto'] - pan['campo'] <= 80 and pan['campo'] - pan['punti'] > 300,
               'a 884 px: i punti in alto, il campo col microfono e «Segna fatto» in fondo al pannello: ' + json.dumps(pan))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-884.png'))
+    # a 884, con il rapporto aperto nel pannello, il microfono centrale resta il comando generale (giro 3)
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1000)
+    lg3 = pg.evaluate('({ origine: reg && reg.origine, sessione: reg ? reg.sessione : "?", rapporto: !document.getElementById("sesPagR").hidden })')
+    ia.testi = ['']
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1000)
+    controlla(lg3 == {'origine': 'mic', 'sessione': None, 'rapporto': True}, 'a 884 il microfono centrale resta il comando generale anche col rapporto aperto nel pannello: ' + json.dumps(lg3))
 
     controlla(not errori, 'nessun errore nella pagina' + ('' if not errori else ': ' + ' | '.join(errori[:3])))
     b.close()

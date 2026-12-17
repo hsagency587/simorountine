@@ -460,13 +460,15 @@ with sync_playwright() as p:
       const b = r.closest('.blk'); const righe = [...b.querySelectorAll('.bx > li')];
       return { alto: r.offsetHeight, testo: s.fontSize, linea: [s.borderLeftWidth, s.borderLeftStyle, s.borderLeftColor],
                kd: getComputedStyle(b).borderLeftColor,
+               acc: (() => { const t = document.createElement('i'); t.style.color = 'var(--accent)'; document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; })(),
+               lineaF: f ? getComputedStyle(f).borderLeftColor : null,
                pallino: [ps.backgroundColor, ps.borderTopWidth], tocco: [pr.width, pr.height],
                passo: righe.length > 1 ? righe[1].getBoundingClientRect().top - righe[0].getBoundingClientRect().top : null,
                titolo: b.querySelector('.row').offsetHeight, ora: ORA_PX, testa: TESTA_PX, rigaPx: RIGA_PX,
                fatta: f ? [getComputedStyle(f.querySelector('.tnome')).textDecorationLine, getComputedStyle(f).opacity] : null }; })()''')
     controlla(riga['alto'] == 22 and riga['testo'] == '15px', 'la riga della task e\' alta 22 px, testo 15 px: ' + json.dumps([riga['alto'], riga['testo']]))
-    controlla(riga['linea'][0] == '3px' and riga['linea'][1] == 'solid' and riga['linea'][2] == riga['kd'],
-              'la task ha la linea verticale da 3 px, del colore della sessione: ' + json.dumps(riga['linea']))
+    controlla(riga['linea'][0] == '3px' and riga['linea'][1] == 'solid' and riga['linea'][2] == riga['acc'] and riga['lineaF'] == riga['acc'] and riga['kd'] != riga['acc'],
+              'la task ha la linea verticale da 3 px in --accent, come nella v55, anche da fatta (non del colore della sessione): ' + json.dumps([riga['linea'], riga['lineaF'], riga['kd']]))
     controlla(riga['pallino'][0] == 'rgba(0, 0, 0, 0)' and riga['pallino'][1] == '0px', 'niente pallino: la spunta non si vede ' + json.dumps(riga['pallino']))
     controlla(riga['tocco'][0] >= 40 and riga['tocco'][1] >= 32, 'la zona da toccare per spuntare e\' %d x %d px' % (riga['tocco'][0], riga['tocco'][1]))
     controlla(riga['passo'] == 24 and riga['rigaPx'] == 24 and riga['titolo'] == 22 and riga['testa'] == 22 and riga['ora'] == 72,
@@ -509,19 +511,20 @@ with sync_playwright() as p:
               and pg.evaluate('document.getElementById("sessione").classList.contains("dock")'),
               'a 884 un tocco vero sul blocco del workout apre il rapporto nel pannello: ' + json.dumps(aw))
     pg.screenshot(path=os.path.join(FOTO, 'd-rapporto-workout-884.png'))
-    # «← Sessione» nel pannello Workout: una scritta intera, non tagliata
+    # nel pannello Workout a 884 non c'e' «← Sessione» (giro 3): si torna dalla linguetta «Sessione» del pannello
     pg.evaluate('vedi("w")')
     pg.wait_for_timeout(500)
-    tor = pg.evaluate('''(() => { const c = document.getElementById('chiudiW'), r = c.getBoundingClientRect(), t = document.querySelector('.wtabs').getBoundingClientRect(),
-      m = document.getElementById('wMic').getBoundingClientRect();
-      return { testo: c.textContent, torna: c.classList.contains('torna'), intero: c.scrollWidth <= c.clientWidth, dentro: r.right <= t.right + 0.5 && r.left >= m.right,
-               largo: Math.round(r.width), alto: Math.round(r.height), mic: [Math.round(m.top - t.top), Math.round(t.bottom - m.bottom)] }; })()''')
-    controlla(tor['testo'] == '← Sessione' and tor['torna'] and tor['intero'] and tor['dentro'] and tor['largo'] >= 80 and tor['alto'] >= 40 and min(tor['mic']) >= 4,
-              'a 884 «← Sessione» si legge intero, dopo il microfono: ' + json.dumps(tor))
+    tor = pg.evaluate('''(() => { const c = document.getElementById('chiudiW'), t = document.querySelector('.wtabs').getBoundingClientRect(),
+      m = document.getElementById('wMic').getBoundingClientRect(), s = document.querySelector('.ptab[data-pan="s"]').getBoundingClientRect();
+      return { chiudi: getComputedStyle(c).display, testo: [...document.querySelectorAll('#wdrawer button')].filter(x => /Sessione/.test(x.textContent) && x.getBoundingClientRect().width > 0).length,
+               aperto: document.getElementById('wdrawer').classList.contains('open'), mic: [Math.round(m.top - t.top), Math.round(t.bottom - m.bottom)],
+               destra: Math.round(t.right - m.right), linguetta: Math.round(s.width) > 0 && s.bottom <= t.top + 1 }; })()''')
+    controlla(tor['chiudi'] == 'none' and tor['testo'] == 0 and tor['aperto'] and min(tor['mic']) >= 4 and 0 <= tor['destra'] <= 12 and tor['linguetta'],
+              'a 884 nel pannello Workout «← Sessione» non c\'e\' piu\': il microfono e\' l\'ultimo a destra, la linguetta «Sessione» sta sopra: ' + json.dumps(tor))
     pg.screenshot(path=os.path.join(FOTO, 'd-workout-884.png'))
-    pg.click('#chiudiW')
+    pg.click('.ptab[data-pan="s"]')
     pg.wait_for_timeout(300)
-    controlla(pg.evaluate('document.getElementById("sessione").open && !document.getElementById("chiudiW").classList.contains("torna")'), '«← Sessione» riporta alla sessione')
+    controlla(pg.evaluate('document.getElementById("sessione").open && !document.getElementById("wdrawer").classList.contains("open")'), 'la linguetta «Sessione» del pannello riporta alla sessione')
     b.close()
 
     # --- 8. giro 2: lo Storico con tanti dati, il workout segnato fatto, i tocchi, gli errori ---
@@ -604,11 +607,15 @@ with sync_playwright() as p:
     pg.click('#bStorico')
     pg.wait_for_timeout(500)
     wf = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'); const bb = [...g.querySelectorAll('.strapp1')].map(b => [b.querySelector('.strappn').textContent, [...b.querySelectorAll('.rappunti li')].map(x => x.textContent)]);
-      return { ultimo: bb[bb.length - 1], quanti: bb.filter(b => b[0] === 'Gambe').length, md: monthMarkdown('2026-12').indexOf('### Gambe\\n- Fatto') >= 0 }; }''', OGGI)
-    controlla(wf == {'ultimo': ['Gambe', ['Fatto']], 'quanti': 1, 'md': True},
-              'il workout segnato fatto senza rapporto si legge nello Storico («Gambe» · «Fatto») e in «Scarica .md»: ' + json.dumps(wf))
+      const f = g.querySelector('.strappf'), n = f ? f.parentNode : null, sf = f ? getComputedStyle(f) : null, mu = document.createElement('i'); mu.style.color = 'var(--muted)'; g.appendChild(mu); const muted = getComputedStyle(mu).color; mu.remove();
+      const md = monthMarkdown('2026-12');
+      return { ultimo: bb[bb.length - 1], quanti: bb.filter(b => /^Gambe/.test(b[0])).length, md: md.indexOf('### Gambe · fatto\\n') >= 0 && md.indexOf('- Fatto') < 0,
+               riga: n ? Math.round(n.getBoundingClientRect().height) : 0, tenue: !!sf && sf.color === muted && sf.fontWeight === '400' && getComputedStyle(n).fontWeight === '700' }; }''', OGGI)
+    controlla(wf == {'ultimo': ['Gambe · fatto', []], 'quanti': 1, 'md': True, 'riga': 18, 'tenue': True},
+              'il workout solo segnato fatto e\' su una riga sola nello Storico («Gambe · fatto», «fatto» tenue e non in grassetto) e in «Scarica .md»: ' + json.dumps(wf))
     wi = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'); return [...g.querySelectorAll('.strapp1')].filter(b => b.querySelector('.strappn').textContent === 'Gambe').map(b => [...b.querySelectorAll('.rappunti li')].map(x => x.textContent)); }''', '2026-12-15')
-    controlla(wi == [['Scheda seguita']], 'col rapporto del workout resta il rapporto, senza un «Fatto» in piu\': ' + json.dumps(wi))
+    controlla(wi == [['Scheda seguita']] and pg.evaluate('k => !document.querySelector(\'#storicoVista .stg[data-k="\' + k + \'"] .strappf\')', '2026-12-15'),
+              'col rapporto del workout resta il rapporto, senza un «fatto» in piu\': ' + json.dumps(wi))
     # la tendina e la data restano fisse mentre si scorre
     pg.evaluate('window.scrollTo(0, 700)')
     pg.wait_for_timeout(200)
@@ -639,25 +646,34 @@ with sync_playwright() as p:
               'scheda con «3x10 per gamba»: al nome resta almeno meta\' riga (%d px su %d), l\'esercizio e\' alto %d px' % (sc8['nome'], sc8['riga'], sc8['alto']))
     controlla(sc8['fondi'][0] != sc8['fondi'][1], '«Apri la giornata» non ha lo stesso fondo del giorno aperto: ' + json.dumps(sc8['fondi']))
     # il giorno aperto e' piu' alto dello schermo: il bottone resta a vista sopra la barra in basso; in fondo al giorno torna al suo posto
-    av = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'); const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect();
-      const barra = document.querySelector('.bbar, .barra, nav.bb') ; const su = document.elementFromPoint(r.left + 10, r.top + 10);
-      return { giorno: Math.round(gr.height), fuori: gr.bottom > innerHeight, sotto: Math.round(innerHeight - r.bottom), tocca: su === v, y: scrollY }; })()''')
-    controlla(av['fuori'] and 52 <= av['sotto'] <= 70 and av['tocca'] and av['y'] == 0,
+    av = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'), p = g.querySelector('.stpiede'); const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect(),
+        pr = p.getBoundingClientRect(), rr = g.querySelector('.strapp').getBoundingClientRect();
+      const su = document.elementFromPoint(r.left + 10, r.top + 10);
+      /* la striscia e' piena e larga quanto i rapporti: in ogni punto della sua riga sotto il dito c'e' lei, mai un punto del rapporto */
+      const sotto = [0.05, 0.3, 0.6].map(f => { const e = document.elementFromPoint(pr.left + pr.width * f, pr.top + pr.height / 2); return !!e && (e === p || p.contains(e)); });
+      const coperti = [...g.querySelectorAll('.rappunti li, .rapscheda li, .strappn')].filter(l => { const b = l.getBoundingClientRect(); return b.bottom > r.top && b.top < r.bottom && b.bottom <= pr.top + 0.5; }).length;
+      return { giorno: Math.round(gr.height), fuori: gr.bottom > innerHeight, sotto: Math.round(innerHeight - pr.bottom), tocca: su === v, y: scrollY,
+               piena: getComputedStyle(p).backgroundColor === getComputedStyle(g).backgroundColor && getComputedStyle(p).position === 'sticky', larga: Math.round(pr.width) >= Math.round(rr.width),
+               striscia: sotto, coperti: coperti, alta: Math.round(pr.height) }; })()''')
+    controlla(av['fuori'] and 50 <= av['sotto'] <= 62 and av['tocca'] and av['y'] == 0,
               'giorno aperto alto %d px: «Apri la giornata» e\' a vista sopra la barra in basso, senza scorrere: %s' % (av['giorno'], json.dumps(av)))
+    controlla(av['piena'] and av['larga'] and all(av['striscia']) and av['coperti'] == 0 and 40 <= av['alta'] <= 48,
+              '«Apri la giornata» sta in una striscia piena, larga quanto i rapporti (%d px alta): i punti le passano sotto, non sotto il solo bottone' % av['alta'])
     pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-bottone-412.png'))
     pg.evaluate('document.querySelector("#storicoVista .stg.on .rapscheda").scrollIntoView({ block: "center" })')
     pg.wait_for_timeout(200)
-    fondo8 = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'); g.scrollIntoView({ block: 'end' }); window.scrollBy(0, 120);
-      const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect(), u = g.querySelector('.strapp').lastElementChild === v; return { ultimo: u, sotto: Math.round(gr.bottom - r.bottom) }; })()''')
-    controlla(fondo8 == {'ultimo': True, 'sotto': 6}, 'arrivati in fondo al giorno il bottone sta al suo posto, in fondo (6 px dal bordo del giorno): ' + json.dumps(fondo8))
+    fondo8 = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'), p = g.querySelector('.stpiede'); g.scrollIntoView({ block: 'end' }); window.scrollBy(0, 120);
+      const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect(), pr = p.getBoundingClientRect(), u = g.querySelector('.strapp').lastElementChild === p && p.lastElementChild === v;
+      return { ultimo: u, sotto: Math.round(gr.bottom - r.bottom), striscia: Math.round(gr.bottom - pr.bottom) }; })()''')
+    controlla(fondo8 == {'ultimo': True, 'sotto': 6, 'striscia': 0}, 'arrivati in fondo al giorno la striscia col bottone sta al suo posto, in fondo (il bottone a 6 px dal bordo del giorno): ' + json.dumps(fondo8))
     pg.evaluate('document.querySelector("#storicoVista .stg.on .rapscheda").scrollIntoView({ block: "center" })')
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-aperto-412.png'))
     pg.evaluate('window.scrollTo(0, 0)')
     solo = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg[data-k="2026-12-13"]');
       return g ? [g.querySelector('.stdata').textContent, [...g.querySelectorAll('.strappn')].map(x => x.textContent), [...g.querySelectorAll('.rappunti li')].map(x => x.textContent)] : null; })()''')
-    controlla(solo == ['dom 13', ['Workout 1'], ['Fatto']],
-              'un giorno col solo workout segnato fatto e\' nello Storico (domenica 13; senza scheda nel piano resta il nome del blocco): ' + json.dumps(solo))
+    controlla(solo == ['dom 13', ['Workout 1 · fatto'], []],
+              'un giorno col solo workout segnato fatto e\' nello Storico, su una riga (domenica 13; senza scheda nel piano resta il nome del blocco): ' + json.dumps(solo))
     # telefono aperto (884): i giorni della settimana in due pile; aprire un giorno sposta solo quelli sotto di lui, nessun vuoto sotto il giorno corto
     pile = lambda: pg.evaluate('''(() => { const d = document.querySelector('#storicoVista .stsettd'); const c = d.querySelector('.stcol');
       const r = g => { const b = g.getBoundingClientRect(); return [g.dataset.k.slice(8), Math.round(b.left), Math.round(b.top), Math.round(b.bottom)]; };
@@ -707,6 +723,297 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     gen = pg.evaluate('''(() => { const v = document.getElementById('storicoVista'); return [v.querySelector('.sttit').textContent, [...v.querySelectorAll('.stsettt')].map(x => x.textContent)]; })()''')
     controlla(gen == ['Gennaio 2027', ['28 dic–3 gen']], 'la stessa settimana sta anche nella pagina di gennaio: ' + json.dumps(gen))
+    b.close()
+
+    # --- 9. giro 3: quante task si vedono, il blocco senza task, la riga della nota, il workout senza scheda, lo Storico, le Idee ---
+    gh3 = GitHub()
+    gh3.metti('tasks.json', tasks_v55())
+    b, ctx, pg = B.avvia(p, gh3, ia, sito)
+    acc9 = pg.evaluate('(() => { const t = document.createElement("i"); t.style.color = "var(--accent)"; document.body.appendChild(t); const c = getComputedStyle(t).color; t.remove(); return c; })()')
+    # un blocco con piu' task di quante ne entrano: si vedono tutte le righe che entrano, niente «+N altre» (il numero e' gia' nel titolo)
+    g9 = pg.evaluate('''(() => { const k = dayKey(today()); const bl = blocchiDi(k).filter(b => b.task);
+      const nota = b => routineFor(k).find(t => t.id === b.tid).nota || '';
+      const b60 = bl.find(b => b.a - b.da === 60 && nota(b).length > 100), b75 = bl.find(b => b.a - b.da === 75 && !nota(b)), bLungo = bl.find(b => b.a - b.da >= 120);
+      const ids = ['Uno', 'Due', 'Tre', 'Quattro'].map(n => nuovaTask(n, k, b60.gws, true).id);
+      ['Alfa', 'Beta', 'Gamma'].forEach(n => nuovaTask(n, k, b75.gws, true));
+      touch(); render();
+      const conta = tid => { const e = document.querySelector('#list .blk[data-tappa="' + tid + '"]'), q = e.getBoundingClientRect();
+        return { task: e.querySelectorAll('.tr[data-task]').length, piu: e.querySelectorAll('.tpiu').length, n: (e.querySelector('.bn') || {}).textContent || '', alto: e.offsetHeight,
+                 dentro: [...e.querySelectorAll('.tr[data-task]')].every(r => r.getBoundingClientRect().bottom <= q.bottom + 0.5) }; };
+      return { k: k, b60: { tid: b60.tid, id: b60.id, gws: b60.gws, v: conta(b60.tid) }, b75: { tid: b75.tid, gws: b75.gws, v: conta(b75.tid) }, lungo: { tid: bLungo.tid, gws: bLungo.gws },
+               ids: ids, tpiu: document.querySelectorAll('#list .tpiu').length }; })()''')
+    v60, v75 = g9['b60']['v'], g9['b75']['v']
+    controlla(v60 == {'task': 2, 'piu': 0, 'n': '0/4', 'alto': 70, 'dentro': True} and v60['task'] == (v60['alto'] - 22) // 24,
+              'blocco da 1 ora con 4 task: si vedono le 2 che entrano, niente riga «+N altre», il titolo dice «0/4»: ' + json.dumps(v60))
+    controlla(v75['task'] == min(3, (v75['alto'] - 22) // 24) and v75['task'] >= 2 and v75['piu'] == 0 and v75['n'] == '0/3' and v75['dentro'] and g9['tpiu'] == 0,
+              'blocco da 75 minuti con 3 task: si vedono le %d che entrano (prima 1 + «+2 altre»): %s' % (v75['task'], json.dumps(v75)))
+    pg.evaluate('id => document.querySelector(\'#list .blk[data-tappa="\' + id + \'"]\').scrollIntoView({ block: "center" })', g9['b60']['tid'])
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-giornata-tante-task-412.png'))
+    pg.click('#list .blk[data-tappa="%s"] .ttl' % g9['b60']['tid'])
+    pg.wait_for_timeout(300)
+    controlla(pg.evaluate('document.getElementById("sessione").open && document.querySelectorAll("#sesLista .tr[data-task]").length') == 4,
+              'un tocco vero sul blocco apre la sessione con tutte e 4 le task')
+    # una nota lunga gira intorno ai bottoni: accanto e' stretta, sotto torna larga quanto la finestra
+    n5 = pg.evaluate('''(() => { const g = id => document.getElementById(id), r = e => e.getBoundingClientRect(); const riga = g('sesNotaRiga'), piu = g('sesPiu'), p = g('sesNotaTesto');
+      const rg = document.createRange(); rg.selectNodeContents(p); const righe = [...rg.getClientRects()];
+      const accanto = righe.filter(q => q.top < r(piu).bottom), sotto = righe.filter(q => q.top >= r(piu).bottom);
+      return { caratteri: p.textContent.length, righe: righe.length, accanto: Math.round(Math.max(...accanto.map(q => q.right))), sotto: sotto.length ? Math.round(Math.max(...sotto.map(q => q.right))) : 0,
+               bottone: Math.round(r(piu).left), matita: Math.round(r(g('sesNotaEdit')).left), larga: Math.round(r(riga).right), destra: Math.round(r(riga).right - r(piu).right) }; })()''')
+    controlla(n5['caratteri'] > 100 and n5['accanto'] <= n5['matita'] and n5['sotto'] > n5['matita'] and n5['destra'] == 0,
+              'nota lunga (%d caratteri): accanto ai bottoni il testo si ferma prima della matita (%d px), sotto passa oltre (riga piu\' lunga fino a %d px): %s' % (n5['caratteri'], n5['matita'], n5['sotto'], json.dumps(n5)))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-sessione-nota-lunga-412.png'))
+    # «Dalla Raccolta» sta nella riga della nota, a destra; «Nessuna nota.» non c'e' piu' (blocco senza nota)
+    pg.evaluate('id => openSessione(id)', g9['b75']['tid'])
+    pg.wait_for_timeout(300)
+    d5 = pg.evaluate('''(() => { const g = id => document.getElementById(id), r = e => e.getBoundingClientRect(); const riga = g('sesNotaRiga'), piu = g('sesPiu'), mat = g('sesNotaEdit');
+      return { dentro: riga.contains(piu) && riga.contains(mat), piccolo: piu.classList.contains('piccolo'), testo: piu.textContent, destra: Math.round(r(riga).right - r(piu).right),
+               stessaRiga: Math.abs((r(piu).top + r(piu).bottom) / 2 - (r(mat).top + r(mat).bottom) / 2) <= 8, dopoMatita: r(piu).left >= r(mat).right, sesaz: !!g('sesaz'),
+               nota: g('sesNotaTesto').textContent, riga: Math.round(r(riga).height), tocco: Math.round(r(piu).height),
+               nessuna: /Nessuna nota/.test(g('sessione').textContent) }; })()''')
+    controlla(d5 == {'dentro': True, 'piccolo': True, 'testo': 'Dalla Raccolta', 'destra': 0, 'stessaRiga': True, 'dopoMatita': True, 'sesaz': False, 'nota': '', 'riga': 32, 'tocco': 32, 'nessuna': False},
+              'sessione, linguetta Task: «Dalla Raccolta» e\' nella riga della nota, a destra, piccolo; senza nota resta solo la matita: ' + json.dumps(d5))
+    alta = pg.evaluate('Math.round(document.getElementById("sessione").getBoundingClientRect().height)')
+    controlla(alta <= 376, 'la sessione con 3 task e\' alta %d px (408 al giro 2: la riga del bottone non c\'e\' piu\')' % alta)
+    # il nome lungo di una task col numero: fino a 3 righe nella sessione
+    lungo = pg.evaluate('''o => { const x = nuovaTask('Preparare la proposta completa per il cliente nuovo con tutti i prezzi, le condizioni e i tempi di consegna scritti bene', o.k, o.b75.gws, true); x.q = 20; touch(); render(); paintSessione();
+      const n = document.querySelector('#sesLista .tr[data-task="' + x.id + '"] .tnome'), s = getComputedStyle(n);
+      return { id: x.id, righe: Math.round(n.clientHeight / parseFloat(s.lineHeight)), tetto: s.webkitLineClamp, tagliato: n.scrollHeight > n.clientHeight + 1 }; }''', g9)
+    controlla(lungo['righe'] == 3 and lungo['tetto'] == '3', 'nella sessione il nome lungo di una task col numero si legge su 3 righe (prima 2): ' + json.dumps(lungo))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-sessione-task-412.png'))
+    pg.evaluate('id => { eliminaTask(id); nascondiUndo(); chiudiSessione(); }', lungo['id'])
+    # la task riaperta dal menu' ⋯ («Non fatta») e dalla Raccolta perde il numero fatto dettato
+    pg.evaluate('''o => { const x = findTask(o.ids[0]); x.q = 20; x.qFatto = 40; setCheck(o.k, chiaveTask(x, o.b60.gws), true); touch(); render(); openSessione(o.b60.tid); }''', g9)
+    pg.wait_for_timeout(300)
+    pg.click('#sesLista .tr[data-task="%s"] .more' % g9['ids'][0])
+    pg.wait_for_timeout(200)
+    pg.click('#tendList .tendrow:has-text("Non fatta")')
+    pg.wait_for_timeout(300)
+    q1 = pg.evaluate('''o => { const x = findTask(o.ids[0]); const t = document.querySelector('#sesLista .tr[data-task="' + x.id + '"]');
+      return { qFatto: x.qFatto === undefined, fatta: taskFatta(x, dayChecks(o.k)), numero: t.querySelector('.tq') ? t.querySelector('.tq').textContent : '', evid: !!t.querySelector('.tqfatto') }; }''', g9)
+    controlla(q1['qFatto'] and not q1['fatta'] and '40' not in q1['numero'] and not q1['evid'],
+              '«⋯ → Non fatta» toglie il numero fatto dettato (prima restava 40/20 su una task non fatta): ' + json.dumps(q1))
+    # la stessa regola nella funzione della casella della Raccolta (chiamata diretta: nella lista una task fatta in un giorno non si vede, quindi coi tocchi li' non ci si arriva)
+    q2 = pg.evaluate('''o => { const x = findTask(o.ids[0]); x.qFatto = 40; setCheck(o.k, chiaveTask(x, o.b60.gws), true); touch(); chiudiSessione(); render();
+      spuntaDalMenu(x.id, false); return { qFatto: x.qFatto === undefined, fatta: taskFatta(x, dayChecks(o.k)) }; }''', g9)
+    controlla(q2 == {'qFatto': True, 'fatta': False}, 'riaperta dalla funzione della casella della Raccolta (spuntaDalMenu): via il numero fatto dettato: ' + json.dumps(q2))
+    # a destra il numero della task e «nella Raccolta» finiscono dove finisce l'orario del titolo; la mancata ha la linea tratteggiata in --accent
+    d9 = pg.evaluate('''o => { const k = o.k;
+      const x = nuovaTask('Outreach', k, o.lungo.gws, true); x.q = 20; x.qFatto = 40; setCheck(k, chiaveTask(x, o.lungo.gws), true);
+      mancate[k] = [{ id: 'zz9', nome: 'Persa oggi', rank: 'B', gws: [o.lungo.gws] }]; writeStore(MANCATE_KEY, mancate); touch(); render();
+      const fine = sel => { const e = document.querySelector(sel); if (!e) return null; const b = e.closest('.blk'); const u = e.lastElementChild || e;
+        return [u.textContent, Math.round(b.querySelector('.bt').getBoundingClientRect().right * 10) / 10, Math.round(u.getBoundingClientRect().right * 10) / 10]; };
+      const m = document.querySelector('#list .tr.mancata'), s = m ? getComputedStyle(m) : null;
+      const r = { numero: fine('#list .tr[data-task="' + x.id + '"]'), raccolta: fine('#list .tr.mancata'), mancata: s ? [s.borderLeftWidth, s.borderLeftStyle, s.borderLeftColor] : null };
+      delete mancate[k]; writeStore(MANCATE_KEY, mancate); render(); return r; }''', g9)
+    controlla(bool(d9['numero']) and d9['numero'][0] == '40/20' and abs(d9['numero'][1] - d9['numero'][2]) <= 0.5
+              and bool(d9['raccolta']) and d9['raccolta'][0] == 'nella Raccolta' and abs(d9['raccolta'][1] - d9['raccolta'][2]) <= 0.5,
+              'a destra il numero «40/20» e «nella Raccolta» finiscono in riga con l\'orario del titolo (prima 4 px prima): ' + json.dumps([d9['numero'], d9['raccolta']], ensure_ascii=False))
+    controlla(d9['mancata'] == ['3px', 'dashed', acc9], 'la task mancata ha la linea tratteggiata in --accent: ' + json.dumps(d9['mancata']))
+    # un blocco senza task (Pranzo) si apre sulla linguetta Rapporto, con un tocco vero
+    t6 = pg.evaluate('''(() => { const k = dayKey(today()); const b = blocchiDi(k).find(b => !b.task && b.slot == null && b.a - b.da >= 60);
+      const e = document.querySelector('#list .blk[data-tappa="' + b.tid + '"]'); e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, s = document.elementFromPoint(x, y);
+      return { nome: b.nome, tid: b.tid, x: x, y: y, dentro: !!s && s.closest('.blk') === e }; })()''')
+    pg.mouse.click(t6['x'], t6['y'])
+    pg.wait_for_timeout(300)
+    a6 = pg.evaluate('''(() => { const g = id => document.getElementById(id), vis = e => !!e && !e.hidden && e.getBoundingClientRect().height > 0;
+      return { aperta: g('sessione').open, titolo: g('sesTit').textContent, rapporto: vis(g('sesPagR')), task: vis(g('sesPagT')), campo: vis(g('sesRapTesto')), mic: vis(g('sesMic')) }; })()''')
+    controlla(t6['dentro'] and a6 == {'aperta': True, 'titolo': t6['nome'], 'rapporto': True, 'task': False, 'campo': True, 'mic': True},
+              'un tocco vero su un blocco senza task («%s») lo apre sulla linguetta Rapporto: campo e microfono subito: %s' % (t6['nome'], json.dumps(a6)))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-blocco-senza-task-412.png'))
+    pg.evaluate('chiudiSessione()')
+    # il blocco del workout senza scheda quel giorno: il rapporto e' a punti, come in una sessione senza task
+    w9 = pg.evaluate('''(() => { const k = dayKey(today()); const b = blocchiDi(k).find(b => b.slot != null);
+      const e = document.querySelector('#list .blk[data-tappa="' + b.tid + '"]'); e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(); return { k: k, sid: b.id, tid: b.tid, nome: b.nome, slot: b.slot, scheda: workoutDi(k, b.slot), x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()''')
+    controlla(w9['scheda'] == '', 'oggi il blocco «%s» non ha una scheda' % w9['nome'])
+    pg.mouse.click(w9['x'], w9['y'])
+    pg.wait_for_timeout(300)
+    s9 = pg.evaluate('''(() => { const g = id => document.getElementById(id), vis = e => !!e && !e.hidden && e.getBoundingClientRect().height > 0;
+      return { rapporto: vis(g('sesPagR')), scheda: vis(g('sesRapScheda')), campo: vis(g('sesRapTesto')), mic: vis(g('sesMic')), quando: g('sesQuando').textContent,
+               scritta: /Scheda senza esercizi/.test(g('sessione').textContent) }; })()''')
+    controlla(s9 == {'rapporto': True, 'scheda': False, 'campo': True, 'mic': True, 'quando': '12:30–13:00 · mer 16 dic', 'scritta': False},
+              'workout senza scheda: si apre sul rapporto, senza scheda e senza «Scheda senza esercizi.»: ' + json.dumps(s9))
+    ia.piano['30 minuti di corsa'] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [w9['sid']], 'fatto': [], 'punti': ['30 minuti di corsa']}]
+    pg.fill('#sesRapTesto', '30 minuti di corsa')
+    pg.press('#sesRapTesto', 'Enter')
+    pg.wait_for_timeout(1500)
+    r9 = pg.evaluate('''o => { const l = (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0);
+      return { quanti: l.length, punti: l.length ? l[0].punti : null, workout: l.length ? !!l[0].workout : null, vista: [...document.querySelectorAll('#sesRapPunti li')].map(x => x.textContent),
+               campo: document.getElementById('sesRapTesto').value, banner: (document.querySelector('#undo .undot') || {}).textContent || '' }; }''', w9)
+    controlla(r9['quanti'] == 1 and r9['punti'] == ['30 minuti di corsa'] and r9['workout'] is False and r9['vista'] == ['30 minuti di corsa'] and r9['campo'] == ''
+              and 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + w9['sid'] in contesto_ultimo(ia) and 'non fatta' not in r9['banner'],
+              'workout senza scheda, scritto «30 minuti di corsa» + Invio con le chiavi: 1 rapporto a punti salvato (prima «scheda che non c\'e\'», 0 rapporti): ' + json.dumps(r9))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-workout-senza-scheda-412.png'))
+    del ia.piano['30 minuti di corsa']
+    pg.evaluate('nascondiUndo()')
+    # il microfono del rapporto in quel blocco detta il rapporto della sessione, non quello del workout
+    pg.click('#sesMic')
+    pg.wait_for_timeout(1300)
+    m9 = pg.evaluate('({ origine: reg && reg.origine, sessione: reg && reg.sessione ? reg.sessione.tappa_id : null })')
+    ia.testi = ['']
+    pg.click('#sesMic')
+    pg.wait_for_timeout(1000)
+    controlla(m9 == {'origine': 'sessione', 'sessione': w9['sid']}, 'workout senza scheda: il microfono del rapporto detta il rapporto di quel blocco: ' + json.dumps(m9))
+    # senza le chiavi della voce: il rapporto scritto si salva lo stesso, a punti, sul blocco
+    pg.evaluate('localStorage.removeItem(ANTH_KEY)')
+    pg.fill('#sesRapTesto', 'Stretching. Dieci minuti di corda')
+    pg.press('#sesRapTesto', 'Enter')
+    pg.wait_for_timeout(500)
+    pg.evaluate('localStorage.setItem(ANTH_KEY, "anth-finta")')
+    r9b = pg.evaluate('''o => { const l = (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0); const u = l[l.length - 1];
+      return { quanti: l.length, workout: !!u.workout, punti: GWRegistro.puntiDi(u) }; }''', w9)
+    controlla(r9b == {'quanti': 2, 'workout': False, 'punti': ['Stretching', 'Dieci minuti di corda']}, 'workout senza scheda, senza le chiavi: il rapporto scritto si salva a punti: ' + json.dumps(r9b))
+    pg.evaluate('(() => { nascondiUndo(); chiudiSessione(); })()')
+    # lo Storico lo mostra col nome del blocco e il punto
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
+    sw9 = pg.evaluate('''o => { const g = document.querySelector('#storicoVista .stg[data-k="' + o.k + '"]');
+      return g ? [...g.querySelectorAll('.strapp1')].map(b => [b.querySelector('.strappn').textContent, [...b.querySelectorAll('.rappunti li')].map(x => x.textContent)]) : null; }''', w9)
+    controlla(sw9 == [[w9['nome'], ['30 minuti di corsa', 'Stretching', 'Dieci minuti di corda']]], 'nello Storico: «%s» coi suoi punti: %s' % (w9['nome'], json.dumps(sw9)))
+    pg.click('#bOggi')
+    pg.wait_for_timeout(300)
+    # il microfono del pannello Workout: senza scheda oggi detta il rapporto a punti di quel blocco; con la scheda resta quello del workout
+    pg.evaluate('openW(true); setTab("w")')
+    pg.wait_for_timeout(500)
+    pg.click('#wMic')
+    pg.wait_for_timeout(1300)
+    p9 = pg.evaluate('({ sessione: reg && reg.sessione ? reg.sessione.tappa_id : null, rosso: document.getElementById("wMic").classList.contains("registra") })')
+    ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE ' + w9['sid']] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': [w9['sid']], 'fatto': [], 'punti': ['Corsa in salita']}]
+    ia.testi = ['ho fatto la corsa in salita']
+    pg.click('#wMic')
+    pg.wait_for_timeout(2000)
+    p9['rapporti'] = pg.evaluate('o => (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0 && !r.workout && (r.punti || []).indexOf("Corsa in salita") >= 0).length', w9)
+    p9['messaggio'] = 'RAPPORTO DETTATO DENTRO LA SESSIONE ' + w9['sid'] in contesto_ultimo(ia)
+    controlla(p9 == {'sessione': w9['sid'], 'rosso': True, 'rapporti': 1, 'messaggio': True},
+              'pannello Workout in un giorno senza scheda: il microfono detta il rapporto a punti del blocco del workout: ' + json.dumps(p9))
+    del ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE ' + w9['sid']]
+    pg.evaluate('''(() => { nascondiUndo(); tstore.wk.workout = Object.assign({}, tstore.wk.workout, { 3: ['Gambe', ''] });
+      tstore.wk.schede = Object.assign({}, tstore.wk.schede, { Gambe: { es: [['Squat', '4x8'], ['Affondi', '3x10']], rec: '' } });
+      tstore.wk = WK.valida(tstore.wk); touch(); render(); })()''')
+    pg.click('#wMic')
+    pg.wait_for_timeout(1300)
+    p9c = pg.evaluate('({ origine: reg && reg.origine, sessione: reg ? reg.sessione : "?" })')
+    ia.testi = ['']
+    pg.click('#wMic')
+    pg.wait_for_timeout(1000)
+    controlla(p9c == {'origine': 'workout:%s:%s' % (OGGI, w9['slot']), 'sessione': None}, 'con la scheda del giorno il microfono del pannello Workout resta quello del workout: ' + json.dumps(p9c))
+    pg.evaluate('openW(false)')
+    pg.wait_for_timeout(200)
+    # col workout e la scheda: sotto il titolo «Gambe» c'e' solo l'ora (via «Workout 1 ·»); nella linguetta Task «Apri il workout» sta nella riga della nota
+    pg.evaluate('id => openSessione(id, "task")', w9['tid'])
+    pg.wait_for_timeout(300)
+    k9 = pg.evaluate('''(() => { const g = id => document.getElementById(id), r = e => e.getBoundingClientRect(); const riga = g('sesNotaRiga'), sc = g('sesScheda');
+      return { titolo: g('sesTit').textContent, quando: g('sesQuando').textContent, apri: sc.textContent, dentro: riga.contains(sc) && !sc.hidden, piccolo: sc.classList.contains('piccolo'),
+               destra: Math.round(r(riga).right - r(sc).right), piu: g('sesPiu').hidden }; })()''')
+    controlla(k9 == {'titolo': 'Gambe', 'quando': '12:30–13:00 · mer 16 dic', 'apri': 'Apri il workout', 'dentro': True, 'piccolo': True, 'destra': 0, 'piu': True},
+              'blocco del workout: sotto «Gambe» solo l\'ora e il giorno; «Apri il workout» nella riga della nota, a destra: ' + json.dumps(k9))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-workout-task-412.png'))
+    pg.evaluate('chiudiSessione()')
+    # lo Storico: un giorno lungo coi punti lunghi (almeno 43 caratteri); la striscia di «Apri la giornata» non lascia punti coperti a meta'
+    pg.evaluate('''(() => { nascondiUndo(); for (const g of [0, 1]) { const kk = dayKey(shift(today(), -g)); const r = routineFor(kk).filter(t => !t.linea).slice(0, 10);
+        rapporti[kk] = r.map((t, i) => ({ id: 'L' + kk + i, tappe: [t.id], ora: kk + 'T' + String(9 + i).padStart(2, '0') + ':00:00.000Z', previsto: [], fatto: [], testo: '',
+          punti: [1, 2, 3, 4, 5].map(n => 'Scheda Google del cliente ' + (i + 1) + ': ' + (10 + n) + ' foto caricate'), agg: kk + 'T20:00:00.000Z', voce: true })); segnaLog(kk); }
+      writeStore(RAPPORTI_KEY, rapporti); touch(); render(); })()''')
+    meta9 = '''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai').getBoundingClientRect(), p = g.querySelector('.stpiede');
+      let sotto = 0, meta = 0, lungo = 0;
+      for (const li of g.querySelectorAll('.rappunti li')) { lungo = Math.max(lungo, li.textContent.length); const rg = document.createRange(); rg.selectNodeContents(li);
+        for (const q of rg.getClientRects()) if (q.right > v.left && q.left < v.right && q.bottom > v.top && q.top < v.bottom) {
+          sotto++; const e = document.elementFromPoint(q.left + 2, Math.min(innerHeight - 1, (q.top + q.bottom) / 2)); if (!(e && (e === p || p.contains(e)))) meta++; } }
+      return [sotto, meta, lungo]; })()'''
+    for larghezza in (412, 884):
+        pg.set_viewport_size({'width': larghezza, 'height': 915})
+        pg.click('#bOggi')
+        pg.wait_for_timeout(300)
+        pg.click('#bStorico')
+        pg.wait_for_timeout(500)
+        pg.click('#storicoVista .stg[data-k="%s"] .stdata' % OGGI)
+        pg.wait_for_timeout(300)
+        giri = []
+        for y in (0, 120, 240, 360):
+            pg.evaluate('y => window.scrollTo(0, y)', y)
+            pg.wait_for_timeout(150)
+            giri.append(pg.evaluate(meta9))
+            if y == 120:
+                pg.screenshot(path=os.path.join(FOTO, 'd-g3-storico-punti-lunghi-%d.png' % larghezza))
+        controlla(all(g[0] > 0 for g in giri) and sum(g[1] for g in giri) == 0 and giri[0][2] >= 43,
+                  'a %d, giorno lungo coi punti da %d caratteri, 4 posizioni: sotto «Apri la giornata» passano %d righe di testo, coperte a meta\' 0 (la striscia le copre intere): %s'
+                  % (larghezza, giri[0][2], sum(g[0] for g in giri), json.dumps(giri)))
+        pg.evaluate('window.scrollTo(0, 0)')
+        pg.wait_for_timeout(150)
+        pg.click('#storicoVista .stg[data-k="%s"] .stdata' % OGGI)
+        pg.wait_for_timeout(200)
+    pg.set_viewport_size({'width': 412, 'height': 915})
+    pg.click('#bOggi')
+    pg.wait_for_timeout(300)
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
+    # allargare un giorno con la cima sopra lo schermo non sposta la pagina
+    ieri9 = pg.evaluate('dayKey(shift(today(), -1))')
+    leggi9 = 'k => { const g = document.querySelector(\'#storicoVista .stg[data-k="\' + k + \'"]\'); return [scrollY, Math.round(g.getBoundingClientRect().top), g.classList.contains("on")]; }'
+    fermo = pg.evaluate('''k => { const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'); window.scrollTo(0, scrollY + g.getBoundingClientRect().top + 150);
+      const e = document.elementFromPoint(250, 300);
+      return { cima: Math.round(g.getBoundingClientRect().top), y: scrollY, dentro: !!e && e.closest('.stg') === g, ancora: getComputedStyle(e).overflowAnchor + '/' + getComputedStyle(document.getElementById('storicoVista')).overflowAnchor }; }''', OGGI)
+    salti = []
+    for _ in range(4):
+        pg.mouse.click(250, 300)
+        pg.wait_for_timeout(250)
+        salti.append(pg.evaluate(leggi9, OGGI))
+    controlla(fermo['cima'] == -150 and fermo['dentro'] and fermo['ancora'].endswith('/none') and all(s[0] == fermo['y'] and s[1] == -150 for s in salti) and [s[2] for s in salti] == [True, False, True, False],
+              'Storico: giorno con la cima a -150 px, 4 tocchi (apre e chiude): la pagina resta ferma (scrollY %d): %s' % (fermo['y'], json.dumps(salti)))
+    # l'ultimo giorno, con la pagina in fondo e «Scarica .md» a vista sotto di lui: allargarlo non sposta la pagina
+    fondo9 = pg.evaluate('''k => { window.scrollTo(0, document.documentElement.scrollHeight); const g = document.querySelector('#storicoVista .stg[data-k="' + k + '"]'), r = g.getBoundingClientRect();
+      const sc = document.querySelector('#storicoVista .stscarica').getBoundingClientRect(); const y = Math.max(r.top + 30, 160), e = document.elementFromPoint(250, y);
+      return { y: scrollY, cima: Math.round(r.top), tocco: y, dentro: !!e && e.closest('.stg') === g, scarica: sc.top < innerHeight }; }''', ieri9)
+    pg.mouse.click(250, fondo9['tocco'])
+    pg.wait_for_timeout(250)
+    ap9 = pg.evaluate(leggi9, ieri9)
+    pg.mouse.click(250, fondo9['tocco'])
+    pg.wait_for_timeout(250)
+    ch9 = pg.evaluate(leggi9, ieri9)
+    controlla(fondo9['dentro'] and fondo9['scarica'] and ap9 == [fondo9['y'], fondo9['cima'], True] and ch9 == [fondo9['y'], fondo9['cima'], False],
+              'Storico in fondo alla pagina, «Scarica .md» a vista: aperto e richiuso l\'ultimo giorno, la pagina resta ferma: ' + json.dumps([fondo9, ap9, ch9]))
+    pg.evaluate('window.scrollTo(0, 0)')
+    # Idee: «Annulla» di un'idea chiusa resta 15 secondi; «Idea → Task» si riaccende se la task non c'e' piu'
+    pg.click('#bIdee')
+    pg.wait_for_timeout(300)
+    i9 = pg.evaluate('(() => { const a = creaIdea({ titolo: "Corso di vendita", testo_ordinato: "Un corso breve." }, "corso"); const b = creaIdea({ titolo: "Podcast", testo_ordinato: "Un episodio al mese." }, "podcast"); paintIdee(); return { a: a.id, b: b.id }; })()')
+    pg.click('.idearow:has-text("Corso di vendita")')
+    pg.wait_for_timeout(300)
+    pg.click('.ideabtn .btn:has-text("Chiudi")')
+    pg.wait_for_timeout(200)
+    pg.clock.run_for(8000)
+    pg.wait_for_timeout(200)
+    u8 = pg.evaluate('(() => { const b = document.getElementById("undo"); return { vista: !!b && !b.hidden, annulla: !!b && !b.querySelector(".undob").hidden, testo: b ? b.querySelector(".undot").textContent : "" }; })()')
+    controlla(u8 == {'vista': True, 'annulla': True, 'testo': 'Idea chiusa: Corso di vendita'}, 'idea chiusa col bottone: dopo 8 secondi «Annulla» c\'e\' ancora (prima spariva a 7): ' + json.dumps(u8))
+    pg.click('#undo .undob')
+    pg.wait_for_timeout(300)
+    controlla(pg.evaluate('id => !!ideaDi(id) && !ideaDi(id).tolto', i9['a']), '«Annulla» dopo 8 secondi rimette l\'idea')
+    pg.evaluate('id => chiudiIdea(id)', i9['a'])
+    pg.clock.run_for(15500)
+    pg.wait_for_timeout(200)
+    controlla(pg.evaluate('document.getElementById("undo").hidden'), 'dopo 15 secondi il banner se ne va')
+    t9 = pg.evaluate('''id => { const r = ideaDiventaTask(id, null);
+      const leggi = () => { ideaAperta = id; paintIdee(); const tk = [...document.querySelectorAll('#ideeVista .ideabtn .btn')].find(x => /task|Task/.test(x.textContent)); const b = [tk ? tk.textContent : '', tk ? tk.disabled : null];
+        ideaAperta = null; paintIdee(); const riga = [...document.querySelectorAll('#ideeVista .idearow')].find(x => /Podcast/.test(x.textContent));
+        return b.concat([riga ? /✓ task/.test(riga.querySelector('.ideameta').textContent) : null]); };
+      const prima = leggi(); eliminaTask(r.x.id); nascondiUndo(); return { prima: prima, dopo: leggi() }; }''', i9['b'])
+    controlla(t9 == {'prima': ['✓ è una task', True, True], 'dopo': ['Idea → Task', False, False]},
+              'idea diventata task: il bottone e\' spento; eliminata la task, «Idea → Task» si riaccende e «✓ task» sparisce dalla lista: ' + json.dumps(t9, ensure_ascii=False))
+    # Storie: nella lista solo data e parole (via «bozza · scritta»); «+ Aggiungi pagina da foto» ha lo spazio ai lati
+    pg.click('#bStorie')
+    pg.wait_for_timeout(300)
+    st9 = pg.evaluate('''(() => { storiaAperta = creaStoria({ origine: 'scritta' }); paintStorie();
+      const ag = [...document.querySelectorAll('#storieVista .ideabtn .btn')].find(x => /Aggiungi pagina/.test(x.textContent)), s = getComputedStyle(ag), rg = document.createRange(); rg.selectNodeContents(ag);
+      const t = rg.getBoundingClientRect(), q = ag.getBoundingClientRect(), riga = ag.parentNode.getBoundingClientRect(), lati = [s.paddingLeft, s.paddingRight];
+      storiaAperta = null; paintStorie();
+      const meta = [...document.querySelectorAll('#storieVista .idearow .ideameta')].map(x => x.textContent);
+      return { ai_lati: lati, spazio: [Math.round(t.left - q.left), Math.round(q.right - t.right)], dentro: q.right <= riga.right + 0.5, meta: meta }; })()''')
+    controlla(st9['ai_lati'] == ['12px', '12px'] and min(st9['spazio']) >= 11 and st9['dentro'], '«+ Aggiungi pagina da foto»: 12 px di spazio ai lati della scritta (prima 0), dentro la riga: ' + json.dumps([st9['ai_lati'], st9['spazio']]))
+    controlla(len(st9['meta']) >= 1 and st9['meta'][0] == '16 dic · 0 parole' and not any('bozza' in m or 'scritta' in m or 'finita' in m for m in st9['meta']),
+              'Storie, lista: sotto il titolo solo data e parole, niente «bozza · scritta»: ' + json.dumps(st9['meta'], ensure_ascii=False))
+    pg.screenshot(path=os.path.join(FOTO, 'd-g3-storie-412.png'))
+    pg.click('#bOggi')
     b.close()
 
     controlla(not B.errori, 'nessun errore nella pagina: ' + str(B.errori[:5]))
