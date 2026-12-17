@@ -659,19 +659,27 @@ with sync_playwright() as p:
     controlla(solo == ['dom 13', ['Workout 1'], ['Fatto']],
               'un giorno col solo workout segnato fatto e\' nello Storico (domenica 13; senza scheda nel piano resta il nome del blocco): ' + json.dumps(solo))
     # telefono aperto (884): i giorni della settimana in due pile; aprire un giorno sposta solo quelli sotto di lui, nessun vuoto sotto il giorno corto
-    pg.evaluate('''(() => { const k = dayKey(today()); rapporti[k] = rapporti[k].slice(0, 1); writeStore(RAPPORTI_KEY, rapporti); })()''')
+    pile = lambda: pg.evaluate('''(() => { const d = document.querySelector('#storicoVista .stsettd'); const c = d.querySelector('.stcol');
+      const r = g => { const b = g.getBoundingClientRect(); return [g.dataset.k.slice(8), Math.round(b.left), Math.round(b.top), Math.round(b.bottom)]; };
+      return { pile: [...c.querySelectorAll('.stlista')].map(u => [...u.querySelectorAll('.stg')].map(r)), ordine: [...d.querySelectorAll('.stg')].map(g => g.dataset.k.slice(8)) }; })()''')
     pg.set_viewport_size({'width': 884, 'height': 1000})
     pg.click('#bOggi')
     pg.wait_for_timeout(300)
     pg.click('#bStorico')
     pg.wait_for_timeout(500)
-    pile = lambda: pg.evaluate('''(() => { const d = document.querySelector('#storicoVista .stsettd'); const c = d.querySelector('.stcol');
-      const r = g => { const b = g.getBoundingClientRect(); return [g.dataset.k.slice(8), Math.round(b.left), Math.round(b.top), Math.round(b.bottom)]; };
-      return { pile: [...c.querySelectorAll('.stlista')].map(u => [...u.querySelectorAll('.stg')].map(r)), ordine: [...d.querySelectorAll('.stg')].map(g => g.dataset.k.slice(8)) }; })()''')
+    # tre giorni lunghi uguali: uno a sinistra, due a destra (le pile si dividono dove vengono alte piu' o meno uguali)
+    pu = pile()
+    controlla([[g[0] for g in u] for u in pu['pile']] == [['16'], ['15', '14']] and pu['ordine'] == ['16', '15', '14'],
+              'a 884, oggi lungo come gli altri giorni: mer 16 a sinistra, mar 15 e lun 14 a destra: ' + json.dumps(pu['pile']))
+    pg.evaluate('''(() => { const k = dayKey(today()); rapporti[k] = rapporti[k].slice(0, 1); writeStore(RAPPORTI_KEY, rapporti); })()''')
+    pg.click('#bOggi')
+    pg.wait_for_timeout(300)
+    pg.click('#bStorico')
+    pg.wait_for_timeout(500)
     p0 = pile()
     sx, dx = p0['pile'][0], p0['pile'][1]
     controlla(p0['ordine'] == ['16', '15', '14'] and [g[0] for g in sx] == ['16', '15'] and [g[0] for g in dx] == ['14'] and dx[0][1] > sx[0][1] + 300 and dx[0][2] == sx[0][2],
-              'a 884 la settimana ha due pile: a sinistra mer 16 e mar 15, a destra lun 14, alla stessa altezza: ' + json.dumps(p0['pile']))
+              'a 884, oggi corto (un rapporto): a sinistra mer 16 e mar 15, a destra lun 14, alla stessa altezza: ' + json.dumps(p0['pile']))
     controlla(sx[1][2] == sx[0][3], 'sotto il giorno corto (mer 16, %d px) non resta un vuoto: mar 15 comincia subito sotto' % (sx[0][3] - sx[0][2]))
     pg.click('#storicoVista .stg[data-k="%s"] .stdata' % OGGI)
     pg.wait_for_timeout(300)
