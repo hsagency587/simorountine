@@ -1681,7 +1681,7 @@ body.settimana .foot-row{margin-top:0}
 /* la matita ha la stessa forma del bottone accanto (32 px, angolo 6 px); la
    zona da toccare resta 40 x 36; quando diventa «Salva» il testo ci sta */
 #sessione .sesnota-az .sesnota-edit{margin-left:0;min-width:32px;height:32px;padding:0 8px;border-radius:6px;font-size:13px}
-#sessione .sesnota-az .sesnota-edit::before{inset:-2px -4px}
+#sessione .sesnota-az .sesnota-edit::before{inset:-3px -5px}
 #sessione .sesnota-head .sesnota-testo{padding-top:7px}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 #pescaNuova{min-height:32px}

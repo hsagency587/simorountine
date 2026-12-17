@@ -66,6 +66,18 @@ with sync_playwright() as p:
                   'blocco corto a %d px: %s' % (w, riga['testo']))
     pg.set_viewport_size({'width': 412, 'height': 915})
     pg.wait_for_timeout(200)
+    # giro 4: il «·» davanti alla task e' della task stessa. Col titolo lungo la task non ha posto: non resta un «·» da solo
+    punto = pg.evaluate('''(() => { const k = dayKey(today()); const leggi = () => { const t = routineFor(k).find(x => x.sid === 'provaCorta');
+        const b = document.querySelector('.blk[data-tappa="' + t.id + '"]'), p = b.querySelector('.bprima');
+        return { sep: [...b.querySelectorAll('.bsep')].map(x => x.textContent), prima: getComputedStyle(p, '::before').content, larga: Math.round(p.getBoundingClientRect().width), riga: b.querySelector('.row').innerText.replace(/\\s+/g, ' ') }; };
+      const corto = leggi();
+      salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: 'Revisione dei conti del trimestre con lo studio nuovo', cat: '' } } }); render();
+      const lungo = leggi();
+      salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: 'Libero', cat: '' } } }); render();
+      return { corto: corto, lungo: lungo, dopo: leggi() }; })()''')
+    controlla(punto['corto']['sep'] == [] and punto['lungo']['sep'] == [] and '·' in punto['corto']['prima'] and punto['corto']['larga'] > 20 and punto['lungo']['larga'] <= 2
+              and '0/2' in punto['lungo']['riga'] and punto['dopo']['larga'] == punto['corto']['larga'],
+              'blocco corto: il «·» e\' della task (col titolo lungo la task e\' larga %d px e il punto sparisce con lei, non resta da solo): %s' % (punto['lungo']['larga'], json.dumps(punto, ensure_ascii=False)))
 
     # --- una task scritta nel blocco parte da sola entro 4 secondi ---
     k_g = pg.evaluate('''(() => { const k = dayKey(today()); const r = routineFor(k);
@@ -198,3 +210,4 @@ with sync_playwright() as p:
     b.close()
     sito.chiudi()
 print('falliti:', controlla.falliti)
+sys.exit(1 if controlla.falliti else 0)

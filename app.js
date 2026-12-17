@@ -6871,7 +6871,7 @@ function apriDietaSu(idTappa) {
 let stMese = null;
 let stGiorni = new Set();   /* i giorni allargati nello Storico */
 let stTorna = null;         /* da «Apri la giornata»: dove tornare nello Storico { y, k } */
-let stTrovato = null;       /* la riga toccata fra i risultati della ricerca { k, t }: resta segnata nel giorno */
+let stTrovato = null;       /* il punto toccato fra i risultati della ricerca { k, chi, t }: resta segnato nel giorno */
 const MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto',
                  'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GIORNI_IT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -6970,7 +6970,7 @@ function nodoGiornoStorico(k) {
     if (g.punti.length) {
       const pu = el('ul', 'rappunti');
       /* arrivati da un risultato della ricerca: la riga trovata resta segnata */
-      for (const p of g.punti) pu.appendChild(el('li', stTrovato && stTrovato.k === k && stTrovato.t === p ? 'trovato' : null, p));
+      for (const p of g.punti) pu.appendChild(el('li', stTrovato && stTrovato.k === k && stTrovato.chi === g.chi && stTrovato.t === p ? 'trovato' : null, p));
       blocco.appendChild(pu);
     }
     if (aperto && g.scheda) { const sc = el('ul', 'rapscheda'); if (paintScheda(sc, g.scheda)) blocco.appendChild(sc); }
@@ -7176,9 +7176,10 @@ function paintRisultati(box) {
       stMese = monthKey(h.k);
       stAperte = new Set([GWStorico.lunedi(h.k)]);
       stGiorni.add(h.k);
-      /* la riga trovata: nel giorno resta segnata, e a vista va lei (in un
-         giorno lungo il centro del giorno puo' essere lontano dalla riga) */
-      stTrovato = { k: h.k, t: h.pezzi.map(p => p.t).join('') };
+      /* il punto trovato: nel giorno resta segnato, e a vista va lui (in un
+         giorno lungo il centro del giorno puo' essere lontano dalla riga).
+         Trovato altrove (nel nome della sessione, nel testo): si va al giorno */
+      stTrovato = h.dove === 'punto' ? { k: h.k, chi: (h.r.tappe || []).join('+') || nomeRapporto(h.r, h.k), t: h.pezzi.map(p => p.t).join('') } : null;
       leggiPaginaStorico();
       paintStorico();
       const g = Array.from(document.querySelectorAll('#storicoVista li.stg')).find(x => x.dataset.k === h.k);

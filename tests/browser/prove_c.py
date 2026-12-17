@@ -323,6 +323,51 @@ with sync_playwright() as p:
               'il testo non salvato resta nella sua sessione: in un\'altra il campo e\' vuoto: ' + json.dumps([v_altra['campo'], v_torna['campo']]))
     pg.fill('#sesRapTesto', '')
 
+    # --- 6a2. giro 4: anche il rapporto DETTATO non capito torna nel campo (una domanda, un'azione scartata), e aspetta nella sua sessione ---
+    detta = lambda testo, ferma='#sesMic': (ia.testi.__setitem__(slice(None), [testo]), pg.click('#sesMic'), pg.wait_for_timeout(1300), pg.click(ferma), pg.wait_for_timeout(1800))
+    detta('allora oggi ho sentito il cliente nuovo')
+    dd = campo()
+    controlla(dd['campo'] == 'allora oggi ho sentito il cliente nuovo' and dd['salva'] and dd['n'] == 1 and 'Non ho capito' in dd['banner'],
+              'il rapporto dettato che il modello non capisce (una domanda) torna nel campo, con «Salva»: ' + json.dumps(dd, ensure_ascii=False))
+    pg.screenshot(path=os.path.join(FOTO, 'c-g4-dettato-domanda-412.png'))
+    pg.fill('#sesRapTesto', '')
+    ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE'] = [{'tipo': 'rapporto', 'giorno': OGGI, 'tappe_id': ['blocco-che-non-esiste'], 'fatto': [], 'punti': ['Cliente sentito']}]
+    detta('ho sentito il cliente')
+    sc = campo()
+    controlla(sc['campo'] == 'ho sentito il cliente' and sc['salva'] and sc['n'] == 1,
+              'anche se il modello risponde con un\'azione che non vale (scartata) le parole tornano nel campo: ' + json.dumps(sc, ensure_ascii=False))
+    del ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE']
+    pg.fill('#sesRapTesto', '')
+    # la sessione chiusa prima della risposta: le parole aspettano nel suo campo, non in quello di un'altra
+    detta('terza prova', ferma='#sesChiudi')
+    pg.evaluate('id => openSessione(id, "rapporto")', altro)
+    pg.wait_for_timeout(300)
+    ch_altra = campo()
+    pg.evaluate('id => openSessione(id, "rapporto")', info['tid'])
+    pg.wait_for_timeout(300)
+    ch = campo()
+    controlla(ch_altra['campo'] == '' and ch['campo'] == 'terza prova' and ch['salva'] and ch['n'] == 1,
+              'chiusa la sessione prima della risposta, le parole dettate aspettano nel suo campo: ' + json.dumps([ch_altra['campo'], ch['campo']]))
+    pg.fill('#sesRapTesto', '')
+    pg.evaluate('nascondiUndo()')
+    # il banner lungo (un rapporto con due task tornate nella Raccolta) sta tutto nello schermo
+    BAN = '''(() => { const u = document.getElementById('undo'), U = u.getBoundingClientRect(), t = u.querySelector('.undot');
+      const libero = innerWidth - (document.body.classList.contains('conpannello') ? document.getElementById('sessione').getBoundingClientRect().width : 0);
+      return { sx: Math.round(U.left), dx: Math.round(U.right), libero: Math.round(libero), centro: Math.round((U.left + U.right) / 2 - libero / 2),
+               tagliato: t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1, annulla: Math.round(u.querySelector('.undob').getBoundingClientRect().right) }; })()'''
+    LUNGO = 'Rapporto salvato: 3 fatte in Outreach / Loom. Tornate nella Raccolta: Loom video per il prospect, Follow up dei preventivi'
+    pg.evaluate('t => mostraUndo(t, () => {})', LUNGO)
+    pg.wait_for_timeout(300)
+    bl = pg.evaluate(BAN)
+    controlla(bl['sx'] >= 8 and bl['dx'] <= bl['libero'] - 8 and not bl['tagliato'] and bl['annulla'] <= bl['dx'],
+              'a 412 il banner lungo sta tutto nello schermo, con «Annulla» (prima usciva a sinistra): ' + json.dumps(bl))
+    pg.screenshot(path=os.path.join(FOTO, 'c-g4-banner-lungo-412.png'))
+    pg.evaluate('mostraUndo("Task eliminata", () => {})')
+    pg.wait_for_timeout(200)
+    bc = pg.evaluate(BAN)
+    controlla(abs(bc['centro']) <= 1 and bc['dx'] - bc['sx'] < 260 and not bc['tagliato'], 'a 412 il banner corto resta piccolo e al centro: ' + json.dumps(bc))
+    pg.evaluate('nascondiUndo()')
+
     # --- 6c. un secondo rapporto nomina le task tolte dal primo: rientrano, e non sono piu' «nella Raccolta» ---
     ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE'] = [{
         'tipo': 'rapporto', 'fatto': [{'nome': 'Loom', 'q': 2, 'task_id': info['ids']['loom']}, {'nome': 'Fattura', 'q': 3, 'task_id': 't1'}],
@@ -472,7 +517,7 @@ with sync_playwright() as p:
     ann3 = pg.evaluate(leggi3, g3)
     controlla(ann3['rapporti'] == 0 and ann3['raccolta'] and not ann3['nuova'] and ann3['sessione'] and ann3['bottone'] == prima3['bottone'],
               'dopo «Annulla» il rapporto non c\'e\' piu\' e la sessione e\' ancora fatta: ' + json.dumps(ann3, ensure_ascii=False))
-    # sulla linguetta Task il microfono centrale resta il comando generale
+    # sulla linguetta Task il microfono centrale resta il comando generale, ma dice al modello quale sessione Simone ha davanti (giro 4)
     pg.click('#sesTabT')
     pg.wait_for_timeout(200)
     n1 = len(ia.messaggi)
@@ -483,8 +528,28 @@ with sync_playwright() as p:
     pg.click('#mic', timeout=3000)
     pg.wait_for_timeout(1500)
     dett3 = ia.messaggi[n1:]
-    controlla(tk3 == {'origine': 'mic', 'sessione': None, 'piccolo': False} and len(dett3) == 1 and 'FRASE DETTATA:' in dett3[0] and 'RAPPORTO DETTATO' not in dett3[0],
-              'sulla linguetta Task il microfono centrale resta il comando generale («FRASE DETTATA»): ' + json.dumps(tk3))
+    controlla(tk3['origine'] == 'mic' and not tk3['piccolo'] and (tk3['sessione'] or {}).get('aperta') is True and tk3['sessione']['tappa_id'] == g3['sid']
+              and len(dett3) == 1 and 'FRASE DETTATA:' in dett3[0] and 'RAPPORTO DETTATO' not in dett3[0]
+              and '"sessione_aperta"' in dett3[0] and '"rapporto_della_sessione"' not in dett3[0],
+              'sulla linguetta Task il microfono centrale resta il comando generale («FRASE DETTATA») e dice quale sessione e\' aperta: ' + json.dumps(tk3, ensure_ascii=False))
+    # un rapporto dettato li', senza nominare un blocco: va nella sessione aperta, non nel blocco in corso (prima finiva in quello delle 15)
+    pg.evaluate('nascondiUndo()')
+    in_corso = pg.evaluate('''(() => { const k = dayKey(today()), m = minutiAdesso(); const b = blocchiDi(k).find(b => m >= b.da && m < b.a); return b ? b.tid : ''; })()''')
+    ia.piano['ho rifatto la pagina dei prezzi'] = [{'tipo': 'rapporto', 'fatto': [], 'punti': ['Pagina dei prezzi rifatta']}]
+    ia.testi = ['ho rifatto la pagina dei prezzi']
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1300)
+    pg.click('#mic', timeout=3000)
+    pg.wait_for_timeout(1800)
+    dove3 = pg.evaluate('''o => ({ qui: (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0).map(r => r.punti),
+      altrove: (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) < 0 && (r.punti || []).indexOf('Pagina dei prezzi rifatta') >= 0).length,
+      nome: ((rapporti[o.k] || []).find(r => (r.tappe || []).indexOf(o.tid) >= 0) || {}).nome || '' })''', g3)
+    controlla(in_corso != g3['tid'] and dove3['qui'] == [['Pagina dei prezzi rifatta']] and dove3['altrove'] == 0 and dove3['nome'] == g3['nome'],
+              'dettato dal microfono centrale sulla linguetta Task, il rapporto va nella sessione aperta («%s»), non nel blocco in corso, e porta il suo nome: %s' % (g3['nome'], json.dumps(dove3, ensure_ascii=False)))
+    pg.click('#undo .undob')
+    pg.wait_for_timeout(400)
+    controlla(pg.evaluate('o => (rapporti[o.k] || []).filter(r => (r.tappe || []).indexOf(o.tid) >= 0).length', g3) == 0, '«Annulla» toglie quel rapporto')
+    del ia.piano['ho rifatto la pagina dei prezzi']
     pg.evaluate('o => { nascondiUndo(); setCheck(o.k, o.tid, false); chiudiSessione(); render(); }', g3)
     del ia.piano['RAPPORTO DETTATO DENTRO LA SESSIONE ' + g3['sid']]
     if vecchio is not None:
@@ -531,14 +596,30 @@ with sync_playwright() as p:
     controlla(pan['pannello'] and pan['fondo'] - pan['fatto'] <= 13 and pan['fatto'] - pan['campo'] <= 80 and pan['campo'] - pan['punti'] > 300,
               'a 884 px: i punti in alto, il campo col microfono e «Segna fatto» in fondo al pannello: ' + json.dumps(pan))
     pg.screenshot(path=os.path.join(FOTO, 'c-rapporto-884.png'))
-    # a 884, con il rapporto aperto nel pannello, il microfono centrale resta il comando generale (giro 3)
+    # a 884, con il rapporto aperto nel pannello, il microfono centrale resta il comando generale (giro 3) e dice quale sessione Simone ha scelto (giro 4)
+    n884 = len(ia.messaggi)
     pg.click('#mic', timeout=3000)
     pg.wait_for_timeout(1000)
-    lg3 = pg.evaluate('({ origine: reg && reg.origine, sessione: reg ? reg.sessione : "?", rapporto: !document.getElementById("sesPagR").hidden })')
-    ia.testi = ['']
+    lg3 = pg.evaluate('({ origine: reg && reg.origine, sessione: reg ? reg.sessione : "?", rapporto: !document.getElementById("sesPagR").hidden, piccolo: document.getElementById("sesMic").classList.contains("registra") })')
+    ia.testi = ['domani ricordami il commercialista']
     pg.click('#mic', timeout=3000)
-    pg.wait_for_timeout(1000)
-    controlla(lg3 == {'origine': 'mic', 'sessione': None, 'rapporto': True}, 'a 884 il microfono centrale resta il comando generale anche col rapporto aperto nel pannello: ' + json.dumps(lg3))
+    pg.wait_for_timeout(1500)
+    m884 = ia.messaggi[n884:]
+    controlla(lg3['origine'] == 'mic' and lg3['rapporto'] and not lg3['piccolo'] and (lg3['sessione'] or {}).get('aperta') is True and lg3['sessione']['tappa_id'] == info['sid']
+              and len(m884) == 1 and 'FRASE DETTATA:' in m884[0] and '"sessione_aperta"' in m884[0] and 'RAPPORTO DETTATO' not in m884[0],
+              'a 884 il microfono centrale resta il comando generale anche col rapporto aperto nel pannello, e dice quale sessione e\' scelta: ' + json.dumps(lg3, ensure_ascii=False))
+    # a 884 il banner lungo sta nella colonna della giornata, non esce a sinistra e non va sotto il pannello
+    pg.evaluate('t => mostraUndo(t, () => {})', LUNGO)
+    pg.wait_for_timeout(300)
+    bl8 = pg.evaluate(BAN)
+    controlla(bl8['sx'] >= 8 and bl8['dx'] <= bl8['libero'] - 8 and not bl8['tagliato'] and bl8['annulla'] <= bl8['dx'],
+              'a 884 il banner lungo sta tutto nella colonna della giornata (prima usciva di 77 px a sinistra): ' + json.dumps(bl8))
+    pg.screenshot(path=os.path.join(FOTO, 'c-g4-banner-lungo-884.png'))
+    pg.evaluate('mostraUndo("Task eliminata", () => {})')
+    pg.wait_for_timeout(200)
+    bc8 = pg.evaluate(BAN)
+    controlla(abs(bc8['centro']) <= 1 and not bc8['tagliato'], 'a 884 il banner corto resta al centro della colonna della giornata: ' + json.dumps(bc8))
+    pg.evaluate('nascondiUndo()')
 
     controlla(not errori, 'nessun errore nella pagina' + ('' if not errori else ': ' + ' | '.join(errori[:3])))
     b.close()

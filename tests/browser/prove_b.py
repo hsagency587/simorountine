@@ -241,7 +241,8 @@ with sync_playwright() as p:
         subito = pg.evaluate('''(() => { document.querySelector('#storicoVista .stcima .nav').click();
           const v = document.getElementById('storicoVista');
           return { mese: v.querySelector('.stcima').innerText.replace(/\\s+/g, ' ').trim(), nota: (v.querySelector('.stsettimane .nota') || {}).textContent || '', giorni: v.querySelectorAll('.stg').length }; })()''')
-        controlla('Settembre 2026' in subito['mese'] and subito['nota'] == '' and subito['giorni'] == 0,
+        # i dati finti arrivano in un attimo: a volte il giorno c'e' gia' (1), a volte non ancora (0). Conta che la nota non compaia mai
+        controlla('Settembre 2026' in subito['mese'] and subito['nota'] == '' and subito['giorni'] in (0, 1),
                   'settembre, mentre i dati arrivano: niente «Nessun rapporto in questo mese.»: ' + json.dumps(subito))
         arrivato = True
         try:
@@ -400,3 +401,4 @@ with sync_playwright() as p:
     b.close()
     sito.chiudi()
 print('falliti:', controlla.falliti)
+sys.exit(1 if controlla.falliti else 0)
