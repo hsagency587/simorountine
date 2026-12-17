@@ -191,7 +191,10 @@ function paintStorie() {
   corpo.appendChild(el('ul', 'stlista storielista'));
   const det = el('div', 'stdet');
   if (storiaAperta) paintStoria(det, storiaAperta);
-  else det.appendChild(el('p', 'nota', storieDati.indice.some(v => !v.tolto) ? 'Tocca una storia per aprirla.' : 'Nessuna storia. Scrivila, dettala o fotografa il foglio.'));
+  else if (!storieDati.indice.some(v => !v.tolto)) det.appendChild(el('p', 'nota', 'Nessuna storia. Scrivila, dettala o fotografa il foglio.'));
+  /* «Tocca una storia…» solo sul telefono aperto, dove riempie la colonna di destra */
+  else if (!stretto) det.appendChild(el('p', 'nota', 'Tocca una storia per aprirla.'));
+  else det.hidden = true;
   corpo.appendChild(det);
   box.appendChild(corpo);
   paintListaStorie(box);

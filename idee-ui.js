@@ -114,7 +114,10 @@ function paintIdee() {
   corpo.appendChild(el('ul', 'stlista ideelista'));
   const det = el('div', 'stdet ideadet');
   if (ideaAperta) paintIdea(det, ideaDi(ideaAperta));
-  else det.appendChild(el('p', 'nota', tutte.length ? 'Tocca un\'idea per aprirla.' : 'Nessuna idea. Detta col microfono, o «+ Scrivi».'));
+  else if (!tutte.length) det.appendChild(el('p', 'nota', 'Nessuna idea. Detta col microfono, o «+ Scrivi».'));
+  /* «Tocca un'idea…» solo sul telefono aperto, dove riempie la colonna di destra */
+  else if (!stretto) det.appendChild(el('p', 'nota', 'Tocca un\'idea per aprirla.'));
+  else det.hidden = true;
   corpo.appendChild(det);
   box.appendChild(corpo);
   paintListaIdee(box, tutte);

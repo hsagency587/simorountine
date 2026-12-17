@@ -595,9 +595,12 @@ async function eseguiFrase(frase, origine, opz) {
     return { stato: 'niente' };
   }
   const vediTab = (esiti.find(e => e.vedi) || {}).vedi;
+  /* un rapporto puo' togliere task dal blocco e un'idea chiusa si cancella:
+     li' «Annulla» resta 15 secondi */
+  const pesante = voce.azioni.some(a => a.tipo === 'rapporto' || a.tipo === 'chiudi_idea');
   mostraUndo('Fatto: ' + riassunto(esiti) + no + (domande.length ? ' · ' + domande[0].testo : ''),
              () => annullaDettato(oggi, id),
-             vediTab ? { lab: 'Vedi', fai: () => vedi(vediTab) } : null, no ? 10000 : 7000);
+             vediTab ? { lab: 'Vedi', fai: () => vedi(vediTab) } : null, pesante ? 15000 : no ? 10000 : 7000);
   return { stato: 'ok' };
 }
 

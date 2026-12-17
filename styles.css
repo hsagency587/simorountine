@@ -2090,7 +2090,7 @@ body.vistastorie #list, body.vistastorie .rimaste, body.vistastorie .redlines, b
 .mict:empty{display:none}
 .mic.registra{border-color:var(--danger);color:var(--danger);animation:micpulsa 1.2s ease-in-out infinite}
 .mic.registra .micico{width:16px;height:16px}
-.mic.lavora{opacity:.75}
+.mic.lavora{opacity:.6}
 @keyframes micpulsa{50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--danger) 30%, transparent)}}
 body.trascina .mic{visibility:hidden}
 
