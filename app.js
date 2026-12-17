@@ -1260,8 +1260,8 @@ function chipNode(e) {
   return li;
 }
 
-/* Una task nel blocco: una striscia con la linea verticale del colore della
-   sessione; nome, cliente in grigio, numero, «→». La spunta (.tpal) non si
+/* Una task nel blocco: una striscia con la linea verticale (--accent, come
+   nella v55); nome, cliente in grigio, numero, «→». La spunta (.tpal) non si
    vede: e' la zona a sinistra della riga. Se il fatto e' diverso dal previsto
    il numero e' «40/20», col fatto in evidenza. */
 function rigaTask(e, k, g, fatta, freccia, ro) {
@@ -1657,9 +1657,14 @@ function render() {
     let usate = 0;
     const libere = Math.max(forza ? 1 : 0, posto - (forza ? 1 : 0));
     if (prima.length > libere) {
-      const n = Math.max(0, libere - 1);
+      /* non entrano tutte. Col contatore nel titolo («0/4») si mostrano tante
+         righe quante ne entrano: il numero e' gia' detto li', e un tocco sul
+         blocco apre la sessione con tutte. Senza contatore (solo eventi)
+         l'ultima riga dice quante ne restano */
+      const conta = tb.n > 0;
+      const n = conta ? libere : Math.max(0, libere - 1);
       for (let j = 0; j < n; j++) ul.appendChild(prima[j]());
-      if (libere > 0 || !forza) ul.appendChild(el('li', 'tr tpiu', '+' + (prima.length - n) + ' altre'));
+      if (!conta && (libere > 0 || !forza)) ul.appendChild(el('li', 'tr tpiu', '+' + (prima.length - n) + ' altre'));
       if (forza) ul.appendChild(rigaAggiungi(x.gws));
       usate = posto;
     } else {
@@ -2122,7 +2127,8 @@ function rigaSottoIlDito(tr, ev) {
 }
 
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
-   eventi per intero, e la spunta. Il blocco del Workout si apre sul rapporto. */
+   eventi per intero, e la spunta. Il blocco del Workout e i blocchi senza
+   task (Sveglia, routine, pasti) si aprono sul rapporto. */
 $('list').addEventListener('click', ev => {
   if (Date.now() - dragFinitoAlle < 400) return;
   const t = ev.target;
@@ -2159,9 +2165,11 @@ $('list').addEventListener('click', ev => {
   /* il blocco del Workout si apre sul suo rapporto: la scheda del giorno, i
      punti, il campo e il microfono («il rapporto del workout lo voglio nella
      parte del workout che vedo se lo clicco»). Il piano dei workout resta sul
-     tasto in alto e su «Apri il workout» nella linguetta Task. */
+     tasto in alto e su «Apri il workout» nella linguetta Task. Un blocco
+     senza task non ha niente nella linguetta Task: si apre anche lui sul
+     rapporto (campo e microfono subito). */
   const x = routineFor(viewKey).find(r => r.id === blk.dataset.tappa);
-  openSessione(blk.dataset.tappa, x && x.slot != null ? 'rapporto' : undefined);
+  openSessione(blk.dataset.tappa, x && (x.slot != null || x.gws == null) ? 'rapporto' : undefined);
 });
 
 /* La spunta di una task (la zona a sinistra della riga): la segna fatta, o la
@@ -5789,7 +5797,7 @@ function paintSessione() {
 
   const ul = $('sesLista');
   ul.textContent = '';
-  ul.className = 'evs seslista k' + (t.col || 0);     /* la linea delle task ha il colore della sessione */
+  ul.className = 'evs seslista k' + (t.col || 0);
   const tb = taskDelBlocco(evs, c);
   for (const e of evs) if (!e.task && !e.mancata) ul.appendChild(eventNode(e, !!c[e.id]));
   for (const e of tb.da) ul.appendChild(rigaTaskSes(e, viewKey, t.gws, false, frecciaDi(viewKey, end, false), ro));
