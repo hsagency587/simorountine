@@ -1805,8 +1805,10 @@ body.trascina .barra{visibility:hidden}
   box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .cestino{bottom:0}
 
-/* --- il banner per annullare: popover, 8 px sopra la barra --- */
-.undo{inset:auto;margin:0;border:0;left:50%;transform:translateX(-50%);
+/* --- il banner per annullare: popover, 8 px sopra la barra. Largo quanto il
+   suo testo, al centro, fino a 12 px dai bordi (con left:50% + translate gli
+   restava solo meta' schermo: un testo lungo usciva tagliato a sinistra) --- */
+.undo{inset:auto;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:none;transform:none;border:0;
   bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
 .undo:popover-open{display:flex}
 
@@ -2036,7 +2038,8 @@ body.conpannello .drawer.dock #chiudiMenu{display:none}
 body.conpannello .drawer.dock #chiudiW{display:none}
 body.conpannello .drawer.sx.dock.ed-largo{width:100vw;left:0}
 body.conpannello .orabtn{right:calc(var(--pan) + 12px)}
-body.conpannello .undo{left:calc((100% - var(--pan)) / 2)}
+/* il banner resta nella parte della giornata, mai sopra il pannello */
+body.conpannello .undo{right:calc(var(--pan) + 12px)}
 body.conpannello .statobox{max-width:calc(100vw - var(--pan) - 24px)}
 @media (min-width:680px){
   /* Idee e Storie: l'elenco a sinistra, l'idea o la storia aperta a destra */
