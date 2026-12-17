@@ -67,14 +67,19 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 412, 'height': 915})
     pg.wait_for_timeout(200)
     # giro 4: il «·» davanti alla task e' della task stessa. Col titolo lungo la task non ha posto: non resta un «·» da solo
-    punto = pg.evaluate('''(() => { const k = dayKey(today()); const leggi = () => { const t = routineFor(k).find(x => x.sid === 'provaCorta');
-        const b = document.querySelector('.blk[data-tappa="' + t.id + '"]'), p = b.querySelector('.bprima');
-        return { sep: [...b.querySelectorAll('.bsep')].map(x => x.textContent), prima: getComputedStyle(p, '::before').content, larga: Math.round(p.getBoundingClientRect().width), riga: b.querySelector('.row').innerText.replace(/\\s+/g, ' ') }; };
-      const corto = leggi();
-      salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: 'Revisione dei conti del trimestre con lo studio nuovo', cat: '' } } }); render();
-      const lungo = leggi();
-      salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: 'Libero', cat: '' } } }); render();
-      return { corto: corto, lungo: lungo, dopo: leggi() }; })()''')
+    LEGGI = '''(() => { const k = dayKey(today()); const t = routineFor(k).find(x => x.sid === 'provaCorta');
+        const b = document.querySelector('.blk[data-tappa="' + t.id + '"]'), p = b.querySelector('.bprima'); b.scrollIntoView({ block: 'center' });
+        return { sep: [...b.querySelectorAll('.bsep')].map(x => x.textContent), prima: getComputedStyle(p, '::before').content, larga: Math.round(p.getBoundingClientRect().width), riga: b.querySelector('.row').innerText.replace(/\\s+/g, ' ') }; })()'''
+    TITOLO = '''t => { const k = dayKey(today()); salvaCambiData(k, { sess: { provaCorta: { nuova: true, da: 1385, a: 1415, t: t, cat: '' } } }); render(); }'''
+    punto = {'corto': pg.evaluate(LEGGI)}
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(FOTO, 'a2-blocco-corto-412.png'))
+    pg.evaluate(TITOLO, 'Revisione dei conti del trimestre con lo studio nuovo')
+    punto['lungo'] = pg.evaluate(LEGGI)
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(FOTO, 'a2-blocco-corto-titolo-lungo-412.png'))
+    pg.evaluate(TITOLO, 'Libero')
+    punto['dopo'] = pg.evaluate(LEGGI)
     controlla(punto['corto']['sep'] == [] and punto['lungo']['sep'] == [] and '·' in punto['corto']['prima'] and punto['corto']['larga'] > 20 and punto['lungo']['larga'] <= 2
               and '0/2' in punto['lungo']['riga'] and punto['dopo']['larga'] == punto['corto']['larga'],
               'blocco corto: il «·» e\' della task (col titolo lungo la task e\' larga %d px e il punto sparisce con lei, non resta da solo): %s' % (punto['lungo']['larga'], json.dumps(punto, ensure_ascii=False)))

@@ -1315,14 +1315,15 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(FOTO, 'd-g4-apri-giornata-884.png'))
     # a 884 le colonne di destra di Idee e Storie restano vuote: via «Tocca un'idea per aprirla.» e «Tocca una storia per aprirla.»
     pg.evaluate('''(() => { const id = 'iG4'; idee[id] = { id: id, titolo: 'Idea di prova', testo_originale: 'x', testo_ordinato: 'x', punti: [], progetto: null, tag: [], creata: new Date().toISOString(), agg: new Date().toISOString() };
-      if (typeof segnaIdea === 'function') segnaIdea(id); })()''')
+      if (typeof segnaIdea === 'function') segnaIdea(id);
+      creaStoria({ titolo: 'Storia di prova', testo: 'Una riga sola.' }); })()''')
     sc = {}
     for chi, bott in (('idee', '#bIdee'), ('storie', '#bStorie')):
         pg.click(bott)
         pg.wait_for_timeout(500)
         sc[chi] = pg.evaluate('''v => { const e = document.getElementById(v); return { scritta: /per aprirla/.test(e.textContent), righe: e.querySelectorAll('.idearow').length }; }''', chi + 'Vista')
         pg.screenshot(path=os.path.join(FOTO, 'd-g4-%s-884.png' % chi))
-    controlla(not sc['idee']['scritta'] and not sc['storie']['scritta'] and sc['idee']['righe'] >= 1,
+    controlla(not sc['idee']['scritta'] and not sc['storie']['scritta'] and sc['idee']['righe'] >= 1 and sc['storie']['righe'] >= 1,
               'a 884 niente «Tocca un\'idea per aprirla.» ne\' «Tocca una storia per aprirla.»: ' + json.dumps(sc))
     pg.set_viewport_size({'width': 412, 'height': 915})
     pg.click('#bOggi')
