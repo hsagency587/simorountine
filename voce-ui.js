@@ -713,6 +713,9 @@ async function lavora(x) {
     lavorando = false;
     await rileggiAttesa();
     paintMic();
+    /* un dettato arrivato mentre questo lavorava: parte subito, non al giro dei 60 secondi */
+    const prossimo = attesa.find(y => y.stato === 'attesa' && !y.errore && y.id !== x.id);
+    if (prossimo && !lavorando) lavora(prossimo).catch(() => {});
   }
 }
 

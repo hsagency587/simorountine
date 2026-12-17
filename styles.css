@@ -1814,6 +1814,9 @@ body.trascina .barra{visibility:hidden}
 .undo{inset:auto;left:12px;right:12px;margin:0 auto;width:fit-content;max-width:none;transform:none;border:0;
   bottom:calc(var(--barra) + env(safe-area-inset-bottom) + 8px)}
 .undo:popover-open{display:flex}
+/* con la finestra della sessione aperta (telefono) il banner sta in alto: in basso copriva «Segna fatto» e «Chiudi», e un tocco su «Chiudi» annullava il rapporto */
+body:has(#sessione[open]:not(.dock)) .undo{bottom:auto;top:calc(env(safe-area-inset-top) + 8px)}
+body:has(#sessione[open]:not(.dock)) .undo.lungo .undot{-webkit-line-clamp:2}
 
 /* --- i blocchi della giornata --- */
 .blk .ttl.m8{min-width:4.6em}
