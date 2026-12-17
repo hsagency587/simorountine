@@ -288,7 +288,7 @@ function paintStoria(box, id) {
   tit.addEventListener('input', salva);
   ed.appendChild(area);
   const bt = el('div', 'ideabtn');
-  const ag = el('button', 'btn', '+ Aggiungi pagina da foto'); ag.type = 'button';
+  const ag = el('button', 'btn piccolo', '+ Aggiungi pagina da foto'); ag.type = 'button';
   ag.addEventListener('click', () => scattaPagina(id));
   const el2 = el('button', 'btn piccolo rosso', 'Elimina'); el2.type = 'button';
   el2.addEventListener('click', () => {

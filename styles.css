@@ -1678,7 +1678,10 @@ body.settimana .foot-row{margin-top:0}
 #sessione .sesnota-head[hidden]{display:none}
 #sessione .sesnota-az{float:right;display:flex;align-items:center;gap:8px;margin:0 0 0 8px}
 #sessione .sesnota-az .btn{flex:0 0 auto;white-space:nowrap;background:none}
-#sessione .sesnota-az .sesnota-edit{margin-left:0}
+/* la matita ha la stessa forma del bottone accanto (32 px, angolo 6 px); la
+   zona da toccare resta 40 x 36; quando diventa «Salva» il testo ci sta */
+#sessione .sesnota-az .sesnota-edit{margin-left:0;min-width:32px;height:32px;padding:0 8px;border-radius:6px;font-size:13px}
+#sessione .sesnota-az .sesnota-edit::before{inset:-2px -4px}
 #sessione .sesnota-head .sesnota-testo{padding-top:7px}
 #sessione .sesinfo{margin:var(--s2) 0 0}
 #pescaNuova{min-height:32px}
@@ -1914,13 +1917,14 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .qn{min-width:38px;height:32px;padding:0 4px;font-weight:700;font-variant-numeric:tabular-nums}
 .qin{width:64px;height:32px;margin-left:auto;padding:0 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
 .sescampo{margin:6px 0 0;display:flex}
-.sescampo .tcampo{height:36px;font-size:14px;border-color:var(--line);background:var(--surface-2)}
+.sescampo .tcampo{height:36px;font-size:14px;border-color:var(--line);border-radius:8px;background:var(--surface-2)}
 .sesbtn{position:sticky;bottom:0;margin:var(--s3) calc(-1 * var(--s4)) 0;padding:var(--s2) var(--s4);background:var(--surface);
   border-top:1px solid var(--line);display:flex;gap:var(--s2)}
-.sesbtn .btn{flex:1 1 0;min-height:40px}
+/* «Segna fatto» e «Chiudi»: larghi uguali, stessa scritta */
+#sessione .sesbtn .btn{flex:1 1 0;min-height:40px;padding:0;font-size:14px}
 /* nella finestra: sotto i bottoni 13 px come sopra il titolo (8 del piede + 4 + il bordo), non 21 */
 #sessione:not(.dock) .chiusura-box{padding-bottom:var(--s1)}
-#sessione .sesfatto{min-height:40px;font-size:14px}
+#sessione .sesfatto{min-height:40px;font-size:14px;padding:0}
 #sessione .sesfatto.sel{background:var(--accent);color:var(--bg)}
 
 /* --- il rapporto: un modulo solo, uguale per la sessione e per il workout.
@@ -1933,7 +1937,10 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .rappunti li::marker{color:var(--muted)}
 /* un altro rapporto della stessa sessione: una linea sottile in mezzo */
 .rappunti li.nuovo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-.raptolte{margin:0;font-size:12.5px;line-height:18px;color:var(--muted)}
+/* al massimo due righe: l'elenco intero delle task tornate nella Raccolta sta nella linguetta Task */
+.raptolte{margin:0;font-size:12.5px;line-height:18px;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.raptolte[hidden]{display:none}
 .rapscheda{list-style:none;margin:0;padding:0;columns:2;column-gap:16px;font-size:13px;line-height:20px;color:var(--text-2)}
 /* un nome lungo va a capo dentro la sua colonna: mai tagliato coi tre puntini */
 .rapscheda li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;break-inside:avoid}
@@ -1941,8 +1948,13 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .rapscheda .n{flex:1 1 50%;min-width:0;overflow-wrap:anywhere}
 .rapscheda .q{flex:0 1 auto;max-width:50%;text-align:right;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .rapscheda li.diversa .n{color:var(--text);font-weight:600}
+/* nome lungo e quantita' lunga insieme: una colonna sola, un esercizio per riga */
+.rapscheda.una{columns:1}
 .rap > .nota{margin:0}
 .rapscrivi{display:flex;align-items:flex-end;gap:8px}
+/* con tanti punti la finestra scorre: il campo e il suo microfono restano a
+   vista, sopra il piede «Segna fatto / Chiudi» (57 px) */
+#sessione .rapscrivi{position:sticky;bottom:57px;z-index:1;background:var(--surface);box-shadow:0 -6px 0 var(--surface)}
 .rapcampo{flex:1 1 0;min-width:0;width:auto;height:40px;max-height:80px;padding:9px 12px;font-size:14px;line-height:20px;resize:none}
 .rapcampo:disabled{opacity:.6}
 /* «Salva» prende il posto del microfono, largo uguale (40 px): il campo non cambia larghezza mentre scrivi */

@@ -5877,6 +5877,10 @@ function paintScheda(ul, esercizi) {
     li.appendChild(el('span', 'q', e.q || ''));
     ul.appendChild(li);
   }
+  /* nome lungo e quantita' lunga insieme («Bulgarian split squat con manubri ·
+     3x10 per gamba»): in mezza riga andrebbero su 3 righe e 2; su una colonna
+     sola ogni esercizio sta in una riga, e la scheda non viene piu' alta */
+  ul.classList.toggle('una', l.some(e => e.nome.length + String(e.q || '').length > 40));
   return l.length;
 }
 
@@ -5914,10 +5918,19 @@ function paintRapporto(t, evs, c) {
 
   const ancora = new Set((evs || []).filter(e => e.mancata).map(e => e.mancata.nome));
   const detto = Array.from(pu.children).map(li => GWRegistro.norma(li.textContent));
+  const parole = detto.map(p => p.split(/[^a-z0-9]+/));
+  /* la prima parola delle cose fatte: «Chiamata con Marco» fatta non dice
+     niente di «Chiamata Rossi» tornata nella Raccolta */
+  const fatte1 = new Set();
+  for (const rp of tutti) for (const v of rp.fatto || []) fatte1.add(GWRegistro.norma(v.nome).split(/[^a-z0-9]+/)[0]);
   const tolte = [];
   for (const rp of tutti) for (const n of rp.tolte || []) {
     if (tolte.indexOf(n) >= 0 || !ancora.has(n)) continue;
-    if (detto.some(p => p.indexOf(GWRegistro.norma(n)) >= 0)) continue;
+    /* gia' detta da un punto: col nome intero, o con la sua prima parola
+       («Loom non fatto» per la task «Loom video») */
+    const n0 = GWRegistro.norma(n), p0 = n0.split(/[^a-z0-9]+/)[0];
+    if (detto.some(p => p.indexOf(n0) >= 0)) continue;
+    if (p0.length >= 4 && !fatte1.has(p0) && parole.some(l => l.indexOf(p0) >= 0)) continue;
     tolte.push(n);
   }
   $('sesRapTolte').textContent = tolte.length ? 'Tornate nella Raccolta: ' + tolte.join(', ') : '';
@@ -6034,9 +6047,15 @@ function openSessione(id, pag) {
      rapporto (si legge con un tocco in qualunque punto), gli altri sulle task */
   if (cambia || pag) sesPag = pag ? (pag === 'rapporto' ? 'r' : 't') : (rapportiDi(viewKey, id).length ? 'r' : 't');
   paintNotaModo(false);
-  if (nelPannello()) { mostraPannello('s'); render(); return; }
+  if (nelPannello()) { mostraPannello('s'); render(); fondoRapporto(); return; }
   paintSessione();
   if (!dlgSes.open) { apri(dlgSes); dlgSes.focus(); }
+  fondoRapporto();
+}
+/* Aperta sul rapporto con tanti punti (piu' alti della finestra): si parte dal
+   fondo, dove stanno l'ultimo rapporto e il campo, non dai rapporti vecchi. */
+function fondoRapporto() {
+  if (sesPag === 'r' && dlgSes.open) dlgSes.scrollTop = dlgSes.scrollHeight;
 }
 function chiudiSessione() {
   if (dlgSes.open) dlgSes.close();
