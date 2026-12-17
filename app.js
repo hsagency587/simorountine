@@ -2112,7 +2112,7 @@ function rigaSottoIlDito(tr, ev) {
 }
 
 /* Un tocco su una sessione la apre: dentro ci sono la nota, le task e gli
-   eventi per intero, e la spunta. */
+   eventi per intero, e la spunta. Il blocco del Workout si apre sul rapporto. */
 $('list').addEventListener('click', ev => {
   if (Date.now() - dragFinitoAlle < 400) return;
   const t = ev.target;
@@ -2143,17 +2143,20 @@ $('list').addEventListener('click', ev => {
       case 'aggiungi': apriCampoBlocco(az); return;
       case 'log': if (blk) openSessione(blk.dataset.tappa, 'rapporto'); return;
       case 'vedi': if (blk) apriDietaSu(blk.dataset.tappa); return;
-      case 'ses': if (blk) openSessione(blk.dataset.tappa); return;
     }
   }
   if (!blk) return;
-  /* un blocco Workout apre subito la scheda di oggi; il resto, la sessione */
+  /* il blocco del Workout si apre sul suo rapporto: la scheda del giorno, i
+     punti, il campo e il microfono («il rapporto del workout lo voglio nella
+     parte del workout che vedo se lo clicco»). Il piano dei workout resta sul
+     tasto in alto e su «Apri il workout» nella linguetta Task. */
   const x = routineFor(viewKey).find(r => r.id === blk.dataset.tappa);
-  if (x && x.slot != null && !t.closest('.tr')) { apriWorkoutDi(x); return; }
-  openSessione(blk.dataset.tappa);
+  openSessione(blk.dataset.tappa, x && x.slot != null ? 'rapporto' : undefined);
 });
 
-/* Il pallino di una task: la spunta, o la riapre. Arriva il banner. */
+/* La spunta di una task (la zona a sinistra della riga): la segna fatta, o la
+   riapre. Arriva il banner. Riaperta a mano, il numero fatto dettato nel
+   rapporto non vale piu' («40/20» su una task non fatta sarebbe falso). */
 function spuntaTask(id, g, k) {
   const x = findTask(id);
   if (!x || !isEditable(k)) return;
@@ -2180,14 +2183,6 @@ function rimettiSaltata(k, sid) {
   salvaCambiData(k, { sess: sess });
   render();
   mostraUndo('Rimesso nella giornata', () => { salvaCambiData(k, { sess: prima }); render(); });
-}
-
-/* Dal blocco Workout alla scheda di oggi: la tendina sul telefono chiuso, il
-   pannello sul telefono aperto. */
-function apriWorkoutDi(x) {
-  sesId = x.id;
-  setTab('w');
-  openW(true);
 }
 
 function goTo(d) {
@@ -6722,6 +6717,7 @@ function mostraPannello(tab, wk) {
   wd.classList.toggle('open', wOn);
   if (wOn) { setTab(panWk ? 'w' : 'd'); }
   $('chiudiW').textContent = panWk ? '← Sessione' : '×';
+  $('chiudiW').classList.toggle('torna', panWk);
   $('velo').hidden = true;
   document.body.classList.remove('menu-open');
   for (const r of rows) r.el.classList.toggle('scelto', tab === 's' && sesScelta && r.t.id === sesId);
@@ -6765,6 +6761,7 @@ function riponiPannello() {
     if (d.classList.contains('dock')) d.classList.remove('dock', 'open');
   }
   $('chiudiW').textContent = '×';
+  $('chiudiW').classList.remove('torna');
 }
 mqLargo.addEventListener('change', aggiornaLargo);
 

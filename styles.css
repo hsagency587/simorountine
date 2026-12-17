@@ -420,7 +420,7 @@ body.menu-open{overflow:hidden}
 /* ---------- piano dei workout ---------- */
 
 /* il selettore fra piano dei workout e dieta: quello acceso e' verde */
-.wtabs{display:flex;border-bottom:1px solid var(--line)}
+.wtabs{display:flex;min-height:44px;border-bottom:1px solid var(--line)}
 .wtab{
   flex:1;min-height:38px;
   background:none;border:0;border-bottom:2px solid transparent;
@@ -428,7 +428,9 @@ body.menu-open{overflow:hidden}
 }
 .wtab.on{color:var(--accent);border-bottom-color:var(--accent)}
 /* la chiusura sta in fondo alla riga del selettore: sopra non c'e' piu' niente */
-.wchiudi{flex:0 0 auto;width:40px;height:38px;border-radius:0}
+.wchiudi{flex:0 0 auto;width:40px;height:auto;align-self:stretch;border-radius:0}
+/* «← Sessione» (pannello a destra): una scritta, non una × */
+.wchiudi.torna{width:auto;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}
 /* flex:0 0 auto: dentro il pannello, che e' una colonna flessibile, il flex:1
    della classe .switch la farebbe crescere fino a riempire tutta l'altezza.
    Scorrendo in giu' si ritira, come una barra che si toglie di mezzo. */
@@ -1926,9 +1928,10 @@ details.redlines[open] > summary{margin-bottom:var(--s2)}
 .rappunti li.nuovo{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .raptolte{margin:0;font-size:12.5px;line-height:18px;color:var(--muted)}
 .rapscheda{list-style:none;margin:0;padding:0;columns:2;column-gap:16px;font-size:13px;line-height:20px;color:var(--text-2)}
-.rapscheda li{display:flex;justify-content:space-between;gap:8px;break-inside:avoid}
-.rapscheda .n{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rapscheda .q{flex:0 0 auto;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+/* un nome lungo va a capo dentro la sua colonna: mai tagliato coi tre puntini */
+.rapscheda li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;break-inside:avoid}
+.rapscheda .n{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.rapscheda .q{flex:0 0 auto;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rapscheda li.diversa .n{color:var(--text);font-weight:600}
 .rapscheda.vuota{columns:auto;color:var(--muted)}
 .rap > .nota{margin:0}
@@ -2119,7 +2122,8 @@ body.conpannello .attesavoce{right:calc(var(--pan) + 8px)}
 .rapscrivi .micpic,.rigamic .micpic{width:40px;height:40px}
 .rapscrivi .micpicico,.rigamic .micpicico{width:20px;height:20px}
 .sttesta .micpic{margin-left:auto}
-#wMic{margin:0 12px 0 6px}
+/* nel pannello Workout: al centro della riga delle linguette, 4 px sopra e sotto */
+#wMic{align-self:center;margin:0 12px 0 6px}
 
 /* la sveglia: l'ora vera accanto a quella fissa */
 .sveglia-vera{flex:0 0 auto;width:100px;height:28px;margin-left:6px;padding:0 4px;

@@ -301,7 +301,7 @@
     '- Cambiare una storia che c\'e\' (aggiorna_storia, storia_id dal contesto): «aggiungi…», «continua…» → aggiunta_ordinata = il testo da mettere in fondo, pulito. «correggi…», «cambia… in…», «togli…» → testo = la storia intera gia\' corretta, uguale in tutto il resto.',
     '',
     'Rapporto del workout:',
-    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: oggi, salvo che dica ieri. Se dice piu\' cose, mettile anche in punti (al massimo 4 righe corte).',
+    '- «ho fatto la scheda», «fatta tutta», «ho seguito la scheda» → rapporto_workout con seguita = true. Se dice cosa ha fatto di diverso («ho fatto tutto ma solo 3 serie di squat», «ho saltato le trazioni») → seguita = false e testo = quello che ha fatto di diverso, breve e pulito. scheda_id: il workout del giorno (se ce ne sono due, quello nominato o quello del microfono). giorno: quello di workout_aperto se c\'e\'; se no oggi, salvo che dica ieri. Se dice piu\' cose, mettile anche in punti (al massimo 4 righe corte, ognuna al massimo 40 caratteri).',
     '- Il rapporto del workout non cambia la scheda: cambia_esercizio solo se chiede di cambiare un esercizio.',
     '',
     'Microfoni delle sezioni:',
@@ -314,7 +314,8 @@
      e fra 60 giorni. ctx = { oggi, blocchi(k) → [{id, task}], task: Set id,
      sess: Set id, categorie: Set id, clienti: Set id, idee: Set id,
      pasti: Set id, schede: { scheda_id: Set esercizio_id }, ambito?,
-     sessione?: { giorno, tappa_id } (il rapporto della sessione aperta) }.
+     sessione?: { giorno, tappa_id } (il rapporto della sessione aperta),
+     workout?: { giorno, scheda_id } (il blocco del workout aperto) }.
      Torna { buone: [], scartate: [{ azione, motivo }] }. */
   function controlla(azioni, ctx) {
     const buone = [], scartate = [];
@@ -440,7 +441,14 @@
           if (!String(a.testo || '').trim()) { no(a, 'domanda vuota'); continue; }
           break;
         case 'rapporto_workout':
-          if (!giornoOk(g || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
+          /* dettato o scritto dentro il blocco di un workout: senza un giorno
+             detto (o con «oggi» messo dal modello) vale il giorno di quel
+             blocco, non oggi; una scheda che non c'e' diventa la sua */
+          if (ctx.workout && ctx.workout.giorno) {
+            if (!a.giorno || a.giorno === ctx.oggi) a.giorno = ctx.workout.giorno;
+            if (!ctx.schede[a.scheda_id] && ctx.workout.scheda_id) a.scheda_id = ctx.workout.scheda_id;
+          }
+          if (!giornoOk(a.giorno || ctx.oggi)) { no(a, 'giorno fuori dal programma'); continue; }
           if (!ctx.schede[a.scheda_id]) { no(a, 'scheda che non c\'e\''); continue; }
           if (a.seguita !== true && !String(a.testo || '').trim()) { no(a, 'niente da scrivere nel rapporto'); continue; }
           break;

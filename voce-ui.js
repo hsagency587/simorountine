@@ -92,6 +92,8 @@ function ctxControlli(oggi, ambito) {
     schede: schede,
     ambito: ambito ? ambito.tipo : null,
     sessione: ambito && ambito.sessione ? ambito.sessione : null,
+    /* il workout che il microfono (o il campo scritto) aveva davanti: giorno e scheda */
+    workout: ambito && ambito.tipo === 'workout' && ambito.giorno ? { giorno: ambito.giorno, scheda_id: ambito.scheda_id || null } : null,
     storie: new Set(typeof storieDati !== 'undefined' ? storieDati.indice.filter(v => !v.tolto).map(v => v.id) : [])
   };
 }
