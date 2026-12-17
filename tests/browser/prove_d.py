@@ -638,7 +638,19 @@ with sync_playwright() as p:
     controlla(sc8['nome'] >= sc8['riga'] / 2 - 9 and sc8['q'] <= sc8['riga'] / 2 + 1,
               'scheda con «3x10 per gamba»: al nome resta almeno meta\' riga (%d px su %d), l\'esercizio e\' alto %d px' % (sc8['nome'], sc8['riga'], sc8['alto']))
     controlla(sc8['fondi'][0] != sc8['fondi'][1], '«Apri la giornata» non ha lo stesso fondo del giorno aperto: ' + json.dumps(sc8['fondi']))
-    pg.evaluate('document.querySelector("#storicoVista .stg.on .stvai").scrollIntoView({ block: "end" }); window.scrollBy(0, 80)')
+    # il giorno aperto e' piu' alto dello schermo: il bottone resta a vista sopra la barra in basso; in fondo al giorno torna al suo posto
+    av = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'); const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect();
+      const barra = document.querySelector('.bbar, .barra, nav.bb') ; const su = document.elementFromPoint(r.left + 10, r.top + 10);
+      return { giorno: Math.round(gr.height), fuori: gr.bottom > innerHeight, sotto: Math.round(innerHeight - r.bottom), tocca: su === v, y: scrollY }; })()''')
+    controlla(av['fuori'] and 52 <= av['sotto'] <= 70 and av['tocca'] and av['y'] == 0,
+              'giorno aperto alto %d px: «Apri la giornata» e\' a vista sopra la barra in basso, senza scorrere: %s' % (av['giorno'], json.dumps(av)))
+    pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-bottone-412.png'))
+    pg.evaluate('document.querySelector("#storicoVista .stg.on .rapscheda").scrollIntoView({ block: "center" })')
+    pg.wait_for_timeout(200)
+    fondo8 = pg.evaluate('''(() => { const g = document.querySelector('#storicoVista .stg.on'), v = g.querySelector('.stvai'); g.scrollIntoView({ block: 'end' }); window.scrollBy(0, 120);
+      const r = v.getBoundingClientRect(), gr = g.getBoundingClientRect(), u = g.querySelector('.strapp').lastElementChild === v; return { ultimo: u, sotto: Math.round(gr.bottom - r.bottom) }; })()''')
+    controlla(fondo8 == {'ultimo': True, 'sotto': 6}, 'arrivati in fondo al giorno il bottone sta al suo posto, in fondo (6 px dal bordo del giorno): ' + json.dumps(fondo8))
+    pg.evaluate('document.querySelector("#storicoVista .stg.on .rapscheda").scrollIntoView({ block: "center" })')
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(FOTO, 'd-storico-pieno-aperto-412.png'))
     pg.evaluate('window.scrollTo(0, 0)')
