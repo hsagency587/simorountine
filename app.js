@@ -930,9 +930,20 @@ function doneTasks(k) {
 /* L'ora della sveglia come si legge: «6:40», senza lo zero davanti. */
 const oraSveglia = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? +m[1] + ':' + m[2] : ''; };
 
+/* I workout segnati fatti quel giorno («Segna fatto» sul blocco), col nome
+   della scheda di quel giorno, senza « ●». [{ id, nome }] */
+function workoutFatti(k) {
+  const c = dayChecks(k);
+  if (!Object.keys(c).length) return [];
+  return routineFor(k).filter(t => t.slot != null && c[t.id])
+    .map(t => ({ id: t.id, nome: (mostra.w && workoutDi(k, t.slot)) || nomeTappa(t) }));
+}
+
 /* I rapporti di un giorno come si leggono nello Storico e in «Scarica .md»:
    in ordine d'ora, quelli con lo stesso nome (due rapporti della stessa
-   sessione) insieme, con i punti in fila. [{ nome, punti, scheda }] */
+   sessione) insieme, con i punti in fila. In fondo i workout segnati fatti
+   senza un rapporto: il nome della scheda e «Fatto» (Simone: «se mi sono
+   allenato e cosa ho fatto»). [{ nome, punti, scheda }] */
 function rapportiDelGiorno(k) {
   const gruppi = [];
   const rps = (rapporti[k] || []).slice().sort((x, y) => String(x.ora || '').localeCompare(String(y.ora || '')));
@@ -942,6 +953,10 @@ function rapportiDelGiorno(k) {
     if (!g) { g = { nome: nome, punti: [], scheda: null }; gruppi.push(g); }
     for (const p of GWRegistro.puntiDi(rp)) g.punti.push(p);
     if (rp.workout && Array.isArray(rp.workout.esercizi)) g.scheda = rp.workout.esercizi;
+  }
+  for (const w of workoutFatti(k)) {
+    if (rps.some(rp => (rp.tappe || []).indexOf(w.id) >= 0) || gruppi.some(g => g.nome === w.nome)) continue;
+    gruppi.push({ nome: w.nome, punti: ['Fatto'], scheda: null });
   }
   return gruppi;
 }
@@ -6806,7 +6821,7 @@ function chiudiViste() {
 }
 function apriStorico() {
   apriVista('vistastorico', 'bStorico');
-  if (!stMese) stMese = GWStorico.meseDi(dayKey(today()));
+  if (!stMese) stMese = monthKey(dayKey(today()));
   /* si riparte puliti: la settimana piu' recente aperta, nessun giorno allargato */
   stGiorni = new Set();
   stAperte = null;
@@ -6815,27 +6830,30 @@ function apriStorico() {
 }
 const chiudiStorico = chiudiViste;
 
-/* I giorni che lo Storico mostra: quelli con almeno un rapporto o con l'ora
-   vera della sveglia, dal piu' recente. La pagina di un mese va a settimane
-   intere: la settimana a cavallo di due mesi sta tutta nel mese nuovo
-   (GWStorico.meseDi), cosi' non si spezza in due pagine. */
-/* i giorni della pagina del mese m: a settimane intere (GWStorico.meseDi) */
-function nellaPaginaStorico(m) { return k => GWStorico.meseDi(k) === m; }
+/* I giorni che lo Storico mostra: quelli con almeno un rapporto, con l'ora
+   vera della sveglia o con un workout segnato fatto, dal piu' recente. La
+   pagina di un mese va a settimane intere: la settimana a cavallo di due
+   mesi sta intera in tutte e due le pagine (GWStorico.inPagina), cosi' non
+   si spezza e il mese di oggi ha sempre la settimana di adesso. */
+function nellaPaginaStorico(m) { return k => GWStorico.inPagina(k, m); }
 function giorniStorico(m) {
   const set = {};
   const mio = nellaPaginaStorico(m);
   for (const k of Object.keys(rapporti)) if (mio(k) && (rapporti[k] || []).length) set[k] = 1;
   for (const k of Object.keys(sveglie))  if (mio(k) && oraSveglia(sveglie[k])) set[k] = 1;
+  for (const k of Object.keys(checks))   if (!set[k] && mio(k) && workoutFatti(k).length) set[k] = 1;
   return Object.keys(set).sort().reverse();
 }
 
 /* Legge i mesi della pagina aperta (il mese e, se la prima settimana parte nel
-   mese prima, anche quello). All'avvio si leggono solo questo mese e quello
+   mese prima o l'ultima finisce in quello dopo, anche quelli; mai un mese che
+   deve ancora cominciare). All'avvio si leggono solo questo mese e quello
    prima: per un mese lontano i giorni arrivano dopo, e la lista si ridisegna
    da sola. Finche' non sono arrivati non si scrive «Nessun rapporto». */
 let stInArrivo = null;
 const firmaStorico = m => giorniStorico(m).map(k =>
-  k + ':' + (rapporti[k] || []).map(r => r.agg || r.ora || '').join(',') + ':' + (sveglie[k] || '')).join('|');
+  k + ':' + (rapporti[k] || []).map(r => r.agg || r.ora || '').join(',') + ':' + (sveglie[k] || '') +
+  ':' + workoutFatti(k).map(w => w.id).join(',')).join('|');
 function leggiPaginaStorico() {
   const m = stMese, prima = firmaStorico(m);
   stInArrivo = m;
@@ -6849,7 +6867,8 @@ function leggiPaginaStorico() {
     if (!prima) stAperte = null;              /* era vuota: si apre la settimana piu' recente */
     riempiSettimane(ul);
   };
-  Promise.all(GWStorico.mesiPagina(m).map(caricaMese)).then(fine, fine);
+  const adesso = monthKey(dayKey(today()));
+  Promise.all(GWStorico.mesiPagina(m).filter(x => x <= adesso).map(caricaMese)).then(fine, fine);
 }
 
 /* Un giorno dello Storico: a sinistra «mer 16» e sotto la sveglia, a destra i
@@ -7032,7 +7051,7 @@ function paintRisultati(box) {
     li.appendChild(fr);
     const vai = () => {
       stCerca = '';
-      stMese = GWStorico.meseDi(h.k);
+      stMese = monthKey(h.k);
       stAperte = new Set([GWStorico.lunedi(h.k)]);
       stGiorni.add(h.k);
       leggiPaginaStorico();

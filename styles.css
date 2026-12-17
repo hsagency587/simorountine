@@ -1971,8 +1971,12 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .stsettimane{margin-top:8px}
 .stsettimane > .nota{margin:var(--s3) 6px}
 .stsettd{border-bottom:1px solid var(--line)}
+/* la tendina resta fissa sotto la barra in alto (52 px nello Storico) mentre
+   scorrono i suoi giorni: un tocco la chiude da qualunque punto, e le
+   settimane prima salgono sotto il dito */
 .stsettt{min-height:40px;display:flex;align-items:center;padding:0 6px;font-size:13.5px;font-weight:700;cursor:pointer;
-  background:color-mix(in srgb, var(--surface-2) 60%, transparent);list-style:none}
+  background:color-mix(in srgb, var(--surface-2) 60%, var(--bg));list-style:none;
+  position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:1}
 .stsettt::-webkit-details-marker{display:none}
 .stsettt::before{content:'▸';width:16px;color:var(--muted)}
 .stsettd[open] > .stsettt::before{content:'▾'}
@@ -1980,13 +1984,17 @@ body.vistastorico #list, body.vistastorico .rimaste, body.vistastorico .redlines
 .stg{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:8px;
   min-height:36px;padding:6px;border-top:1px solid var(--line);cursor:pointer}
 .stg.on{background:var(--surface-2)}
-.stdata{font-size:13px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
+/* la data resta fissa sotto la tendina (52 + 40 + 6 px) mentre scorrono i punti del suo giorno */
+.stdata{font-size:13px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums;
+  position:sticky;top:calc(98px + env(safe-area-inset-top))}
 .stsv{display:block;font-size:11.5px;font-weight:400;line-height:15px;color:var(--muted)}
 .strapp{display:flex;flex-direction:column;gap:6px;min-width:0}
 .strappn{display:block;font-size:13px;font-weight:700;line-height:18px;color:var(--text)}
 .stg .rappunti{padding-left:16px;font-size:13.5px;line-height:19px;color:var(--text-2)}
 .stg .rapscheda{margin-top:4px}
 .stvai{align-self:flex-start;flex:0 0 auto}
+/* nel giorno aperto il fondo e' gia' --surface-2: il bottone si stacca con --surface */
+.stg.on .stvai{background:var(--surface)}
 .stscarica{display:block;margin:12px 6px 0}
 /* Idee e Storie: l'idea o la storia aperta */
 .stdet{padding:var(--s3) 6px}

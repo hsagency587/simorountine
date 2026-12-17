@@ -30,15 +30,19 @@
       : d1.getDate() + ' ' + MESI[d1.getMonth()] + '–' + d2.getDate() + ' ' + MESI[d2.getMonth()];
   }
 
-  /* La pagina dello Storico in cui sta un giorno: il mese della domenica della
-     sua settimana. Cosi' la settimana a cavallo di due mesi sta tutta nel
-     mese nuovo («30 nov–6 dic» in dicembre), mai spezzata. */
-  const meseDi = k => domenica(k).slice(0, 7);
-  /* I mesi da leggere per la pagina m: m e, se il giorno 1 non e' lunedi',
-     anche il mese prima (la prima settimana parte li'). */
+  /* La pagina dello Storico di un mese va a settimane intere: un giorno sta
+     nella pagina m se la sua settimana tocca m. Cosi' la settimana a cavallo
+     di due mesi («30 nov–6 dic») sta intera in tutte e due le pagine, mai
+     spezzata, e il mese di oggi ha sempre la settimana di adesso. */
+  const inPagina = (k, m) => lunedi(k).slice(0, 7) === m || domenica(k).slice(0, 7) === m;
+  /* I mesi da leggere per la pagina m: m; se il giorno 1 non e' lunedi' anche
+     il mese prima (la prima settimana parte li'); se l'ultimo giorno non e'
+     domenica anche il mese dopo (l'ultima settimana finisce li'). */
   function mesiPagina(m) {
     const p = lunedi(m + '-01').slice(0, 7);
-    return p === m ? [m] : [p, m];
+    const u = new Date(+m.slice(0, 4), +m.slice(5, 7), 0);   /* l'ultimo giorno di m */
+    const d = domenica(chiave(u)).slice(0, 7);
+    return (p === m ? [] : [p]).concat([m], d === m ? [] : [d]);
   }
 
   /* «mer 16 dic» */
@@ -93,7 +97,7 @@
     return out;
   }
 
-  const GWStorico = { norma, lunedi, domenica, titolo, meseDi, mesiPagina, giornoBreve, cerca, evidenzia };
+  const GWStorico = { norma, lunedi, domenica, titolo, inPagina, mesiPagina, giornoBreve, cerca, evidenzia };
   root.GWStorico = GWStorico;
   if (typeof module !== 'undefined' && module.exports) module.exports = GWStorico;
 })(typeof window !== 'undefined' ? window : globalThis);

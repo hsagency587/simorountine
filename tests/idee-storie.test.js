@@ -177,19 +177,26 @@ test('storico: la ricerca trova anche nel nome della scheda del workout e nel no
   assert.equal(c[0].nome, undefined);
 });
 
-test('storico a settimane intere: la settimana a cavallo di due mesi sta nel mese nuovo', () => {
-  /* lunedi' 30 novembre e martedi' 1 dicembre 2026: stessa settimana, stessa pagina (dicembre) */
-  assert.equal(ST.meseDi('2026-11-30'), '2026-12');
-  assert.equal(ST.meseDi('2026-12-01'), '2026-12');
-  assert.equal(ST.meseDi('2026-11-29'), '2026-11');
-  /* da lunedi' 28 dicembre a domenica 3 gennaio: gennaio 2027 */
-  assert.equal(ST.meseDi('2026-12-27'), '2026-12');
-  assert.equal(ST.meseDi('2026-12-28'), '2027-01');
-  assert.equal(ST.meseDi('2027-01-01'), '2027-01');
-  /* una settimana tutta dentro un mese resta li' */
-  assert.equal(ST.meseDi('2026-12-16'), '2026-12');
-  /* i mesi da leggere: se il giorno 1 non e' lunedi', anche il mese prima */
-  assert.deepEqual(ST.mesiPagina('2026-12'), ['2026-11', '2026-12']);
-  assert.deepEqual(ST.mesiPagina('2027-01'), ['2026-12', '2027-01']);
-  assert.deepEqual(ST.mesiPagina('2027-02'), ['2027-02'], 'il 1 febbraio 2027 e\' lunedi\'');
+test('storico a settimane intere: la settimana a cavallo di due mesi sta intera in tutte e due le pagine', () => {
+  /* lunedi' 30 novembre e martedi' 1 dicembre 2026: stessa settimana, in novembre e in dicembre */
+  for (const k of ['2026-11-30', '2026-12-01', '2026-12-06']) {
+    assert.ok(ST.inPagina(k, '2026-11'), k + ' in novembre');
+    assert.ok(ST.inPagina(k, '2026-12'), k + ' in dicembre');
+  }
+  assert.ok(ST.inPagina('2026-11-29', '2026-11') && !ST.inPagina('2026-11-29', '2026-12'));
+  assert.ok(ST.inPagina('2026-12-07', '2026-12') && !ST.inPagina('2026-12-07', '2026-11'));
+  /* da lunedi' 28 dicembre a domenica 3 gennaio: il mese di oggi ha sempre la settimana di adesso
+     (prima il 28 dicembre stava solo in «Gennaio 2027») */
+  for (const k of ['2026-12-28', '2026-12-31', '2027-01-01', '2027-01-03']) {
+    assert.ok(ST.inPagina(k, '2026-12'), k + ' in dicembre');
+    assert.ok(ST.inPagina(k, '2027-01'), k + ' in gennaio');
+  }
+  assert.ok(!ST.inPagina('2026-12-27', '2027-01') && !ST.inPagina('2027-01-04', '2026-12'));
+  /* una settimana tutta dentro un mese sta solo li' */
+  assert.ok(ST.inPagina('2026-12-16', '2026-12') && !ST.inPagina('2026-12-16', '2026-11') && !ST.inPagina('2026-12-16', '2027-01'));
+  /* i mesi da leggere: il mese prima se il giorno 1 non e' lunedi', il mese dopo se l'ultimo non e' domenica */
+  assert.deepEqual(ST.mesiPagina('2026-12'), ['2026-11', '2026-12', '2027-01']);
+  assert.deepEqual(ST.mesiPagina('2027-01'), ['2026-12', '2027-01'], 'il 31 gennaio 2027 e\' domenica');
+  assert.deepEqual(ST.mesiPagina('2027-02'), ['2027-02'], 'il 1 febbraio 2027 e\' lunedi\', il 28 domenica');
+  assert.deepEqual(ST.mesiPagina('2026-11'), ['2026-10', '2026-11', '2026-12']);
 });
