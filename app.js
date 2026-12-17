@@ -6986,6 +6986,12 @@ function paintStorico() {
     tocca(ev);
   });
 }
+/* Quanto e' alto, piu' o meno, un giorno chiuso dello Storico (px): il nome di
+   ogni rapporto 18 + 6 di stacco, ogni punto 19, 12 di margine; almeno 48.
+   Serve solo a dividere la settimana in due pile alte uguali. */
+function stimaGiornoStorico(k) {
+  return Math.max(48, rapportiDelGiorno(k).reduce((s, g) => s + 24 + 19 * g.punti.length, 12));
+}
 /* Le settimane della pagina, dentro .stsettimane: si rifanno da sole quando
    arriva un mese letto dopo, senza toccare la testata e la ricerca. */
 function riempiSettimane(ul) {
@@ -6993,14 +6999,22 @@ function riempiSettimane(ul) {
   const giorni = giorniStorico(stMese);
   if (!giorni.length && stInArrivo !== stMese) ul.appendChild(el('p', 'nota', 'Nessun rapporto in questo mese.'));
   if (!stAperte) stAperte = new Set(giorni.length ? [GWStorico.lunedi(giorni[0])] : []);
-  /* i giorni di una settimana stanno in due pile: la prima meta' (i piu'
-     recenti) e gli altri. Sul telefono chiuso le pile sono una sotto l'altra;
-     aperto (da 680 px) una accanto all'altra: aprire un giorno sposta solo
-     quelli sotto di lui, e sotto un giorno corto non resta un vuoto */
+  /* i giorni di una settimana stanno in due pile: i piu' recenti e gli altri,
+     divisi dove le due pile vengono alte piu' o meno uguali. Sul telefono
+     chiuso le pile sono una sotto l'altra; aperto (da 680 px) una accanto
+     all'altra: aprire un giorno sposta solo quelli sotto di lui, e sotto un
+     giorno corto non resta un vuoto */
   let sett = null, settPrima = null;
   const chiudi = () => {
     if (!sett) return;
-    const meta = Math.ceil(sett.giorni.length / 2);
+    const alti = sett.giorni.map(stimaGiornoStorico);
+    const tutto = alti.reduce((s, v) => s + v, 0);
+    let meta = sett.giorni.length, meglio = tutto, sopra = 0;
+    for (let i = 1; i < sett.giorni.length; i++) {
+      sopra += alti[i - 1];
+      const alta = Math.max(sopra, tutto - sopra);
+      if (alta <= meglio) { meglio = alta; meta = i; }
+    }
     for (const pila of [sett.giorni.slice(0, meta), sett.giorni.slice(meta)]) {
       if (!pila.length) continue;
       const lista = el('ul', 'stlista');
