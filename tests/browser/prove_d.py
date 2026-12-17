@@ -461,6 +461,12 @@ with sync_playwright() as p:
     controlla(riga['passo'] == 24 and riga['rigaPx'] == 24 and riga['titolo'] == 22 and riga['testa'] == 22 and riga['ora'] == 72,
               'le misure del codice e dello schermo sono le stesse (passo 24, titolo 22, ora 72): ' + json.dumps([riga['passo'], riga['titolo'], riga['ora']]))
     controlla(riga['fatta'] and 'line-through' in riga['fatta'][0] and riga['fatta'][1] == '1', 'la task fatta e\' barrata e tenue, non sbiadita due volte: ' + json.dumps(riga['fatta']))
+    # la nota del blocco: solo righe intere da 16 px, dentro il blocco, a filo col titolo
+    note = pg.evaluate('''[...document.querySelectorAll('#list .blk .bnota')].map(n => { const r = n.getBoundingClientRect(), b = n.closest('.blk').getBoundingClientRect(),
+      t = n.closest('.blk').querySelector('.ttl').getBoundingClientRect();
+      return { alto: r.height, riga: getComputedStyle(n).lineHeight, dentro: r.bottom <= b.bottom + 0.5, filo: Math.round(r.left + parseFloat(getComputedStyle(n).paddingLeft) - t.left), nota_px: NOTA_PX }; })''')
+    controlla(len(note) >= 1 and all(n['alto'] > 0 and n['alto'] % 16 == 0 and n['riga'] == '16px' and n['nota_px'] == 16 and n['dentro'] and abs(n['filo']) <= 1 for n in note),
+              'la nota del blocco: righe intere da 16 px, dentro il blocco, a filo col titolo: ' + json.dumps(note[:3]))
     # le zone della spunta di due task vicine si sovrappongono: vale la riga sotto il dito
     due = pg.evaluate('''(() => { const k = dayKey(today()); const bl = blocchiDi(k).filter(b => b.task && b.a - b.da >= 90).pop();
       const a = nuovaTask('Prima riga', k, bl.gws, true), z = nuovaTask('Seconda riga', k, bl.gws, true); touch(); render();
