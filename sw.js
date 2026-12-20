@@ -5,13 +5,7 @@
 /* Il numero della cache: cambiandolo, all'attivazione la vecchia viene buttata
    e i file si riscaricano tutti. Si alza quando un telefono resta indietro con
    una copia vecchia in cache. */
-/* Il numero lo mette pages.yml a ogni pubblicazione (gwork-r<numero del
-   giro>): ogni pubblicazione ha la sua cache, e i file vecchi se ne vanno. */
-const CACHE = 'gwork-rLOCALE';
-
-/* Con la rete lenta non si aspetta all'infinito: dopo 3 secondi si usa la
-   copia in cache, se c'e'. */
-const ATTESA_MS = 3000;
+const CACHE = 'gwork-v55';
 
 /* Il calendario non e` piu` un file del sito: sta su un altro dominio. Senza
    questa eccezione il service worker lo lascerebbe passare senza guardarlo, e
@@ -27,20 +21,6 @@ const SHELL = [
   'routine-editor.js',
   'routine-week.html',
   'clienti-editor.js',
-  'gw-cifra.js',
-  'gw-unisci.js',
-  'gw-date.js',
-  'gw-quantita.js',
-  'gw-file.js',
-  'gw-salva.js',
-  'gw-registro.js',
-  'gw-voce.js',
-  'gw-idee.js',
-  'gw-storie.js',
-  'gw-storico.js',
-  'idee-ui.js',
-  'storie-ui.js',
-  'voce-ui.js',
   'workout/index.html',
   'workout/dati.js',
   'workout/app.js',
@@ -71,31 +51,8 @@ self.addEventListener('activate', e => {
   );
 });
 
-/* La coda degli audio (gw-voce.js): un audio arrivato da «Condividi» di
-   Android si mette li', poi l'app si apre con ./?shared=1 e lo lavora. */
-try { importScripts('gw-voce.js'); } catch (e) { /* senza, Condividi non c'e' */ }
-
-async function condiviso(req) {
-  try {
-    const fd = await req.formData();
-    const files = fd.getAll('audio').filter(f => f && typeof f === 'object' && f.size);
-    const ora = new Date();
-    const k = self.GWVoce.chiave(ora);
-    for (const f of files) {
-      const ok = self.GWVoce.controllaAudio(f.size).ok;
-      await self.GWVoce.audio.metti({ id: self.GWVoce.nuovoId(k, 'a'), audio: f, tipo: f.type || 'audio/mp4',
-        byte: f.size, quando: ora.toISOString(), origine: 'condividi', stato: ok ? 'attesa' : 'grande' });
-    }
-  } catch (e) { /* l'app si apre lo stesso */ }
-  return Response.redirect('./?shared=1', 303);
-}
-
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method === 'POST' && new URL(req.url).searchParams.has('condividi') && self.GWVoce) {
-    e.respondWith(condiviso(req));
-    return;
-  }
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
@@ -111,21 +68,19 @@ self.addEventListener('fetch', e => {
      ogni volta se sono cambiati: se no, la risposta e' due righe. */
   const fresca = isCal ? req : new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
 
-  const dallaCache = () => caches.match(key, { ignoreSearch: true })
-    .then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
-  const rete = fetch(fresca).then(res => {
-    if (res && res.ok) {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {});
-    }
-    return res;
-  });
-  /* la rete ha 3 secondi; poi, se in cache c'e' una copia, si usa quella.
-     Senza copia si aspetta la rete fino in fondo. */
-  const tempo = new Promise(ok => setTimeout(ok, ATTESA_MS)).then(() => dallaCache())
-    .then(hit => hit || rete);
   e.respondWith(
-    Promise.race([rete, tempo])
-      .catch(() => dallaCache().then(hit => hit || Response.error()))
+    fetch(fresca)
+      .then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(key, { ignoreSearch: true })
+          .then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined))
+          .then(hit => hit || Response.error())
+      )
   );
 });

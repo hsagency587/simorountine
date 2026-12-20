@@ -5,7 +5,7 @@
    E' l'ultima versione dell'app che sta per conto suo, con le differenze che
    servono qui: non ha un file suo (il piano sta nel file delle task della
    Routine, alla voce wk, e lo salva la Routine col suo token e la sua chiave),
-   parla italiano, non ha easter egg ne' Pubblica, e la settimana sta sempre in
+   parla inglese, non ha easter egg ne' Pubblica, e la settimana sta sempre in
    cima. Questa pagina vive in una cornice dentro la Routine e le parla
    attraverso `ponteWk`. I video invece li carica lei, nel repository della
    Routine, su un branch loro.
@@ -42,7 +42,7 @@ function today() {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-const fmtTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
+const fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /* ------------------------------------------------ la forma del piano ---- */
 
@@ -120,22 +120,29 @@ function salvaMostra() {
    resta nel telefono e la Routine dice che manca, come per tutto il resto. */
 const scrive = () => true;
 
-/* Ogni modifica passa di qui: la Routine la salva da sola e riscrive nella
-   giornata cosa si fa nei workout. I campi di testo ci arrivano solo quando
-   si esce dal campo (evento change), mai a ogni tasto: cosi' un nome scritto
-   a meta' non finisce nel file. */
+/* Ogni modifica passa di qui: la Routine la segna, fa comparire Save e
+   riscrive nella giornata cosa si fa nei workout. */
 function touch() {
   P.cambio();
 }
 
+/* Publish: il piano dei workout parte con il file della Routine, poi i video in coda. */
+async function pubblica() {
+  await P.pubblica();
+  codaVideo();
+}
+
 /* ------------------------------------------------ il piano ---- */
 
-/* I nomi dei giorni e dei mesi si leggono e basta: nel file ci sono solo
-   numeri e date aaaa-mm-gg. Tutta l'app parla italiano, editor compreso. */
-const GIORNI  = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
-const GIORNI2 = ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'];
-const MESI3   = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const GIORNI  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const GIORNI2 = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const MESI3   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SETTIMANA = [1, 2, 3, 4, 5, 6, 0];
+/* La pagina di chi si allena parla italiano; l'editor resta in inglese. */
+const GIORNI_IT  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const GIORNI2_IT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const MESI3_IT   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ORDINALI_IT = ['1st', '2nd', '3rd', '4th'];      /* da lunedi' a domenica */
 
 /* Una riga di tabella: le celle in ordine, ognuna con le sue classi. */
 function tabRiga(celle, cls) {
@@ -157,6 +164,7 @@ function piuGiorni(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); re
 function lunedi(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
 /* "3 Nov" */
 const dataCorta = k => { const d = daChiave(k); return d.getDate() + ' ' + MESI3[d.getMonth()]; };
+const dataIt = k => { const d = daChiave(k); return d.getDate() + ' ' + MESI3_IT[d.getMonth()]; };
 const giorniFra = (a, b) => Math.round((daChiave(b) - daChiave(a)) / 86400000);
 
 /* ------------------------------------------------ quale piano vale ---- */
@@ -239,14 +247,14 @@ function disegnaW() {
     const manca = giorniFra(kOggi, p.al);
     const b = el('div', 'prepbanda');
     if (p.nomeFine && p.nome && kOggi === p.al && !pAnt) {
-      /* il giorno dell'evento: OGGI e il nome, in grande */
+      /* il giorno dell'evento: TODAY e il nome, in grande */
       b.classList.add('evento');
-      b.appendChild(el('p', 'prepbanda-eti', 'OGGI'));
+      b.appendChild(el('p', 'prepbanda-eti', 'TODAY'));
       b.appendChild(el('p', 'prepbanda-evento', p.nome));
     } else {
-      b.appendChild(el('p', 'prepbanda-eti', 'PREPARAZIONE' + (p.nome ? ' · ' + p.nome : '')));
-      b.appendChild(el('p', 'prepbanda-date', dataCorta(p.dal) + ' → ' + dataCorta(p.al) +
-        (pAnt ? '' : ' · ' + (manca === 0 ? 'ultimo giorno' : manca === 1 ? 'manca 1 giorno' : 'mancano ' + manca + ' giorni'))));
+      b.appendChild(el('p', 'prepbanda-eti', 'PREPARATION' + (p.nome ? ' · ' + p.nome : '')));
+      b.appendChild(el('p', 'prepbanda-date', dataIt(p.dal) + ' → ' + dataIt(p.al) +
+        (pAnt ? '' : ' · ' + (manca === 0 ? 'last day' : manca === 1 ? '1 day left' : manca + ' days left'))));
     }
     pagina.appendChild(b);
   }
@@ -256,11 +264,11 @@ function disegnaW() {
   /* in anteprima: la barra per tornare indietro */
   if (pAnt) {
     const bar = el('div', 'antbar');
-    const ind = el('button', 'schbtn antindietro', '‹ Indietro');
+    const ind = el('button', 'schbtn antindietro', '‹ Back');
     ind.type = 'button';
     ind.dataset.antindietro = '1';
     bar.appendChild(ind);
-    bar.appendChild(el('span', 'antbar-eti', 'ANTEPRIMA'));
+    bar.appendChild(el('span', 'antbar-eti', 'PREVIEW'));
     box.appendChild(bar);
   }
 
@@ -271,11 +279,11 @@ function disegnaW() {
     if (pross) {
       const fra = giorniFra(kVero, pross.dal);
       const b = el('div', 'prossima');
-      const quando = fra === 1 ? 'Domani' : GIORNI[daChiave(pross.dal).getDay()];
-      const testo = el('p', 'prossima-testo', quando + ' inizia ');
-      testo.appendChild(el('b', null, pross.nome || 'la preparazione'));
+      const quando = fra === 1 ? 'Tomorrow' : 'On ' + GIORNI_IT[daChiave(pross.dal).getDay()];
+      const testo = el('p', 'prossima-testo', quando + ' starts ');
+      testo.appendChild(el('b', null, pross.nome || 'the preparation'));
       b.appendChild(testo);
-      const ap = el('button', 'prossima-btn', 'Anteprima');
+      const ap = el('button', 'prossima-btn', 'Preview');
       ap.type = 'button';
       ap.dataset.anteprima = pross.id;
       b.appendChild(ap);
@@ -297,10 +305,10 @@ function disegnaW() {
   const tab = el('div', 'tab tab-w');
   tab.style.setProperty('--wcol', n);
   /* in cima alla tabella, sempre la stessa scritta, su tutta la riga */
-  const capo = tabRiga([{ t: 'SETTIMANA', cls: 'tuttariga' }], 'capo');
+  const capo = tabRiga([{ t: 'SCHEDULING', cls: 'tuttariga' }], 'capo');
   tab.appendChild(capo);
   for (const x of giorni) {
-    const celle = [{ t: GIORNI2[x.g] + ' ' + x.d.getDate(), cls: 'eti' }];
+    const celle = [{ t: GIORNI2_IT[x.g] + ' ' + x.d.getDate(), cls: 'eti' }];
     const quanti = x.pi.conti[x.g] || 0;
     const ev = x.pi.prep && x.pi.prep.nomeFine && x.pi.prep.nome && x.k === x.pi.prep.al;
     if (ev) celle.push({ t: x.pi.prep.nome, cls: 'evento' });
@@ -315,7 +323,7 @@ function disegnaW() {
   box.appendChild(tab);
 
   paintMorning(box, oggi, kOggi);
-  paintOggi(box, oggi, kOggi, t0.getDay(), pAnt ? 'WORKOUT DI ' + GIORNI[t0.getDay()].toUpperCase() + ' ' + t0.getDate() : 'WORKOUT DI OGGI');
+  paintOggi(box, oggi, kOggi, t0.getDay(), pAnt ? GIORNI_IT[t0.getDay()].toUpperCase() + ' ' + t0.getDate() + ' WORKOUTS' : 'TODAY WORKOUTS');
   paintSchede(dx, oggi);
 }
 
@@ -442,7 +450,7 @@ function righeScheda(tab, sc, src, nome) {
   if (sc.rec) {
     const r = el('div', 'tabr recgiu');
     const c = el('div', 'tabc');
-    c.appendChild(el('span', 'receti', 'Recupero'));
+    c.appendChild(el('span', 'receti', 'Recovery'));
     c.appendChild(el('span', 'recval', sc.rec));
     /* un recupero scritto come tempo ha il tasto del suo timer, a sinistra
        nella stessa casella: niente descrizione, parte subito */
@@ -452,7 +460,7 @@ function righeScheda(tab, sc, src, nome) {
       b.type = 'button';
       b.dataset.recup = JSON.stringify([src, nome]);
       b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="14" r="8"/><path d="M12 14V10M9 2h6M12 2v4M19 7l1.5-1.5"/></svg>';
-      b.appendChild(el('span', null, 'Recupero'));
+      b.appendChild(el('span', null, 'Recovery'));
       c.prepend(b);
       /* il tasto dice gia' Recupero: a destra resta solo il tempo */
       c.querySelector('.receti').remove();
@@ -522,7 +530,7 @@ function quandoVale(q, k) {
 /* Tutte le liste Every day di un piano: la prima e quelle in piu'. */
 function listeDi(pi) {
   return [{ chiave: MORNING, nome: nomeMattinaDi(pi), via: !!pi.mattinaVia, quando: pi.mattinaQuando }]
-    .concat((pi.altre || []).map(a => ({ chiave: EV(a.id), nome: a.nome || 'Ogni giorno', via: a.via, quando: a.quando })));
+    .concat((pi.altre || []).map(a => ({ chiave: EV(a.id), nome: a.nome || 'Every day', via: a.via, quando: a.quando })));
 }
 
 /* Le liste Every day che si vedono in una data: accese, del giorno giusto, e
@@ -541,46 +549,25 @@ function paintMorning(box, pi, k) {
 
 /* Quello che si fa oggi, senza aprire niente: le schede del giorno, solo se
    hanno degli esercizi scritti. */
-/* I cambi di quel giorno solo, detti a voce (overrides.workout): una copia
-   della scheda con l'esercizio nuovo, e «●» nel nome. */
-function conCambiDelGiorno(sc, k, slot) {
-  const cw = P && P.cambiWk ? P.cambiWk(k) : null;
-  const w = cw && cw[slot];
-  if (!w || !Array.isArray(w.cambi) || !w.cambi.length) return null;
-  const es = sc.es.map((r, i) => {
-    const c = w.cambi.find(x => x.esercizio === 'e' + i);
-    if (!c) return r;
-    const n = r.slice();
-    n[0] = c.con;
-    if (c.q) n[1] = c.q;
-    return n;
-  });
-  return Object.assign({}, sc, { es: es });
-}
-
 function paintOggi(box, pi, k, g, titolo) {
   let capo = false;
-  let slot = -1;
   for (const nome of workoutDelGiorno(pi, g)) {
-    slot++;
     if (!nome) continue;
     /* una lista Every day scritta nel giorno: compare qui col suo nome e i
        suoi esercizi, salvo se quel giorno c'e' gia' in alto per "Quando" */
     if (eLista(nome)) {
       const scm = pi.schede[nome];
       if (!scm || !scm.es.length || listeDelGiorno(pi, k).some(l => l.chiave === nome)) continue;
-      if (!capo) { box.appendChild(el('p', 'grp', titolo || 'WORKOUT DI OGGI')); capo = true; }
-      const tm = tabScheda(nomeLista(pi, nome) || 'Ogni giorno', scm);
+      if (!capo) { box.appendChild(el('p', 'grp', titolo || 'TODAY WORKOUTS')); capo = true; }
+      const tm = tabScheda(nomeLista(pi, nome) || 'Every day', scm);
       tm.classList.add('tab-oggi');
       box.appendChild(righeScheda(tm, { es: scm.es, rec: '', tipi: scm.tipi }, pi.src, nome));
       continue;
     }
-    const sc0 = pi.schede[nome];
-    if (!sc0 || (!sc0.es.length && !sc0.rec)) continue;
-    if (!capo) { box.appendChild(el('p', 'grp', titolo || 'WORKOUT DI OGGI')); capo = true; }
-    const cambiata = conCambiDelGiorno(sc0, k, slot);
-    const sc = cambiata || sc0;
-    const t = tabScheda(cambiata ? nome + ' ● solo oggi' : nome, sc);
+    const sc = pi.schede[nome];
+    if (!sc || (!sc.es.length && !sc.rec)) continue;
+    if (!capo) { box.appendChild(el('p', 'grp', titolo || 'TODAY WORKOUTS')); capo = true; }
+    const t = tabScheda(nome, sc);
     t.classList.add('tab-oggi');
     box.appendChild(righeScheda(t, sc, pi.src, nome));
   }
@@ -595,20 +582,20 @@ function paintSchede(box, pi) {
   apri.type = 'button';
   apri.dataset.schroot = '1';
   apri.setAttribute('aria-expanded', mostra.sch ? 'true' : 'false');
-  apri.appendChild(el('span', 'wkbar-nome', 'TUTTI I WORKOUT'));
+  apri.appendChild(el('span', 'wkbar-nome', 'WORKOUTS'));
   apri.appendChild(el('span', 'wkbar-frec', '▾'));
   box.appendChild(apri);
   if (!mostra.sch) return;
 
   if (!nomi.length) {
-    box.appendChild(el('p', 'vuoto', 'Il piano è ancora vuoto.'));
+    box.appendChild(el('p', 'vuoto', 'The plan is still empty.'));
     return;
   }
 
   const riga = el('div', 'chiprow');
   const sx = el('button', 'chipfrec', '‹');
   sx.type = 'button'; sx.dataset.chipscorri = '-1';
-  sx.setAttribute('aria-label', 'Scorri i workout a sinistra');
+  sx.setAttribute('aria-label', 'Scroll the workouts left');
   const chips = el('div', 'chips chipsch');
   for (const nome of nomi) {
     const acceso = mostra.solo === nome;
@@ -620,7 +607,7 @@ function paintSchede(box, pi) {
   }
   const dx = el('button', 'chipfrec', '›');
   dx.type = 'button'; dx.dataset.chipscorri = '1';
-  dx.setAttribute('aria-label', 'Scorri i workout a destra');
+  dx.setAttribute('aria-label', 'Scroll the workouts right');
   riga.appendChild(sx); riga.appendChild(chips); riga.appendChild(dx);
   box.appendChild(riga);
   chips.scrollLeft = chipX;
@@ -782,7 +769,7 @@ function videoNodo(link) {
     w.appendChild(f);
     return w;
   }
-  const a = el('a', 'deslink', '▶  Apri il video');
+  const a = el('a', 'deslink', '▶  Open the video');
   a.href = v.src;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -825,7 +812,7 @@ function apriDesc(src, nome, i) {
   /* se i tempi sono tempi veri, accanto c'e' il tasto del timer */
   tPiano = pianoTimer(sc, sc.es[i]);
   $('tAvvia').hidden = !tPiano;
-  if (tPiano) $('tAvviaTxt').textContent = tPiano.sequenza ? 'Avvia la sequenza' : 'Avvia';
+  if (tPiano) $('tAvviaTxt').textContent = tPiano.sequenza ? 'Start sequence' : 'Start';
   $('descQtaRiga').hidden = !quanto.length && !tPiano;
   /* i link video scritti nel testo salgono nello slot, dopo i video caricati */
   testoDesc($('descTesto'), r[3], true);
@@ -841,7 +828,7 @@ function apriDesc(src, nome, i) {
   paintVNav();
   /* con piu' video, un avviso leggero sopra il primo: sparisce al tocco */
   $('vAvviso').hidden = vLista.length < 2;
-  $('vAvviso').textContent = vLista.length + ' video: le frecce sono sotto';
+  $('vAvviso').textContent = vLista.length + ' videos: the arrows are below';
   mostraElemento(vLista[0] || null);
 }
 
@@ -850,7 +837,7 @@ function apriDesc(src, nome, i) {
 let tSoloTimer = false;
 function avviaRecupero(src, nome) {
   const sc = schedeDi(src)[nome];
-  const pr = sc && sc.rec && pianoTempi('Recupero', sc.rec);
+  const pr = sc && sc.rec && pianoTempi('Recovery', sc.rec);
   if (!pr) return;
   /* e' tutto recupero: il timer lo dice e lo colora cosi' */
   const piano = { sequenza: false, fase: i => { const f = pr.fase(i); return f && Object.assign({}, f, { pausa: true }); } };
@@ -892,7 +879,7 @@ function mostraElemento(x) {
     slot.appendChild(f);
     return;
   }
-  const a = el('a', 'vlink', '▶  Apri il video');
+  const a = el('a', 'vlink', '▶  Open the video');
   try { a.appendChild(el('span', 'vlink-host', new URL(x.src).hostname.replace(/^www\./, ''))); } catch (e) {}
   a.href = x.src; a.target = '_blank'; a.rel = 'noopener noreferrer';
   slot.appendChild(a);
@@ -903,7 +890,7 @@ let vLista = [], vIdx = 0;
 function paintVNav() {
   const n = vLista.length;
   $('vNav').hidden = n < 2;
-  $('vConta').textContent = (vIdx + 1) + ' di ' + n;
+  $('vConta').textContent = (vIdx + 1) + ' of ' + n;
   $('vPrima').disabled = vIdx <= 0;
   $('vDopo').disabled = vIdx >= n - 1;
 }
@@ -933,7 +920,7 @@ function chiudiDesc() {
 $('descChiudi').addEventListener('click', chiudiDesc);
 dlgDesc.addEventListener('cancel', ev => {
   /* col timer aperto, il tasto indietro non butta via niente: il timer va in
-     pausa e resta li'. Lo chiude solo Ferma; a timer finito, anche indietro */
+     pausa e resta li'. Lo chiude solo Stop; a timer finito, anche indietro */
   if (!$('tmr').hidden) {
     ev.preventDefault();
     if (!tmr.f || tmr.f.fine) tmrFerma(); else if (!tmr.fermo) tmrPausa();
@@ -964,8 +951,8 @@ const giriIn = t => { const m = String(t).match(/(?:^|\s)[x×]\s*(\d{1,2})\b|\b(
 
 /* Il tipo di un gruppo detto per il Sifu, sotto il nome dell'esercizio. */
 const detto = t => t.t === 'tabata'
-  ? 'Tabata ' + t.l + '" lavoro / ' + t.r + '" recupero · ' + (t.g ? t.g + (t.g === 1 ? ' giro' : ' giri') : 'giri senza limite')
-  : 'EMOM · ' + (t.m ? t.m + ' minuti' : 'minuti senza limite');
+  ? 'Tabata ' + t.l + '" work / ' + t.r + '" rest · ' + (t.g ? t.g + (t.g === 1 ? ' round' : ' rounds') : 'open rounds')
+  : 'EMOM · ' + (t.m ? t.m + ' minutes' : 'open minutes');
 
 /* Il piano del timer per una riga della scheda, o null se non ci sono tempi.
    `fase(i)` dice la fase numero i: { pausa, sec, nome, info }, o null alla fine.
@@ -989,7 +976,7 @@ function pianoTimer(sc, r) {
     const passi = [];
     for (const x of nomi(via)) {
       const L = latiDi(tg && tg.tipo, x);
-      for (let q = 1; q <= L; q++) passi.push(x + (L > 1 ? ' · lato ' + q + ' di ' + L : ''));
+      for (let q = 1; q <= L; q++) passi.push(x + (L > 1 ? ' · side ' + q + ' of ' + L : ''));
     }
     const es = passi, n = es.length;
     if (!n) return null;
@@ -999,8 +986,8 @@ function pianoTimer(sc, r) {
       if (giri && giro >= giri) return null;
       const ultimo = giri && giro === giri - 1 && j === n - 1;
       if (pausa && ultimo) return null;
-      const dove = 'Giro ' + (giro + 1) + (giri ? ' di ' + giri : '') + '  ·  ' + (j + 1) + ' di ' + n;
-      return pausa ? { pausa: true, sec: rec, nome: 'Dopo: ' + es[(j + 1) % n], info: dove }
+      const dove = 'Round ' + (giro + 1) + (giri ? ' of ' + giri : '') + '  ·  ' + (j + 1) + ' of ' + n;
+      return pausa ? { pausa: true, sec: rec, nome: 'Next: ' + es[(j + 1) % n], info: dove }
                    : { sec: lav, nome: es[j], info: dove };
     } };
   }
@@ -1011,14 +998,14 @@ function pianoTimer(sc, r) {
     es.forEach((x, j) => {
       const L = latiDi(tg.tipo, x);
       for (let lato = 1; lato <= L; lato++) {
-        for (let q = 0; q < (tg.tipo.a[j] || 1); q++) turno.push(x + (L > 1 ? ' · lato ' + lato + ' di ' + L : ''));
+        for (let q = 0; q < (tg.tipo.a[j] || 1); q++) turno.push(x + (L > 1 ? ' · side ' + lato + ' of ' + L : ''));
       }
     });
     if (!turno.length) return null;
     return { sequenza: es.length > 1, fase: i => {
       if (min && i >= min) return null;
-      const poi = es.length > 1 && !(min && i + 1 >= min) ? '  ·  dopo: ' + turno[(i + 1) % turno.length] : '';
-      return { sec: 60, nome: turno[i % turno.length], info: 'Minuto ' + (i + 1) + (min ? ' di ' + min : '') + poi };
+      const poi = es.length > 1 && !(min && i + 1 >= min) ? '  ·  next: ' + turno[(i + 1) % turno.length] : '';
+      return { sec: 60, nome: turno[i % turno.length], info: 'Minute ' + (i + 1) + (min ? ' of ' + min : '') + poi };
     } };
   }
 
@@ -1067,8 +1054,8 @@ function pianoTempi(nome, q) {
   if (!t || !t.length) return null;
   const fasi = [], n = t.length;
   t.forEach((x, j) => {
-    if (j) fasi.push({ pausa: true, sec: T_PAUSA_PIU, nome: nome, info: 'Dopo: ' + (x.eti || (j + 1) + ' di ' + n) });
-    fasi.push({ sec: x.sec, nome: nome + (x.eti ? ' · ' + x.eti : ''), info: n > 1 ? (j + 1) + ' di ' + n : '' });
+    if (j) fasi.push({ pausa: true, sec: T_PAUSA_PIU, nome: nome, info: 'Next: ' + (x.eti || (j + 1) + ' of ' + n) });
+    fasi.push({ sec: x.sec, nome: nome + (x.eti ? ' · ' + x.eti : ''), info: n > 1 ? (j + 1) + ' of ' + n : '' });
   });
   return { sequenza: false, fase: i => fasi[i] || null };
 }
@@ -1151,7 +1138,7 @@ function tmrDisegna() {
   const ms = tmr.fermo ? tmr.resto : tmr.fine - Date.now();
   box.classList.toggle('pausa', !!f.pausa);
   box.classList.toggle('fermo', tmr.fermo);
-  $('tmrFase').textContent = f.fine ? 'Finito' : tmr.fermo ? 'In pausa' : f.pausa ? 'Riposo' : 'Via';
+  $('tmrFase').textContent = f.fine ? 'Done' : tmr.fermo ? 'Paused' : f.pausa ? 'Rest' : 'Go';
   $('tmrNome').textContent = f.nome || '';
   $('tmrTempo').textContent = mmss(Math.max(0, Math.ceil(ms / 1000)));
   $('tmrInfo').textContent = f.info || '';
@@ -1190,9 +1177,9 @@ function tmrAvvia(piano) {
   if (!v.paused) v.pause();
   tmr.piano = piano;
   tmr.fermo = false;
-  $('tmrPausa').textContent = 'Pausa';
+  $('tmrPausa').textContent = 'Pause';
   $('tmrPausa').hidden = false;
-  tmrStopBtn('Ferma', true);
+  tmrStopBtn('Stop', true);
   $('tmr').hidden = false;
   tmrEntra(0, Date.now());
   tmr.tic = setInterval(tmrTic, 200);
@@ -1204,7 +1191,7 @@ function tmrFine() {
   tmr.f = { fine: true, sec: 0, nome: tmr.f ? tmr.f.nome : '', info: '' };
   tmr.fermo = true; tmr.resto = 0;
   $('tmrPausa').hidden = true;
-  tmrStopBtn('Chiudi', false);
+  tmrStopBtn('Close', false);
   tmrDisegna();
   $('tmr').classList.remove('fermo');
   if (tmr.lock) tmr.lock.release().catch(() => {});
@@ -1219,7 +1206,7 @@ function tmrFerma() {
 }
 
 $('tAvvia').addEventListener('click', () => { if (tPiano) tmrAvvia(tPiano); });
-/* Ferma si tocca due volte: il primo tocco chiede conferma. Chiudi, a timer
+/* Stop si tocca due volte: il primo tocco chiede conferma. Chiudi, a timer
    finito, basta una volta. */
 function tmrStopBtn(testo, rosso) {
   const b = $('tmrStop');
@@ -1232,15 +1219,15 @@ $('tmrStop').addEventListener('click', () => {
   const b = $('tmrStop');
   if (!tmr.f || tmr.f.fine || b.dataset.sicuro) { tmrFerma(); return; }
   b.dataset.sicuro = '1';
-  b.textContent = 'Fermare davvero?';
+  b.textContent = 'Really stop?';
   b.classList.add('sicuro');
-  setTimeout(() => { if (b.dataset.sicuro && !$('tmr').hidden) tmrStopBtn('Ferma', true); }, 4000);
+  setTimeout(() => { if (b.dataset.sicuro && !$('tmr').hidden) tmrStopBtn('Stop', true); }, 4000);
 });
 function tmrPausa() {
   if (!tmr.f || tmr.f.fine) return;
   if (tmr.fermo) { tmr.fine = Date.now() + tmr.resto; tmr.fermo = false; }
   else { tmr.resto = Math.max(0, tmr.fine - Date.now()); tmr.fermo = true; }
-  $('tmrPausa').textContent = tmr.fermo ? 'Riprendi' : 'Pausa';
+  $('tmrPausa').textContent = tmr.fermo ? 'Resume' : 'Pause';
   tmrDisegna();
 }
 $('tmrPausa').addEventListener('click', () => {
@@ -1250,8 +1237,8 @@ $('tmrPausa').addEventListener('click', () => {
 /* ------------------------------------------------------ i video ---- */
 
 /* Un esercizio ha un video suo, che sta in cima alla descrizione. Il file si
-   sceglie dal telefono o dal PC, resta subito in questo dispositivo e parte
-   subito per GitHub, nella cartella video/ del branch del piano. Gli altri
+   sceglie dal telefono o dal PC, resta subito in questo dispositivo e al Save
+   parte per GitHub, nella cartella video/ del branch del piano. Gli altri
    telefoni lo scaricano appena leggono il piano e lo tengono per sempre: in
    palestra si guarda anche senza rete. Non si cancella mai niente, ne' qui ne'
    su GitHub: i video sono pochi. */
@@ -1531,17 +1518,17 @@ async function mostraVideo(nome, scrivibile) {
   /* senza video lo slot non si vede */
   slot.hidden = !nome;
   v.hidden = true;
-  if (!nome) { st.textContent = 'Nessun video'; return; }
-  st.textContent = 'Carico il video…';
+  if (!nome) { st.textContent = 'No video'; return; }
+  st.textContent = 'Loading the video…';
   let blob = await vGet(nome);
   if (!blob && vMostrato === nome) {
-    st.textContent = 'Scarico il video…';
+    st.textContent = 'Downloading the video…';
     blob = await prendiVideo(nome);
   }
   if (vMostrato !== nome) return;            /* nel frattempo si e' chiuso o cambiato */
   if (!blob) {
-    st.textContent = navigator.onLine ? 'Il video non è ancora online: riprova fra qualche minuto'
-                                      : 'Il video non è ancora su questo telefono: serve internet una volta';
+    st.textContent = navigator.onLine ? 'The video is not online yet: try again in a few minutes'
+                                      : 'The video is not on this phone yet: it needs internet once';
     return;
   }
   vURL = URL.createObjectURL(blob);
@@ -1644,7 +1631,7 @@ function segnaLeggero(nome) {
 const eVideo = n => /\.(mp4|webm|mov|m4v)$/.test(n);
 async function alleggerisci(nome, blob, dice) {
   if (!eVideo(nome) || blob.size <= LEGGERO_SOGLIA || leggeri.has(nome)) return blob;
-  const piccolo = await comprimiVideo(blob, x => { if (dice) dice('compressione… ' + Math.min(99, Math.round(x * 100)) + '%'); });
+  const piccolo = await comprimiVideo(blob, x => { if (dice) dice('compressing… ' + Math.min(99, Math.round(x * 100)) + '%'); });
   segnaLeggero(nome);
   if (!piccolo || piccolo.size > blob.size * 0.85) return blob;
   const nuovo = new Blob([piccolo], { type: tipoVideo(nome) });
@@ -1669,7 +1656,7 @@ async function tieniVideo(f, avanza) {
   const piccolo = await comprimiVideo(f, avanza);
   if (piccolo && piccolo.size < f.size) f = new File([piccolo], 'video.mp4', { type: 'video/mp4' });
   if (f.size > VIDEO_MAX) {
-    return { errore: 'Video troppo grande: ' + Math.round(f.size / 1048576) + ' MB, il limite è 60 MB. Registra un video più corto, o a 720p.' };
+    return { errore: 'Video too big: ' + Math.round(f.size / 1048576) + ' MB, the limit is 60 MB. Record a shorter clip, or at 720p.' };
   }
   const est = (f.name.match(/\.(mp4|webm|mov|m4v)$/i) || [0, 'mp4'])[1].toLowerCase();
   const nome = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + est;
@@ -1677,7 +1664,7 @@ async function tieniVideo(f, avanza) {
   try {
     await vPut(nome, new Blob([f], { type: tipoVideo(nome) }));
   } catch (e) {
-    return { errore: 'Su questo dispositivo non c\'è spazio per il video.' };
+    return { errore: 'This device has no room for the video.' };
   }
   return { nome: nome };
 }
@@ -1737,12 +1724,12 @@ function disegnaGruppi() {
   chips.textContent = '';
   for (const v of vie) {
     const c = el('button', 'chip chipw' + (grp.via && stessaVia(v, grp.via) ? ' sel' : ''),
-                 v.join(' › ') || '(senza nome)');
+                 v.join(' › ') || '(no name)');
     c.type = 'button';
     c.dataset.gapri = JSON.stringify(v);
     chips.appendChild(c);
   }
-  const piu = el('button', 'chip chipw chipnuovo', '+ nuovo');
+  const piu = el('button', 'chip chipw chipnuovo', '+ new');
   piu.type = 'button';
   piu.dataset.gnuovo = '1';
   chips.appendChild(piu);
@@ -1756,7 +1743,7 @@ function disegnaGruppi() {
 
   const sel = $('gDentro');
   sel.textContent = '';
-  const nessuno = el('option', null, 'fuori dai gruppi');
+  const nessuno = el('option', null, 'top level');
   nessuno.value = '';
   sel.appendChild(nessuno);
   for (const v of vie) {
@@ -1790,10 +1777,10 @@ function disegnaGruppi() {
     if (r[1]) l.appendChild(el('span', 'grival', r[1]));
     lista.appendChild(l);
   });
-  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Ancora niente di scritto'));
+  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Nothing written yet'));
   $('gNuovoEs').value = '';
   $('gNuovoQ').value = '';
-  $('gElimina').textContent = 'Elimina questo gruppo';
+  $('gElimina').textContent = 'Delete this group';
 }
 
 /* --- copia e incolla di un gruppo ---------------------------------------
@@ -1846,13 +1833,13 @@ for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('gElenco').add
 $('gElenco').addEventListener('contextmenu', ev => { if (ev.target.closest('button[data-gapri]')) ev.preventDefault(); });
 function mostraCopia(a) {
   for (const x of $('gElenco').querySelectorAll('.gcopia')) x.remove();
-  const b = el('button', 'chip gcopia', 'Copia');
+  const b = el('button', 'chip gcopia', 'Copy');
   b.type = 'button';
   b.addEventListener('click', ev => {
     ev.stopPropagation();
     const sc = schedeDi(grp.src)[grp.scheda];
     const via = viaGruppi(JSON.parse(a.dataset.gapri));
-    b.textContent = copiaGruppo(sc, via) ? 'Copiato ✓' : 'Copia non riuscita';
+    b.textContent = copiaGruppo(sc, via) ? 'Copied ✓' : 'Could not copy';
     b.disabled = true;
     setTimeout(() => b.remove(), 1500);
   });
@@ -1893,7 +1880,7 @@ $('gNome').addEventListener('change', () => {
   /* un nome gia' usato da un altro gruppo li unirebbe: si chiede prima */
   const altra = via.slice(0, d).concat([v]);
   if (via[d] && sc.es.some(r => dentroVia(r[2] || [], altra)) &&
-      !confirm('C\'è già un gruppo "' + v + '" qui.\n\nUnire i due gruppi in uno solo?')) {
+      !confirm('There is already a group "' + v + '" here.\n\nMerge the two groups into one?')) {
     $('gNome').value = via[d]; return;
   }
   for (const r of sc.es) {
@@ -1992,13 +1979,13 @@ const esDelGruppo = (sc, via) => sc.es.filter(r => r[0] && dentroVia(r[2] || [],
 function riassuntoTipo(t, n) {
   if (t.t === 'tabata') {
     const tot = t.g ? t.g * n * (t.l + t.r) - t.r : 0;
-    return 'Timer: ' + n + (n === 1 ? ' esercizio' : ' esercizi') + ' di fila, ' + t.l + '" di lavoro e ' + t.r + '" di recupero ciascuno, ' +
-      (t.g ? t.g + (t.g === 1 ? ' giro' : ' giri') + ' · ' + mmss(tot) + ' in tutto.' : 'un giro dopo l\'altro, finché non tocchi Ferma.');
+    return 'Timer: ' + n + (n === 1 ? ' exercise' : ' exercises') + ' in a row, ' + t.l + '" of work and ' + t.r + '" of rest each, ' +
+      (t.g ? t.g + (t.g === 1 ? ' round' : ' rounds') + ' · ' + mmss(tot) + ' in total.' : 'one round after another until Stop.');
   }
   const a = t.a.length ? t.a : [1];
   const turno = a.slice(0, Math.max(1, n)).map(x => x + ' min').join(' + ');
-  return 'Timer: un minuto nuovo ogni 60", ' + (n > 1 ? 'esercizi a turno (' + turno + '), ' : '') +
-    (t.m ? t.m + ' minuti in tutto.' : 'finché non tocchi Ferma.');
+  return 'Timer: a new minute every 60", ' + (n > 1 ? 'exercises in turn (' + turno + '), ' : '') +
+    (t.m ? t.m + ' minutes in total.' : 'until Stop.');
 }
 
 function disegnaTipo(sc, via) {
@@ -2011,7 +1998,7 @@ function disegnaTipo(sc, via) {
     b.classList.toggle('consigliato', !!consiglio && consiglio.t === b.dataset.gtipo);
   }
   $('gConsiglio').hidden = !consiglio;
-  if (consiglio) $('gConsiglio').textContent = 'Il nome dice ' + (consiglio.t === 'tabata' ? 'Tabata' : 'EMOM') + '.';
+  if (consiglio) $('gConsiglio').textContent = 'The name says ' + (consiglio.t === 'tabata' ? 'Tabata' : 'EMOM') + '.';
   $('gTabata').hidden = !t || t.t !== 'tabata';
   $('gEmom').hidden = !t || t.t !== 'emom';
   const es = esDelGruppo(sc, via);
@@ -2023,7 +2010,7 @@ function disegnaTipo(sc, via) {
     const box = $('gAlt');
     box.textContent = '';
     if (es.length > 1) {
-      box.appendChild(el('p', 'nota', 'Minuti di fila per ogni esercizio, poi il prossimo:'));
+      box.appendChild(el('p', 'nota', 'Minutes in a row for each exercise, then the next:'));
       es.forEach((r, i) => {
         const l = el('label', 'gnum');
         l.appendChild(el('span', 'galt-es', r[0]));
@@ -2039,7 +2026,7 @@ function disegnaTipo(sc, via) {
   }
   $('gTimerNota').hidden = !t;
   const passi = es.reduce((n, r) => n + latiDi(t, r[0]), 0);
-  if (t) $('gTimerNota').textContent = es.length ? riassuntoTipo(t, passi) : 'Ancora nessun esercizio in questo gruppo.';
+  if (t) $('gTimerNota').textContent = es.length ? riassuntoTipo(t, passi) : 'No exercises in this group yet.';
 }
 
 function tipoCambia(fa) {
@@ -2089,7 +2076,7 @@ $('gAlt').addEventListener('change', ev => {
 $('gElimina').addEventListener('click', () => {
   if (!grp || !grp.via) return;
   const b = $('gElimina');
-  if (b.textContent !== 'Sicuro? Tocca ancora') { b.textContent = 'Sicuro? Tocca ancora'; return; }
+  if (b.textContent !== 'Sure? Tap again') { b.textContent = 'Sure? Tap again'; return; }
   const sc = schedeDi(grp.src)[grp.scheda];
   const via = grp.via, d = via.length - 1;
   for (const r of sc.es) {
@@ -2140,15 +2127,31 @@ async function derivaChiave(pass, salt) {
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-/* La riga accanto al titolo dell'editor: solo i video quando caricano. Il
-   piano lo salva da sola la Routine, e lo stato del salvataggio lo dice lei,
-   nella sua testata: qui non c'e' piu' Publish. */
+/* Publish, nell'editor: si accende quando ci sono modifiche ai workout non
+   ancora pubblicate; se l'invio non riesce dice Retry, e il perche' sta
+   nella riga accanto. */
+function paintSalva() {
+  const b = $('edSalva');
+  if (!b) return;
+  const da = P.daPubblicare();
+  const err = !!P.errore() && P.sporco();
+  b.hidden = false;
+  b.disabled = P.salvando() || (!da && !err);
+  b.classList.toggle('err', err);
+  b.classList.toggle('fatto', !da && !err && !P.salvando());
+  b.textContent = P.salvando() ? 'Publishing…' : err ? 'Retry' : da ? 'Publish' : 'Published ✓';
+}
+
+/* La riga accanto al titolo dell'editor: i video quando caricano, altrimenti
+   quello che dice la Routine del suo file. */
 function paintSync(msg, err) {
   if (msg !== undefined) { syncMsg = msg; syncErr = !!err; }
   const s = $('edStato');
   if (!s) return;
-  s.textContent = syncMsg;
-  s.classList.toggle('err', syncErr);
+  const errRt = P.sporco() ? P.errore() : '';
+  const t = syncErr ? syncMsg : errRt ? errRt : syncMsg || (P.daPubblicare() ? 'not published' : '');
+  s.textContent = t;
+  s.classList.toggle('err', syncErr || !!errRt);
 }
 
 /* Il branch dei video non c'e' ancora: lo si crea da main. Serve una volta
@@ -2170,7 +2173,7 @@ async function creaBranch() {
 }
 
 /* I video scelti da questo telefono partono per GitHub. Quelli che non ce la
-   fanno restano in lista, e si riprova. */
+   fanno restano in lista: Save resta acceso, e si riprova. */
 /* La coda dei video: gira da sola, separata dal salvataggio del piano.
    Parte appena un video e' pronto, all'apertura dell'app, quando torna la
    rete o l'app torna davanti, e ogni minuto finche' resta qualcosa. Mentre
@@ -2192,6 +2195,7 @@ async function codaVideo() {
   if (caricandoVideo || !token || !daCaricare.length) return;
   clearTimeout(ritentaVideo);
   caricandoVideo = true;
+  paintSalva();
   let luce = null;
   try { if (navigator.wakeLock) luce = await navigator.wakeLock.request('screen'); } catch (e) { /* niente */ }
   try {
@@ -2200,8 +2204,8 @@ async function codaVideo() {
     salvaCoda();
     const lista = daCaricare.slice();
     for (let i = 0; i < lista.length; i++) {
-      const riga = 'carico il video ' + (i + 1) + ' di ' + lista.length;
-      paintSync(riga + '… tieni l\'app aperta');
+      const riga = 'uploading video ' + (i + 1) + ' of ' + lista.length;
+      paintSync(riga + '… keep the app open');
       const ok = await caricaVideo(lista[i], x => paintSync(riga + '… ' + Math.round(x * 100) + '%'), t => paintSync(riga + ': ' + t));
       if (ok) {
         daCaricare = daCaricare.filter(x => x !== lista[i]);
@@ -2214,11 +2218,12 @@ async function codaVideo() {
   }
   const n = daCaricare.length;
   if (n) {
-    paintSync(n + ' video ancora da caricare: riprovo fra un minuto', true);
+    paintSync(n + (n === 1 ? ' video still to upload' : ' videos still to upload') + ': retrying in a minute', true);
     ritentaVideo = setTimeout(codaVideo, 60000);
-  } else {
-    paintSync('video caricati alle ' + fmtTime.format(new Date()));
+  } else if (!P.daPubblicare()) {
+    paintSync('videos uploaded at ' + fmtTime.format(new Date()));
   }
+  paintSalva();
 }
 
 /* ---------------------------------------------------------- avviamento --- */
@@ -2272,17 +2277,16 @@ document.addEventListener('touchend', ev => {
 /* Quello che la Routine chiede a questa pagina. */
 window.wkApi = {
   /* il piano e' cambiato sotto (letto online, o scritto da un'altra copia) */
-  ricarica() { paintW(); if (typeof edRidisegna === 'function') edRidisegna(); paintSync(); scaricaVideo(); },
+  ricarica() { paintW(); if (typeof edRidisegna === 'function') edRidisegna(); paintSalva(); paintSync(); scaricaVideo(); },
   paintW: () => paintW(),
-  /* la Routine la chiama ancora quando cambia il suo stato: il Publish non
-     c'e' piu', resta solo la riga dei video */
-  paintSalva: () => paintSync(),
+  paintSalva: () => { paintSalva(); paintSync(); },
   edApri: () => edApri(),
   edChiudi: () => edChiudi(false),
   edAperto: () => !$('ed').hidden
 };
 
 disegnaW();
+paintSalva();
 paintSync();
 scaricaVideo();
 setTimeout(alleggerisciPiano, 3000);
