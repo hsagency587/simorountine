@@ -155,6 +155,14 @@ h1{margin:0;font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:now
 .t-notes{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t-check{font-size:10.5px;font-weight:600;opacity:.85}
 .resize{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+.task.dragging,.mark.dragging{outline:2px solid var(--accent);outline-offset:-1px}
+/* col dito: in fondo al blocco una presa che si vede, per allungarlo */
+@media (pointer:coarse){
+  .resize{height:20px}
+  .resize::after{content:"";position:absolute;left:50%;bottom:4px;width:30px;height:4px;margin-left:-15px;border-radius:2px;background:currentColor;opacity:.55}
+  .task.compact .resize{display:none}
+  .board{-webkit-touch-callout:none}
+}
 /* Task dentro la sessione: pallino pieno = settimanale, cerchio vuoto = bisettimanale */
 .t-todos{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:1px;min-width:0}
 .t-todos li{display:flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.3;min-width:0}
@@ -263,6 +271,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .daypick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .daypick .quick{border-style:dashed;color:var(--muted);font-weight:500}
 .field-help{margin:0;color:var(--muted);font-size:12px}
+.seg{flex-wrap:wrap}
+.vers{display:inline-flex;gap:4px;margin:0 auto 0 8px;min-width:0}
+.vers button,.vers input{height:28px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text-2,inherit);font:600 12px/1 inherit;font-family:inherit;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.vers .on{border-color:var(--accent);color:var(--accent)}
+.vers input{width:auto;cursor:text}
+.board:not(.single) .dayhead.is-today .dname::after{content:none}.board:not(.single) .vers{flex-shrink:0}
+.board:not(.single) .dayhead{gap:4px;padding-left:8px;padding-right:8px}.board:not(.single) .vers{margin:0}.board:not(.single) .vers button{height:20px;padding:0 6px;font-size:11px;max-width:76px}
 .form-error{margin:0;color:var(--danger);font-weight:600;font-size:13px}
 .hours-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .label-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -326,6 +341,7 @@ body:not(.guarda) #week-wrap{display:none!important}
 .wboard .board-head,.wboard .board-body{grid-template-columns:var(--gut) repeat(7,minmax(0,1fr))}
 .wd-num{font-family:var(--font-num);font-weight:500;color:var(--muted);margin-left:3px}
 .wboard .col{cursor:default}
+.wboard .wses,.wboard .mark{cursor:pointer}
 .wses{position:absolute;border-radius:7px;padding:3px 5px 4px;overflow:hidden;display:flex;flex-direction:column;gap:2px;
   font-size:11.5px;line-height:1.25;border:1px solid transparent}
 .wses.k1{background:var(--k1-bg);color:var(--k1-fg)} .wses.k2{background:var(--k2-bg);color:var(--k2-fg)}
@@ -461,7 +477,7 @@ body:not(.guarda) #week-wrap{display:none!important}
         <button type="button" data-scope="all">Tutti i giorni collegati</button>
         <button type="button" data-scope="one">Solo questo giorno</button>
       </div>
-      <p class="field-help">«Solo questo giorno» la scollega dalle altre: puoi cambiarle l'orario senza toccare gli altri giorni. Nella griglia: trascinala tenendo premuto Alt.</p>
+      <p class="field-help">«Solo questo giorno» la scollega dalle altre: puoi cambiarle l'orario senza toccare gli altri giorni. Nella griglia: spostala e poi tocca «Solo» quel giorno.</p>
     </div>
     <p class="form-error" id="f-error" hidden></p>
     <div class="field">
@@ -497,14 +513,13 @@ body:not(.guarda) #week-wrap{display:none!important}
     </div>
     <div class="field"><span class="field-label">Copia anche in</span>
       <div class="daypick" id="f-copy"></div>
-      <p class="field-help">Le copie si creano quando premi Fatto e restano collegate: cambi una, cambiano tutte.</p>
+      <p class="field-help">Le copie si creano quando premi Salva e restano collegate: cambi una, cambiano tutte.</p>
     </div>
   </div>
   <div class="drawer-foot">
     <button class="btn btn-danger" id="ed-delete" type="button">Elimina</button>
     <span class="spacer"></span>
-    <span class="saved-note">Le modifiche si salvano da sole</span>
-    <button class="btn btn-primary" id="ed-done" type="button">Fatto</button>
+    <button class="btn btn-primary" id="ed-done" type="button">Salva</button>
   </div>
 </aside>
 
@@ -676,6 +691,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   var state = freshState();
   try {
     if (P) {
+      if (P.inizio) P.inizio();
       var w = P.get();
       state = normalize({ v:2, cats:w.cats, tasks:(w.sess || []).map(daApp), todos:[], settings:w.settings || {} });
     }
@@ -813,7 +829,7 @@ body:not(.guarda) #week-wrap{display:none!important}
       var h = el("div", "dayhead" + (d === today ? " is-today" : "") + (d === activeDay ? " active" : ""));
       var nm = el("span", "dname"); nm.textContent = (single || !stretto() ? DAYS : SHORT)[d];
       var sm = el("span", "dsum"); sm.textContent = perDay[d] ? fmtDur(perDay[d]) : "libero";
-      h.append(nm, sm); head.append(h);
+      h.append(nm); versioniEl(d, h); h.append(sm); head.append(h);
     }
 
     var gut = el("div", "gutter");
@@ -836,6 +852,30 @@ body:not(.guarda) #week-wrap{display:none!important}
       body.append(col);
     }
     renderNow(); renderSummary(); renderTabs();
+  }
+
+  /* le due versioni di un giorno: in vista Giorno tutte e due e il nome da scrivere, in Settimana un tasto solo che le alterna */
+  function wdApp(d){ return (d + 1) % 7; }
+  function rileggi(){ hideToast(); state.tasks = normalize({ v:2, cats:state.cats, tasks:P.get().sess.map(daApp), todos:[], settings:state.settings }).tasks; render(); renderWeek(); }
+  function versione(d, b){ closeDrawers(); P.guarda(wdApp(d), b); rileggi(); }
+  function versioniEl(d, h){
+    if (!P || !P.versioni) return;
+    var v = P.versioni()[wdApp(d)], box = el("span", "vers");
+    function tasto(txt, cls, fn, aria){ var b = el("button", cls || ""); b.type = "button"; b.textContent = txt; if (aria) { b.title = aria; b.setAttribute("aria-label", aria); } b.addEventListener("click", function(e){ e.stopPropagation(); fn(); }); box.append(b); return b; }
+    if (!v) tasto(single ? "+ Versione" : "+", "", function(){ closeDrawers(); P.creaV(wdApp(d)); activeDay = d; rileggi(); }, "Seconda versione di " + DAYS[d]);
+    else if (!single) tasto(v.vede ? v.nome : "Base", v.vede ? "on" : "", function(){ versione(d, !v.vede); }, DAYS[d] + ": cambia versione");
+    else {
+      tasto("Base", v.vede ? "" : "on", function(){ versione(d, false); });
+      if (!v.vede) tasto(v.nome, "", function(){ versione(d, true); });
+      else {
+        var i = el("input", "on"); i.type = "text"; i.maxLength = 24; i.value = v.nome; i.size = Math.max(6, v.nome.length); i.setAttribute("aria-label", "Nome della versione");
+        i.addEventListener("change", function(){ P.nomeV(wdApp(d), i.value); render(); });
+        i.addEventListener("keydown", function(e){ if (e.key === "Enter") i.blur(); });
+        box.append(i);
+        tasto("×", "", function(){ closeDrawers(); var torna = P.togliV(wdApp(d)); rileggi(); showToast("Tolta: " + v.nome, null, []); undoFn = function(){ torna(); rileggi(); }; $("toast-undo").hidden = false; }, "Togli la versione " + v.nome);
+      }
+    }
+    h.append(box);
   }
 
   function renderNow(){
@@ -934,22 +974,54 @@ body:not(.guarda) #week-wrap{display:none!important}
     }
     if (blk) {
       var t = byId(blk.dataset.id); if (!t) return;
-      ptr = { mode: handle && canDrag ? "resize" : "move", id:t.id, x:e.clientX, y:e.clientY, orig:clone(t), offset:m - t.start, moved:false, canDrag:canDrag, alt:e.altKey };
+      ptr = { mode: handle ? "resize" : "move", id:t.id, prima:clone(state.tasks), x:e.clientX, y:e.clientY, orig:clone(t), offset:m - t.start, moved:false, canDrag:canDrag, alt:e.altKey };
     } else {
       ptr = { mode:"create", day:+col.dataset.day, anchor:block(m), x:e.clientX, y:e.clientY, moved:false, col:col, canDrag:canDrag };
     }
     hideHover();
     if (canDrag) { try { body.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); }
+    else tieni(e, blk);
   });
+
+  /* Col dito: un tocco apre, scorrere scorre, tenere premuto prende il blocco e lo sposta.
+     L'ascolto sta sull'elemento toccato: mentre si sposta la griglia si ridisegna. */
+  var tieniT = null;
+  function lascia(){ clearTimeout(tieniT); tieniT = null; }
+  function tieni(e, blk){
+    lascia();
+    var q = e.target, id = e.pointerId, mio = ptr;
+    var fermo = function(ev){ if (ptr === mio && mio.canDrag && ev.cancelable) ev.preventDefault(); };
+    var via = function(){ q.removeEventListener("touchmove", fermo); q.removeEventListener("touchend", via); q.removeEventListener("touchcancel", via); };
+    q.addEventListener("touchmove", fermo, { passive:false }); q.addEventListener("touchend", via); q.addEventListener("touchcancel", via);
+    tieniT = setTimeout(function(){
+      if (ptr !== mio) return;
+      mio.canDrag = true;
+      try { body.setPointerCapture(id); } catch (err) {}
+      if (blk) blk.classList.add("dragging");
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) {}
+    }, 350);
+  }
+  /* vicino al bordo la griglia scorre da sola */
+  setInterval(function(){
+    if (!ptr || !ptr.moved || ptr.ux == null) return;
+    var r = wrap.getBoundingClientRect(), dy = ptr.uy > r.bottom - 44 ? 7 : ptr.uy < r.top + 64 ? -7 : 0,
+        dx = single ? 0 : ptr.ux > r.right - 24 ? 7 : ptr.ux < r.left + 50 ? -7 : 0, a = wrap.scrollTop, b = wrap.scrollLeft;
+    if (!dy && !dx) return;
+    wrap.scrollTop += dy; wrap.scrollLeft += dx;
+    if (wrap.scrollTop !== a || wrap.scrollLeft !== b) muovi(ptr.ux, ptr.uy);
+  }, 16);
 
   body.addEventListener("pointermove", function(e){
     if (!ptr) { if (!readOnly) showHover(e); return; }
-    if (!ptr.canDrag) return;
+    if (!ptr.canDrag) { if (Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 8) lascia(); return; }
     if (!ptr.moved && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) < 5) return;
-    ptr.moved = true;
+    ptr.moved = true; ptr.ux = e.clientX; ptr.uy = e.clientY;
+    muovi(e.clientX, e.clientY);
+  });
+  function muovi(cx, cy){
     if (ptr.mode === "create") {
       // dal blocco dove hai premuto al blocco dove sei, tutti e due compresi
-      var m = block(minuteAt(e.clientY, ptr.col));
+      var m = block(minuteAt(cy, ptr.col));
       var a = Math.min(ptr.anchor, m), b = Math.max(ptr.anchor, m) + SNAP;
       ptr.range = [a, b];
       var g = ptr.col.querySelector(".sel-preview");
@@ -962,18 +1034,19 @@ body:not(.guarda) #week-wrap{display:none!important}
     var t = byId(ptr.id); if (!t) { ptr = null; return; }
     if (ptr.mode === "move") {
       var dur = ptr.orig.end - ptr.orig.start;
-      var col = colAtX(e.clientX) || colOf(t.day);
-      var st = snap(minuteAt(e.clientY, col) - ptr.offset);
+      var col = colAtX(cx) || colOf(t.day);
+      var st = snap(minuteAt(cy, col) - ptr.offset);
       st = Math.max(0, Math.min(DAY_END - Math.max(dur, SNAP), st));
       t.day = +col.dataset.day; t.start = st; t.end = st + dur;
     } else {
-      var en = snap(minuteAt(e.clientY, colOf(t.day)));
+      var en = snap(minuteAt(cy, colOf(t.day)) - ptr.offset + ptr.orig.end - ptr.orig.start);
       t.end = Math.max(t.start + SNAP, Math.min(DAY_END, en));
     }
     render();
-  });
+  }
 
   function endPointer(e, cancelled){
+    lascia();
     if (!ptr) return;
     var p = ptr; ptr = null;
     if (!p.canDrag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelled = true;
@@ -993,25 +1066,42 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (p.moved) {
       var mt = byId(p.id), alone = p.alt && linkedOthers(mt).length > 0;
       if (alone) mt.group = "";               // Alt + trascina: cambia solo questa, scollegata
-      else syncFrom(mt);
+      else syncFrom(mt, p.orig);
       commit();
       if (editingId === p.id) { fillTimes(); renderLinked(); renderScope(); }
       if (alone) showToast("Cambiata solo " + DAYS[mt.day] + ": ora è scollegata dagli altri giorni", null, []);
+      else spostata(p, mt);
     }
     else openEditor(p.id, false);
   }
   body.addEventListener("pointerup", function(e){ endPointer(e, false); });
 
+  /* dopo uno spostamento si dice dove vale; si annulla, o si tiene solo per quel giorno */
+  function spostata(p, t){
+    var prima = {}; p.prima.forEach(function(x){ prima[x.id] = x; });
+    var altri = linkedOthers(t).filter(function(x){ var o = prima[x.id]; return o && (o.start !== x.start || o.end !== x.end); });
+    showToast(titleOf(t) + " " + fmt(t.start) + (t.kind === "line" ? "" : "–" + fmt(t.end)) + (altri.length ? ", in " + (altri.length + 1) + " giorni" : ", " + DAYS[t.day]), null, []);
+    undoFn = function(){ state.tasks = p.prima; commit(); };
+    $("toast-undo").hidden = false;
+    if (altri.length) {
+      soloFn = function(){
+        altri.forEach(function(x){ var o = prima[x.id]; x.start = o.start; x.end = o.end; });
+        t.group = ""; commit(); showToast("Cambiata solo " + DAYS[t.day], null, []);
+      };
+      var m = $("toast-more"); m.textContent = "Solo " + DAYS[t.day].toLowerCase(); m.hidden = false;
+    }
+  }
+
   /* ---------- Tasto destro: elimina, con Annulla ---------- */
-  var undoTasks = null, moreIds = [], toastTimer = null;
+  var undoTasks = null, moreIds = [], toastTimer = null, undoFn = null, soloFn = null;
   function removeTasks(ids){
     var removed = state.tasks.filter(function(t){ return ids.indexOf(t.id) !== -1; });
     state.tasks = state.tasks.filter(function(t){ return ids.indexOf(t.id) === -1; });
     return removed;
   }
-  function hideToast(){ $("toast").hidden = true; undoTasks = null; moreIds = []; }
+  function hideToast(){ $("toast").hidden = true; undoTasks = null; moreIds = []; undoFn = soloFn = null; }
   function showToast(text, removed, more){
-    undoTasks = removed; moreIds = more || [];
+    undoTasks = removed; moreIds = more || []; undoFn = soloFn = null;
     $("toast-text").textContent = text;
     $("toast-undo").hidden = !(removed && removed.length);
     var m = $("toast-more");
@@ -1021,18 +1111,23 @@ body:not(.guarda) #week-wrap{display:none!important}
     clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
   }
   $("toast-undo").addEventListener("click", function(){
+    if (undoFn) { var f = undoFn; hideToast(); f(); return; }
     if (!undoTasks) return;
     var back = undoTasks; hideToast();
     state.tasks = state.tasks.concat(back); commit();
   });
   $("toast-more").addEventListener("click", function(){
+    if (soloFn) { var f = soloFn; hideToast(); f(); return; }
     if (!moreIds.length) return;
     var removed = removeTasks(moreIds), all = (undoTasks || []).concat(removed);
     commit();
     showToast("Eliminata in " + all.length + " giorni", all, []);
   });
   body.addEventListener("contextmenu", function(e){
-    var b = e.target.closest(".task, .mark"); if (!b || readOnly) return;
+    var b = e.target.closest(".task, .mark");
+    /* col dito questo e' il tener premuto: serve a spostare, non deve eliminare */
+    if (e.pointerType === "touch" || (ptr && tieniT)) { e.preventDefault(); return; }
+    if (!b || readOnly) return;
     e.preventDefault();
     var t = byId(b.dataset.id); if (!t) return;
     ptr = null; hideHover();
@@ -1068,22 +1163,31 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (!t || !t.group) return [];
     return state.tasks.filter(function(x){ return x !== t && x.group === t.group; });
   }
-  function syncFrom(t){
+  /* prima = com'era: un giorno che aveva gia' un orario, un nome o dei dettagli suoi se li tiene */
+  var base = null;
+  function syncFrom(t, prima){
+    prima = prima || base || t;
     linkedOthers(t).forEach(function(x){
       var doneById = {};
       x.checklist.forEach(function(c){ doneById[c.id] = c.done; });
-      x.title = t.title; x.notes = t.notes; x.cat = t.cat; x.start = t.start; x.end = t.end; x.kind = t.kind;
+      if (x.title === prima.title) x.title = t.title;
+      if (x.notes === prima.notes) x.notes = t.notes;
+      if (x.start === prima.start && x.end === prima.end && x.kind === prima.kind) { x.start = t.start; x.end = t.end; x.kind = t.kind; }
+      x.cat = t.cat;
       x.checklist = t.checklist.map(function(c){ return { id:c.id, text:c.text, done:!!doneById[c.id] }; });
     });
   }
-  function changed(){ syncFrom(current()); commit(); }
-  function changedSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(changed, 250); }
+  /* quello che si sta scrivendo si salva prima di chiudere: senza, un tocco veloce su Salva o Chiudi lo perdeva */
+  function subito(){ if (!typingTimer) return; clearTimeout(typingTimer); typingTimer = null; if (current()) changed(); else commit(); }
+  window.addEventListener("pagehide", subito);
+  function changed(){ var t = current(); if (!t) return; syncFrom(t); base = clone(t); commit(); }
+  function changedSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(subito, 250); }
   function renderLinked(){
     var t = current(), others = linkedOthers(t), box = $("f-linked");
     box.hidden = !others.length;
     if (!others.length) return;
     var days = others.map(function(x){ return x.day; }).sort().map(function(d){ return DAYS[d]; });
-    $("f-linked-text").textContent = "Collegata con " + days.join(", ") + ". Le modifiche a titolo, orari, categoria, dettagli e passi valgono per tutti i giorni. Per cambiare l'orario solo qui, sotto gli orari scegli «Solo questo giorno».";
+    $("f-linked-text").textContent = "Collegata con " + days.join(", ") + ". Le modifiche valgono per tutti; un giorno che ha già un orario o un testo diverso se lo tiene. Per cambiare l'orario solo qui, sotto gli orari scegli «Solo questo giorno».";
     var b = $("f-delete-all"); b.textContent = "Elimina in tutti i giorni (" + (others.length + 1) + ")"; b.classList.remove("armed");
     delAllArmed = false;
   }
@@ -1130,6 +1234,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     $("todos").hidden = id !== "todos";
   }
   function closeDrawers(){
+    subito();
     var t = current();
     var changed = false;
     if (t && copyDays.size) {
@@ -1158,12 +1263,12 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (!t || !P || !P.pasti) { field.hidden = true; return; }
     field.hidden = false;
     var line = t.kind === "line";
-    var meals = P.pasti().filter(function(m){ return !!m.linea === line; });
+    var meals = P.pasti().filter(function(m){ return m.linea == null || m.linea === line; });
     var auto = P.pastoDaNome ? P.pastoDaNome(t.title, t.start) : "";
     var cur = t.pasto || auto || "none";
     if (!meals.some(function(m){ return m.pasto === cur; })) cur = "none";
     box.replaceChildren();
-    [{ id:"none", name:"None" }].concat(meals.map(function(m){ return { id:m.pasto, name:m.pasto }; })).forEach(function(o){
+    [{ id:"none", name:"None" }].concat(meals.map(function(m){ return { id:m.pasto, name:m.nome || m.pasto }; })).forEach(function(o){
       var b = el("button"); b.type = "button"; b.dataset.pasto = o.id; b.textContent = o.name;
       b.setAttribute("aria-pressed", o.id === cur ? "true" : "false");
       box.append(b);
@@ -1208,7 +1313,7 @@ body:not(.guarda) #week-wrap{display:none!important}
 
   function openEditor(id, isNew){
     var t = byId(id); if (!t) return;
-    editingId = id; editingIsNew = isNew; copyDays = new Set(); delArmed = false;
+    editingId = id; base = clone(t); editingIsNew = isNew; copyDays = new Set(); delArmed = false;
     $("ed-heading").textContent = isNew ? (t.kind === "line" ? "Nuova linea" : "Nuova attività") : "Dettagli attività";
     $("f-title").value = t.title;
     $("f-notes").value = t.notes;
@@ -1225,7 +1330,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   }
 
   var typingTimer = null;
-  function commitSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(commit, 250); }
+  function commitSoon(){ clearTimeout(typingTimer); typingTimer = setTimeout(subito, 250); }
 
   $("f-title").addEventListener("input", function(){ var t = current(); if (!t) return; t.title = $("f-title").value.trim().slice(0, 80); renderDiet(); changedSoon(); });
   $("f-title").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("f-notes").focus(); } });
@@ -1336,7 +1441,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     renderCopy();
   });
 
-  $("ed-done").addEventListener("click", closeDrawers);
+  $("ed-done").addEventListener("click", function(){ var t = current(); if (document.activeElement) document.activeElement.blur(); closeDrawers(); if (t && P) showToast("Salvato: " + titleOf(t), null, []); });
   $("ed-close").addEventListener("click", closeDrawers);
   $("backdrop").addEventListener("click", closeDrawers);
   $("ed-delete").addEventListener("click", function(){
@@ -1654,7 +1759,8 @@ body:not(.guarda) #week-wrap{display:none!important}
         b.style.top = y(x.da) + "px"; b.style.height = h + "px";
         b.style.left = "calc(" + (l.col / l.cols * 100) + "% + 2px)";
         b.style.width = "calc(" + (100 / l.cols) + "% - 4px)";
-        if (posa) { b.dataset.k = d.k; b.dataset.g = x.gws; }
+        b.dataset.k = d.k; b.dataset.sid = x.sid;
+        if (posa) b.dataset.g = x.gws;
         var top = el("div", "wtop"), tt = el("span", "t-title"); tt.textContent = x.nome; top.append(tt);
         var cose = x.eventi.length + x.task.length;
         /* quante righe ci stanno: titolo in alto, poi una riga ogni 16px */
@@ -1687,7 +1793,7 @@ body:not(.guarda) #week-wrap{display:none!important}
         col.append(b);
       });
       d.sess.filter(function(x){ return x.linea; }).forEach(function(x){
-        var m = el("div", "mark k" + x.col); m.style.top = y(x.da) + "px"; m.style.cursor = "default";
+        var m = el("div", "mark k" + x.col); m.style.top = y(x.da) + "px"; m.dataset.k = d.k; m.dataset.sid = x.sid;
         var lab = el("span", "mark-label"), tm = el("b"), tx = el("span");
         tm.textContent = fmt(x.da); tx.textContent = x.nome; lab.append(tm, tx); m.append(lab);
         col.append(m);
@@ -1709,8 +1815,10 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (!P) return;
     var ts = e.target.closest("li.ts");
     if (ts) { P.apriTask(ts.dataset.id); return; }
-    var s = e.target.closest(".wses.posa");
-    if (s) P.aggiungi(s.dataset.k, +s.dataset.g);
+    var s = e.target.closest(".wses, .mark"); if (!s) return;
+    /* il + aggiunge una task; il blocco si apre per cambiarlo */
+    if (e.target.closest(".wpiu")) P.aggiungi(s.dataset.k, +s.dataset.g);
+    else if (P.modifica) P.modifica(s.dataset.k, s.dataset.sid);
   });
   wBody.addEventListener("keydown", function(e){
     if ((e.key === "Enter" || e.key === " ") && e.target.matches("li.ts")) { e.preventDefault(); P.apriTask(e.target.dataset.id); }

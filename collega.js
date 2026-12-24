@@ -38,6 +38,32 @@
     }
   }
 
+  /* ---- telefono e PC insieme ----
+     Se online c'e' una versione che qui non si e' ancora vista, si uniscono le due: vale chi ha cambiato quella cosa
+     rispetto all'ultima versione in comune; se l'hanno cambiata tutti e due, vale questo apparecchio. */
+  const BASE_KEY = 'gwork-base-v1', base = readStore(BASE_KEY), copia = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+  const ug = (a, b) => JSON.stringify(a) === JSON.stringify(b), ogg = x => !!x && typeof x === 'object' && !Array.isArray(x), conId = l => Array.isArray(l) && l.every(x => x && typeof x.id === 'string');
+  function unisci(b, io, loro) {
+    if (ug(io, loro) || ug(loro, b)) return io; if (ug(io, b)) return loro;
+    if (ogg(io) && ogg(loro)) { const o = {}; for (const k of new Set(Object.keys(io).concat(Object.keys(loro)))) { const v = unisci(ogg(b) ? b[k] : undefined, io[k], loro[k]); if (v !== undefined) o[k] = v; } return o; }
+    if (conId(io) && conId(loro) && io.length + loro.length) {
+      const m = l => new Map((conId(l) ? l : []).map(x => [x.id, x])), B = m(b), I = m(io), L = m(loro), out = [];
+      for (const id of new Set([...I.keys(), ...L.keys()])) { const v = unisci(B.get(id), I.get(id), L.get(id)); if (v !== undefined) out.push(v); }
+      return out;
+    }
+    return io;
+  }
+  const segnaBase = (n, d) => { base[n] = copia(d); if (n === 't') base.wk = copia(tstore.wkPub); try { localStorage.setItem(BASE_KEY, JSON.stringify(base)); } catch (e) { /* solo in memoria */ } };
+  const T = ['tasks', 'dieta', 'limiti', 'schede', 'routine', 'clienti'], soloT = d => { const o = {}; for (const k of T) if (d[k] != null) o[k] = d[k]; return copia(o); };
+  let mando = null;                /* quello che parte: diventa la versione in comune se arriva */
+  async function unisciTask() {
+    const x = await leggi('tasks.json'); if (!x || x.sha === tstore.sha) return;
+    const d = await x.apri(), u = unisci(base.t || {}, soloT(tstore), soloT({ tasks: (d.tasks || []).map(validTask).filter(Boolean), dieta: validDieta(d.dieta), limiti: validLimiti(d.limiti), schede: schedeDieta(d), routine: validRoutine(d.routine), clienti: validClienti(d.clienti) }));
+    const wl = WK.valida(wkDi(d)); if (!ug(wl, tstore.wkPub) && (!base.wk || ug(tstore.wkPub, base.wk))) { if (!wkDaPubblicare()) tstore.wk = copia(wl); tstore.wkPub = wl; }
+    Object.assign(tstore, u); if (u.clienti) applicaClienti(u.clienti); rememberSha(x.sha); settimanaCambiata(); prCache = {}; saveLocal(); tutto(); mando = soloT(tstore);
+  }
+  window.unisciOnline = unisciTask;   /* la chiama pushTasks, se nel frattempo ha scritto l'altro apparecchio */
+
   /* ---- la riga in alto: si vede solo se c'e' un guasto ---- */
   const riga = bt('gwko', '', () => vai('impostazioni')); riga.hidden = true;
   document.querySelector('.daybar').after(riga);
@@ -88,10 +114,16 @@
     if (manca()) { segna(manca()); return; }
     inCorso = true;
     try {
-      if (tstore.dirty) { await pushTasks(); if (salvaErr && salvaErr !== 'no network') throw Object.assign(new Error('task'), { stato: +(/\d+/.exec(salvaErr) || [])[0] || (/reject/.test(salvaErr) ? 401 : /permission/.test(salvaErr) ? 403 : 409) }); }
+      if (tstore.dirty) { await unisciTask(); mando = soloT(tstore); await pushTasks(); if (salvaErr && salvaErr !== 'no network') throw Object.assign(new Error('task'), { stato: +(/\d+/.exec(salvaErr) || [])[0] || (/reject/.test(salvaErr) ? 401 : /permission/.test(salvaErr) ? 403 : 409) }); if (!salvaErr) segnaBase('t', mando); }
       if (stato.dirty) {
-        const d = gw(), prima = JSON.stringify(d); stato.sha = await scriviSicuro('gw.json', d, stato.sha);
-        stato.dirty = JSON.stringify(gw()) !== prima; salvaStato();
+        let d, prima;
+        for (let giro = 0; ; giro++) {
+          const x = await leggi('gw.json'); if (x && x.sha !== stato.sha) { applica(unisci(base.g || {}, copia(gw()), await x.apri())); stato.sha = x.sha; tutto(); }
+          d = copia(gw()); prima = JSON.stringify(d);
+          try { stato.sha = await scrivi('gw.json', d, stato.sha); break; }
+          catch (e) { if ((e.stato !== 409 && e.stato !== 422) || giro > 2) throw e; await new Promise(ok => setTimeout(ok, 500 * (giro + 1))); }
+        }
+        stato.dirty = JSON.stringify(gw()) !== prima; salvaStato(); segnaBase('g', d);
       }
       const w = perWidget(), t = JSON.stringify(w);
       if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', { v: 1, q: Date.now(), giorni: w }, x && x.sha); widPrima = t; forza = false; }
@@ -134,12 +166,14 @@
     return (partito = (async () => {
       try {
         lettoOnline = false; await pullTasks();
+        if (lettoOnline && !tstore.dirty) segnaBase('t', soloT(tstore));
         if (!lettoOnline) { if (chiaveKo) throw new DOMException('', 'OperationError'); if (syncErr) throw Object.assign(new Error('x'), { stato: 401 }); return; }
         const x = await leggi('gw.json');
         /* si apre sempre: cosi' una chiave sbagliata si scopre prima di scrivere */
         const d = await (x || await leggi('tasks.json')).apri();
         if (x) { if (x.sha !== stato.sha && (!stato.dirty || !stato.sha)) { applica(d); stato.dirty = false; tutto(); } stato.sha = x.sha; salvaStato(); PV.mod.vera = 1; }
         else primaVolta();
+        if (x && !stato.dirty) segnaBase('g', d);
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
       finally { partito = null; }
@@ -161,6 +195,10 @@
   const rileggi = () => { const s = readStore(STATO_KEY); if ('sha' in s) Object.assign(stato, s); PV = normaPV(readStore(PVK)); checks = readStore(CHECKS_KEY); archivio = readStore(ARCHIVIO_KEY); mancate = readStore(MANCATE_KEY); prCache = {}; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(orologio); salva(); } else if (!inCorso) { rileggi(); tutto(); avvio(); } });
   window.addEventListener('online', avvio);
-  setInterval(() => { if (document.hidden) return; if (!pronto) avvio(); else { spunteWidget(); if (stato.dirty || tstore.dirty || fallito) programma(); } }, 60000);
+  /* il PC lasciato aperto rilegge quello che ha cambiato il telefono (e al contrario): se no, al primo tocco, ci
+     riscriveva sopra la routine vecchia. Non mentre si scrive o si ha qualcosa da salvare */
+  const riguarda = () => { const a = document.activeElement; if (!pronto || inCorso || tirando || stato.dirty || tstore.dirty || document.hidden || document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; avvio(); };
+  window.addEventListener('focus', riguarda);
+  setInterval(() => { if (document.hidden) return; if (!pronto) avvio(); else { if (stato.dirty || tstore.dirty || fallito) { spunteWidget(); programma(); } else riguarda(); } }, 60000);
   window.unisciEventi = caricaEventi; caricaEventi(); avvio();
 })();

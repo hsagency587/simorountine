@@ -430,6 +430,8 @@ function settimanaIniziale(giorni) {
    pinze: solo campi noti, nella forma attesa. Non una settimana: null. */
 /* I pasti della dieta a cui una sessione o una linea si puo' collegare, piu'
    «none»: scollegata. Senza una scelta, il nome decide (vedi tappeDaSettimana). */
+/* quelli aggiunti a mano hanno un id che comincia per «p-» */
+const pastoOk = p => PASTO_SCELTE.indexOf(p) >= 0 || /^p-\w+$/.test(p || '');
 const PASTO_SCELTE = ['Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'none'];
 
 function validWeek(w) {
@@ -457,7 +459,7 @@ function validWeek(w) {
       group: String(x.group || '').slice(0, 60)
     };
     if (typeof x.tid === 'string' && x.tid) o.tid = x.tid.slice(0, 60);
-    if (PASTO_SCELTE.indexOf(x.pasto) >= 0) o.pasto = x.pasto;   /* il pasto della dieta scelto a mano */
+    if (pastoOk(x.pasto)) o.pasto = x.pasto;   /* il pasto della dieta scelto a mano */
     o.g = linea || x.g === null ? null : Number.isInteger(x.g) && x.g >= 0 && x.g <= 23 ? x.g : undefined;
     /* un Libero rimasto senza numero (una settimana scritta dalla v36, che
        l'aveva perso) lo riprende: sul tempo libero le task si mettono */
@@ -525,7 +527,7 @@ function tappeDaSettimana(w, wd) {
     .sort((x, y) => x.da - y.da || (x.linea ? 0 : 1) - (y.linea ? 0 : 1));
   const visti = new Set(), pasti = new Set();
   /* i pasti scelti a mano hanno la precedenza su quelli letti dal nome */
-  for (const x of l) if (x.pasto && x.pasto !== 'none' && PASTO_SCELTE.indexOf(x.pasto) >= 0) pasti.add(x.pasto);
+  for (const x of l) if (x.pasto && x.pasto !== 'none' && pastoOk(x.pasto)) pasti.add(x.pasto);
   let nw = 0;
   return l.map(x => {
     const c = w.cats.find(v => v.id === x.cat) || null;
@@ -537,7 +539,7 @@ function tappeDaSettimana(w, wd) {
     if (x.linea) t.linea = true;
     /* la PM e' l'ultimo pasto della giornata: li' si legge quello che nella
        dieta sta alla voce dello snack del pomeriggio */
-    if (x.pasto && PASTO_SCELTE.indexOf(x.pasto) >= 0) {
+    if (x.pasto && pastoOk(x.pasto)) {
       /* scelto a mano nel pannello della sessione: «none» la scollega */
       if (x.pasto !== 'none') t.pasto = x.pasto;
     } else {
@@ -1147,7 +1149,7 @@ const yDi = m => (m - grigliaDa) / 60 * ORA_PX;
    nota scritta sulla sessione. */
 function infoDi(t) {
   if (!t.pasto || !mostra.d) return '';
-  const p = PASTI.find(v => v.pasto === t.pasto);
+  const p = tuttiPasti().find(v => v.pasto === t.pasto);
   return p ? (tstore.dieta[p.id] || '') : '';
 }
 
@@ -1989,6 +1991,11 @@ function validDieta(w) {
     const v = String(w[t.id] == null ? '' : w[t.id]).slice(0, 120).trim();
     if (v) out[t.id] = v;
   }
+  /* i pasti aggiunti a mano: nome e ora; cosa si mangia sta alla voce col loro id, come per gli altri */
+  const altri = (Array.isArray(w.altri) ? w.altri : []).filter(x => x && /^p-\w+$/.test(x.id)).slice(0, 12)
+    .map(x => ({ id: x.id, nome: String(x.nome || '').slice(0, 40).trim() || 'Pasto', da: Number.isInteger(x.da) && x.da >= 0 && x.da < 1440 ? x.da : null }));
+  if (altri.length) out.altri = altri;
+  for (const t of altri) { const v = String(w[t.id] == null ? '' : w[t.id]).slice(0, 120).trim(); if (v) out[t.id] = v; }
   return out;
 }
 
@@ -2034,6 +2041,17 @@ const PASTI = [
   { id: 'snack-pomeriggio', pasto: 'Afternoon snack', nome: 'PM', t: '21:00 | PM' },
   { id: 'cena',             pasto: 'Dinner',          t: '20:00 | Dinner' }
 ];
+
+/* tutti i pasti, con quelli aggiunti a mano al loro posto secondo l'ora */
+function tuttiPasti() {
+  const l = PASTI.slice(), m = t => { const h = t.t.split('|')[0].split(':'); return h[0] * 60 + +h[1]; };
+  for (const x of tstore.dieta.altri || []) {
+    const n = { id: x.id, pasto: x.id, nome: x.nome, da: x.da, mio: true, t: (x.da == null ? '' : oraDa(x.da)) + ' | ' + x.nome };
+    const i = x.da == null ? -1 : l.findIndex(t => t.t[0] !== ' ' && m(t) > x.da);
+    if (i < 0) l.push(n); else l.splice(i, 0, n);
+  }
+  return l;
+}
 
 /* Le modifiche della routine per un giorno: per ogni tappa l'orario, il nome
    nuovo e le sottotappe nuove. Quello che arriva mal fatto si butta: una
@@ -3155,7 +3173,7 @@ function paintD() {
   if (!modifica()) {
     const tab = el('div', 'tab tab-d');
     tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
-    for (const t of PASTI) {
+    for (const t of tuttiPasti()) {
       const i = r.findIndex(v => v.pasto === t.pasto);
       const ora = (i >= 0 ? r[i] : t).t.split('|')[0].trim();
       const v = tstore.dieta[t.id] || '';
@@ -3170,7 +3188,7 @@ function paintD() {
     /* in modifica la stessa tabella: la colonna "What" e' la casella */
     const tab = el('div', 'tab tab-d tab-d-mod');
     tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
-    for (const t of PASTI) {
+    for (const t of tuttiPasti()) {
       const i = r.findIndex(v => v.pasto === t.pasto);
       const tappa = i >= 0 ? r[i] : t;
       const ora = tappa.t.split('|')[0].trim();
@@ -4762,6 +4780,7 @@ async function pushTasks(opts) {
       }
       if (cur.ok) {
         const j = await cur.json();
+        if (window.unisciOnline) await window.unisciOnline();
         rememberSha(j.sha);
         let data = null;
         try { data = JSON.parse(await decifra(b64dec(j.content))); } catch (e) { /* si riprova comunque */ }
@@ -5036,7 +5055,7 @@ window.RoutineWeek = {
   fuoco: () => rtFuoco,
   /* I pasti della dieta, presi dalla dieta stessa: gli spuntini si collegano
      alle linee, gli altri pasti alle sessioni. */
-  pasti: () => PASTI.map(p => ({ pasto: p.pasto, linea: /snack/i.test(p.pasto) })),
+  pasti: () => tuttiPasti().map(p => ({ pasto: p.pasto, nome: p.mio ? p.nome : p.pasto, linea: p.mio ? null : /snack/i.test(p.pasto) })),
   pastoDaNome: (testo, da) => pastoDaNome(testo, da),
   chiudi: () => { const d = $('routineEd'); if (d && d.open) d.close(); },
   /* La vista Settimana dell'editor: i prossimi n giorni veri, da oggi, con le

@@ -9,11 +9,16 @@ function normaPV(p) {
   for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'evst', 'chiusi', 'ordine', 'dal', 'auto']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
+  /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
+     `giovedi` le date in cui vale. La prima e' stata il giovedi' con Wing Chun, senza terza sessione */
+  if (!p.ver) {
+    p.ver = { 4: { nome: 'Wing Chun' } };
+    if (!p.mod.vera && p.gioWC.some(x => x.tid === 's3')) { p.gioWC = p.gioWC.filter(x => x.tid !== 's3'); for (const x of p.gioWC) if (x.tid === 's2') x.a = 1050; }
+  }
+  for (const x of p.gioWC) if (!Number.isInteger(x.day)) x.day = 4;
   return p;
 }
 let PV = normaPV(readStore(PVK));
-/* giovedi' con Wing Chun: niente terza sessione, la seconda arriva alle 17:30 e la merenda sta in mezzo */
-if (PV.gioWC.some(x => x.tid === 's3')) { PV.gioWC = PV.gioWC.filter(x => x.tid !== 's3'); for (const x of PV.gioWC) if (x.tid === 's2') x.a = 1050; writeStore(PVK, PV); }
 const salvaPV = () => { writeStore(PVK, PV); prCache = {}; };
 const foto = () => JSON.stringify({ t: tstore, c: checks, p: PV, a: archivio, m: mancate });
 const salvaArch = () => { writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate); };
@@ -51,7 +56,7 @@ function bt(cls, txt, fn, ic, lab) {
 
 /* ------------------------------------------------- la routine di una data --- */
 let prCache = {};
-const haWC = k => new Date(k + 'T00:00:00').getDay() === 4 && !!PV.giovedi[k];
+const haWC = k => !!PV.ver[new Date(k + 'T00:00:00').getDay()] && !!PV.giovedi[k], seconda = wd => PV.gioWC.filter(x => x.day === wd);
 function reportClienti(k) {
   const n = Math.round((new Date(k + 'T12:00:00') - new Date('2026-12-25T12:00:00')) / 86400000);
   return n >= 0 && n % 14 === 0;
@@ -61,7 +66,7 @@ routineFor = function (k) {
   if (prCache.w !== w) prCache = { w: w, g: {} };
   if (prCache.g[k]) return prCache.g[k];
   const wd = new Date(k + 'T00:00:00').getDay(), d = PV.date[k] || {};
-  let l = (haWC(k) ? PV.gioWC : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && !(k < PV.dal[x.tid || x.id]))   /* PV.dal: un punto nuovo non tocca i giorni prima */
+  let l = (haWC(k) ? seconda(wd) : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && !(k < PV.dal[x.tid || x.id]))   /* PV.dal: un punto nuovo non tocca i giorni prima */
     .map(x => Object.assign({}, x, (d.cam || {})[x.tid || x.id]));
   l = l.concat((d.agg || []).map(x => Object.assign({ day: wd, cat: '', nota: '' }, x, { day: wd })));
   if (reportClienti(k)) for (const x of l) if (x.tid === 'golden') x.nota = ['Report per i clienti', x.nota].filter(Boolean).join('\n');
@@ -81,10 +86,11 @@ function workoutQui(k, t) {
 /* Lo stesso con la dieta («Mostra nella giornata»): al posto di «Pranzo» si legge cosa si mangia. */
 const visto = (k, t) => (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
 schedaDi = (t, k) => (t.slot != null && mostra.w && t.id !== 'wc' ? workoutQui(k || viewKey, t) : '');
-/* il si' o no del giovedi': senza terza sessione, le sue task passano alla seconda */
+/* quale versione vale quel giorno. Se manca una sessione, le sue task passano a quella prima */
 function giovediWC(k, si) {
   PV.giovedi[k] = si; prCache = {};
-  if (si) for (const x of tstore.tasks) if (x.giorno === k && gwsDi(x.gws).indexOf(2) >= 0) x.gws = [1];
+  const c = routineFor(k).map(t => t.gws).filter(g => g != null).sort((a, b) => a - b);
+  if (si && c.length) for (const x of tstore.tasks) if (x.giorno === k && !x.evento && gwsDi(x.gws).some(g => c.indexOf(g) < 0)) x.gws = [...new Set(gwsDi(x.gws).map(g => c.indexOf(g) >= 0 ? g : c.filter(y => y < g).pop() ?? c[0]))];
 }
 tappaState = (t, c) => ({ total: 1, done: c[t.id] ? 1 : 0 });
 /* Ora i giorni passati si leggono dalle spunte; un evento sta solo sotto il punto in cui comincia. */
@@ -204,9 +210,9 @@ function tastini(k, t) {
     salvaPV(); tutto();
   });
 }
-/* la domanda del giovedi' */
+/* la domanda dei giorni con due versioni */
 function chiediWC(k, cls) {
-  const a = el(cls === 'li' ? 'li' : 'div', 'avviso'); a.appendChild(el('span', null, 'Wing Chun giovedì?'));
+  const a = el(cls === 'li' ? 'li' : 'div', 'avviso'); a.appendChild(el('span', null, PV.ver[wdDi(k)].nome + ' ' + ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][wdDi(k)] + '?'));
   for (const [n, v] of [['Sì', true], ['No', false]]) a.appendChild(bt('pb' + (haWC(k) === v ? ' si' : ''), n, () => { giovediWC(k, v); saveLocal(); salvaPV(); tutto(); }));
   return a;
 }
@@ -217,7 +223,75 @@ function modoFissa(on, v) {
   fissa = on; vista = on && v === 'week' ? 'week' : 'day'; document.body.classList.toggle('fissa', on); chiudiTutto();
   $('list').style.height = ''; render(); paintVista(); window.scrollTo(0, 0); if (vista === 'day') vaiAdesso();
 }
-misuraSett = () => { const f = $('settFrame'); if (f) f.style.height = Math.max(240, innerHeight - $('top').offsetHeight - $('pnav').offsetHeight) + 'px'; };
+const suPC = matchMedia('(min-width:1000px)');   /* sul PC la barra sta a sinistra, non in fondo */
+misuraSett = () => { const f = $('settFrame'); if (f) f.style.height = Math.max(240, innerHeight - $('top').offsetHeight - (suPC.matches ? 0 : $('pnav').offsetHeight)) + 'px'; };
+/* dalla vista fissa si apre l'editor su quel blocco, nella versione di quel giorno */
+let vedeDopo = null;
+function modificaFisso(k, sid) {
+  const wd = wdDi(k), due = haWC(k), x = (due ? seconda(wd) : settimana().sess).find(v => v.id === sid);
+  if (!x) { modoFissa(false); view = new Date(k + 'T00:00:00'); viewKey = k; render(); return cambia('modifica'); }
+  vedeDopo = due ? { [wd]: true } : null; apriRoutine({ day: x.day, sid: sid });
+}
+window.RoutineWeek.modifica = modificaFisso;
+/* L'editor e' la settimana base: la checklist la segue dove non e' stata toccata a mano (PV.date resta com'e').
+   Un giorno puo' avere due versioni; `vede` dice quale si sta guardando. Un cambio fatto su piu' giorni collegati passa
+   anche alla seconda versione, dove era uguale; quello che si cambia guardando la seconda versione resta li'. */
+{ const RW = window.RoutineWeek, _metti = RW.set, copia = x => JSON.parse(JSON.stringify(x)), CAMPI = ['t', 'da', 'a', 'nota', 'cat', 'linea', 'pasto']; let vede = {};
+  const ug = (x, y, n) => (x[n] || '') === (y[n] || ''), inB = x => !!vede[x.day] && !!PV.ver[x.day];
+  const vista7 = () => { const w = copia(settimana()); w.sess = w.sess.filter(x => !inB(x)).concat(copia(PV.gioWC.filter(inB))); return w; };
+  const leg = (x, y) => idS(x) === idS(y) || (!!x.group && x.group === y.group), conta = (l, o) => new Set(l.filter(x => leg(x, o)).map(x => x.day)).size;
+  const fatto = () => { prCache = {}; salvaPV(); touch(); tutto(); };
+  RW.inizio = () => { vede = vedeDopo || {}; vedeDopo = null; };
+  RW.get = () => { const w = vista7(); for (const x of w.sess) if (inB(x)) x.group = ''; return w; };   /* nella seconda versione niente e' collegato agli altri giorni */
+  RW.versioni = () => { const o = {}; for (const d in PV.ver) o[d] = { nome: PV.ver[d].nome, vede: !!vede[d] }; return o; };
+  RW.guarda = (d, b) => { vede[d] = b; };
+  RW.creaV = d => { PV.ver[d] = { nome: 'Versione 2' }; PV.gioWC = PV.gioWC.filter(x => x.day !== d).concat(settimana().sess.filter(x => x.day === d).map(x => Object.assign(copia(x), { id: newId(), tid: idS(x) }))); for (const k in PV.giovedi) if (wdDi(k) === d) delete PV.giovedi[k]; vede[d] = true; fatto(); };
+  RW.nomeV = (d, n) => { if (PV.ver[d]) { PV.ver[d].nome = String(n).trim().slice(0, 24) || 'Versione 2'; fatto(); } };
+  RW.togliV = d => { const p = copia([PV.ver, PV.gioWC, PV.giovedi]); delete PV.ver[d]; PV.gioWC = PV.gioWC.filter(x => x.day !== d); vede[d] = false; fatto(); return () => { [PV.ver, PV.gioWC, PV.giovedi] = p; vede[d] = true; fatto(); }; };
+  RW.set = w => {
+    const v = validWeek(w); if (!v) return;
+    const era = vista7().sess, prima = new Map(era.map(x => [x.id, x])), nasc = x => !!PV.ver[x.day];
+    let altro = copia(settimana().sess.filter(inB).concat(PV.gioWC.filter(x => !inB(x))));      /* le versioni che non si vedono */
+    const cambi = [], nuovi = new Map();
+    for (const x of v.sess) {
+      const o = prima.get(x.id), id = idS(x); if (o && inB(x) && !x.group) x.group = o.group;
+      if (!o) { PV.dal[id] = PV.dal[id] || oggiK(); if (x.group) nuovi.set(x.group, (nuovi.get(x.group) || []).concat(x)); continue; }
+      if (x.day !== o.day) continue; const d = CAMPI.filter(n => !ug(x, o, n)); if (d.length) if (!inB(x)) cambi.push({ x: x, o: o, d: d });
+    }
+    for (const c of cambi) {
+      if (new Set(cambi.filter(y => leg(y.o, c.o)).map(y => y.x.day)).size < 2) continue; const ore = c.d.indexOf('da') >= 0 || c.d.indexOf('a') >= 0;
+      for (const y of altro) if (y.day === c.x.day && leg(y, c.o)) { if (ore && y.da === c.o.da && y.a === c.o.a) { y.da = c.x.da; y.a = c.x.a; } for (const n of c.d) if (n !== 'da' && n !== 'a' && ug(y, c.o, n)) y[n] = c.x[n]; }
+    }
+    for (const l of nuovi.values()) if (new Set(l.map(x => x.day)).size > 1) for (const x of l) if (nasc(x) && !altro.some(y => y.day === x.day && y.group === x.group)) altro.push(Object.assign(copia(x), { id: newId(), tid: idS(x) }));
+    for (const o of era) if (conta(era, o) > 1 && !conta(v.sess, o)) altro = altro.filter(y => !leg(y, o));
+    const A = v.sess.filter(x => !inB(x)), ids = new Set(A.map(x => x.id)), B = v.sess.filter(inB);
+    PV.gioWC = B.concat(altro.filter(x => !inB(x))); for (const y of altro.filter(inB)) { if (ids.has(y.id)) y.id = newId(); A.push(y); }
+    v.sess = A; salvaPV(); _metti(v);
+  };
+}
+/* la dieta: un pasto in piu', con nome e ora, e si toglie */
+{ const _paintD = paintD, altri = () => (tstore.dieta.altri = tstore.dieta.altri || []);
+  const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
+  paintD = function () {
+    _paintD(); const tab = $('wlist').querySelector('.tab-d'); if (!tab) return;
+    if (modifica()) for (const x of altri()) {
+      const what = tab.querySelector('[data-pasto="' + x.id + '"]'); if (!what) continue; const riga = what.closest('.tabr'), [a, b] = riga.children, dur = a.querySelector('.ddur');
+      const n = el('input', 'wcampo pnn'); n.value = x.nome; n.maxLength = 40; n.setAttribute('aria-label', 'Nome del pasto'); n.addEventListener('change', () => { x.nome = n.value.trim() || 'Pasto'; dopo(); });
+      a.textContent = ''; a.classList.add('tabc-campo'); a.appendChild(n); if (dur) dur.remove();
+      if (!routineFor(oggiK()).some(t => t.pasto === x.id)) { const o = el('input', 'wcampo pno'); o.inputMode = 'numeric'; o.placeholder = '--:--'; o.maxLength = 5; o.value = x.da == null ? '' : oraDa(x.da); o.setAttribute('aria-label', 'Ora del pasto'); o.addEventListener('change', () => { x.da = minV(o.value); o.value = x.da == null ? '' : oraDa(x.da); dopo(); }); b.textContent = ''; b.classList.add('tabc-campo'); b.appendChild(o); }
+      what.after(bt('tk pvia', '×', () => {
+        const f = [JSON.stringify(tstore.dieta), JSON.stringify(settimana()), JSON.stringify(PV.gioWC)]; tstore.dieta.altri = altri().filter(y => y !== x); delete tstore.dieta[x.id];
+        for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === x.id) delete y.pasto; salvaPV(); dopo(); paintD();
+        mostraUndo('Tolto ' + x.nome, () => { tstore.dieta = JSON.parse(f[0]); tstore.routine.week = JSON.parse(f[1]); PV.gioWC = JSON.parse(f[2]); salvaPV(); dopo(); paintD(); }); $('undo').querySelector('.undob').textContent = 'Annulla';
+      }, null, 'Togli ' + x.nome));
+    }
+    tab.after(bt('piupasto', '+ Pasto', () => {
+      const x = { id: 'p-' + newId(), nome: 'Pasto', da: null }; altri().push(x); if (!modifica()) $('wMod').click(); dopo(); paintD();
+      const n = $('wlist').querySelector('[data-pasto="' + x.id + '"]').closest('.tabr').querySelector('.pnn'); n.focus(); n.select();
+    }));
+  };
+}
+{ const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
 render = function () {
   if (fissa) { _render(); paintNav(); return; }
   const t0 = oggiK();
@@ -227,7 +301,7 @@ render = function () {
   list.className = 'list cal'; list.textContent = ''; rows = [];
   const wd = new Date(k + 'T00:00:00').getDay();
   if (reportClienti(k)) { const a = el('li', 'avviso'); a.appendChild(el('span', null, 'Giorno del report ai clienti')); list.appendChild(a); }
-  if (wd === 4) list.appendChild(chiediWC(k, 'li'));
+  if (PV.ver[wd]) list.appendChild(chiediWC(k, 'li'));
   l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
     const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
@@ -583,7 +657,7 @@ const PAGINE = {
   domani() {
     const k = kPiu(oggiK(), 1), c = foglio('Task per domani', null, bt('tk grandino', '', () => apriVoce({ tipo: 'domani' }), 'mic', 'Detta le task per domani'));
     const n = contoG(k); c.appendChild(numeri([[n.task, 'task'], [n.a, 'importanti (A)'], [n.ev, n.ev === 1 ? 'incontro' : 'incontri']]));
-    c.appendChild(el('p', 'nt', lungo(k))); if (new Date(k + 'T00:00:00').getDay() === 4) c.appendChild(chiediWC(k));
+    c.appendChild(el('p', 'nt', lungo(k))); if (PV.ver[wdDi(k)]) c.appendChild(chiediWC(k));
     c.appendChild(sessGiorno(k));
   },
   settimana() { const c = foglio('La settimana', null, bt('tk grandino', '', () => apriVoce({ tipo: 'settimana' }), 'mic', 'Detta la settimana')); griglia(c); },
@@ -686,7 +760,7 @@ function griglia(c) {
     for (let g = 0; g < 4; g++) { const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length; r.appendChild(el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : ''), i < 0 ? '' : n ? String(n) : '·')); }
     z.appendChild(r);
     for (const e of ev) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
-    if (settAperto === k) { const d = el('div', 'gap'); if (new Date(k + 'T00:00:00').getDay() === 4) d.appendChild(chiediWC(k)); d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
+    if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) d.appendChild(chiediWC(k)); d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
   });
   c.appendChild(z); 
 }
@@ -785,7 +859,7 @@ function disSotto() {
 const quale = k => { const v = PV.mod.vale; return v === 'd' || v === 'f' ? v : 'g'; };
 const idS = x => x.tid || x.id, wdDi = k => new Date(k + 'T00:00:00').getDay();
 /* le sessioni scritte nella settimana che un cambio deve toccare; nessuna = il punto esiste solo in quel giorno */
-const bersagli = (k, id, v) => v === 'g' ? [] : v === 'f' ? fissi(id) : (haWC(k) ? PV.gioWC : settimanaDaScrivere().sess.filter(x => x.day === wdDi(k))).filter(x => idS(x) === id);
+const bersagli = (k, id, v) => v === 'g' ? [] : v === 'f' ? fissi(id) : (haWC(k) ? seconda(wdDi(k)) : settimanaDaScrivere().sess.filter(x => x.day === wdDi(k))).filter(x => idS(x) === id);
 const suoCam = (k, id) => ((PV.date[k] || {}).cam || {})[id];
 function cambiaV(k, id, c, v) {
   const l = bersagli(k, id, v); if (!l.length) return cambiaPunto(k, id, c, false);
@@ -798,7 +872,7 @@ function cambiaRighe(k, id, fn, v) {
 }
 function togliV(k, id, v) {
   const l = bersagli(k, id, v); if (!l.length) return togliPunto(k, id, false); if (v === 'f') return togliPunto(k, id, true);
-  if (haWC(k)) PV.gioWC = PV.gioWC.filter(x => idS(x) !== id); else { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => l.indexOf(x) < 0); }
+  if (haWC(k)) PV.gioWC = PV.gioWC.filter(x => x.day !== wdDi(k) || idS(x) !== id); else { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => l.indexOf(x) < 0); }
 }
 /* sposta un punto subito dopo un altro: quelli in mezzo scorrono, ognuno tiene la sua durata */
 function scorri(l, id, dopo) {
@@ -815,13 +889,13 @@ function scorri(l, id, dopo) {
 }
 function spostaPunto(k, id, dopo, v) {
   if (!bersagli(k, id, v).length) { const r = routineFor(k); for (const o of scorri(r.map((t, i) => ({ id: t.id, da: t.da, a: fineTappa(r, i), linea: t.linea })), id, dopo)) cambiaPunto(k, o.x.id, { da: o.da, a: o.a }, false); return; }
-  const w = settimanaDaScrivere().sess, gg = v === 'f' ? [0, 1, 2, 3, 4, 5, 6].map(g => w.filter(x => x.day === g)).concat([PV.gioWC]) : [haWC(k) ? PV.gioWC : w.filter(x => x.day === wdDi(k))];
+  const w = settimanaDaScrivere().sess, gg = v === 'f' ? [0, 1, 2, 3, 4, 5, 6].map(g => w.filter(x => x.day === g)).concat(Object.keys(PV.ver).map(g => seconda(+g))) : [haWC(k) ? seconda(wdDi(k)) : w.filter(x => x.day === wdDi(k))];
   for (const g of gg) for (const o of scorri(g.map(x => ({ id: idS(x), da: x.da, a: x.a, linea: x.linea, x: x })), id, dopo)) { o.x.x.da = o.da; o.x.x.a = o.a; const q = suoCam(k, o.x.id); if (q) { delete q.da; delete q.a; } }
 }
 function nuovoPunto(k, t, da, a, v) {
   const n = { da: da, a: a || da, t: t, g: null, linea: !a, nota: '' }; if (v === 'g') { const d = diData(k); (d.agg = d.agg || []).push(Object.assign({ id: newId() }, n)); return; }
   const w = settimanaDaScrivere(), tid = newId(); PV.dal[tid] = oggiK(); const uno = g => Object.assign({ id: tid + '~' + g, tid: tid, day: g, cat: '', group: '' }, n);
-  if (v === 'd' && haWC(k)) PV.gioWC.push(uno(4)); else { for (const g of v === 'f' ? [0, 1, 2, 3, 4, 5, 6] : [wdDi(k)]) w.sess.push(uno(g)); if (v === 'f') PV.gioWC.push(uno(4)); }
+  if (v === 'd' && haWC(k)) PV.gioWC.push(uno(wdDi(k))); else { for (const g of v === 'f' ? [0, 1, 2, 3, 4, 5, 6] : [wdDi(k)]) w.sess.push(uno(g)); if (v === 'f') for (const g in PV.ver) PV.gioWC.push(uno(+g)); }
 }
 /* salva; con «zitto» non ridisegna l'editor, cosi' non si perde il tocco dopo una scritta */
 function salvaEd(zitto) {
@@ -1143,7 +1217,7 @@ function azCambio(txt, k, detto, frase, fn) {
 const diData = k => PV.date[k] = PV.date[k] || {};
 const fissi = id => settimanaDaScrivere().sess.concat(PV.gioWC).filter(x => (x.tid || x.id) === id);
 function togliPunto(k, id, f) {
-  if (f) { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => (x.tid || x.id) !== id); PV.gioWC = PV.gioWC.filter(x => x.tid !== id); return; }
+  if (f) { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => (x.tid || x.id) !== id); PV.gioWC = PV.gioWC.filter(x => idS(x) !== id); return; }
   const d = diData(k); if ((d.agg || []).some(x => x.id === id)) d.agg = d.agg.filter(x => x.id !== id); else (d.via = d.via || []).push(id);
 }
 function cambiaPunto(k, id, c, f) {
@@ -1170,7 +1244,7 @@ function capisci(frase, ctx) {
     const cosa = frase, k = kD || oggiK(), c = s.replace(VERBO, ''), P = puntiIn(c, k), ore = oreIn(c); let m;
     if (!c) continue;
     /* giovedi': wing chun si' o no */
-    if (/wing\s*ch[uo]n/i.test(c) && new Date(k + 'T00:00:00').getDay() === 4 && !/^(sposta|aggiungi)/i.test(c)) {
+    if (/wing\s*ch[uo]n/i.test(c) && new Date(k + 'T00:00:00').getDay() === 4 && PV.ver[4] && !/^(sposta|aggiungi)/i.test(c)) {
       const si = !/\b(non|no|niente|senza|togli|elimina|salta)\b/i.test(c);
       out.push({ txt: lungo(k) + ': ' + (si ? 'con' : 'senza') + ' Wing Chun', fai: () => giovediWC(k, si) }); continue;
     }
@@ -1242,7 +1316,7 @@ function capisci(frase, ctx) {
     if ((m = /^(?:aggiungi|inserisci|metti)\s+(?:un )?(?:nuovo )?punto\s+(.+)/i.exec(c))) {
       const t = pul(ore ? m[1].replace(ore.m, '') : m[1]); if (!ore) { out.push(ko('Il punto «' + t + '»: a che ora?')); continue; }
       out.push(azCambio('Nuovo punto: ' + t + ', ' + oraDa(ore.da), k, detto, cosa, f => { const x = { id: newId(), da: ore.da, a: ore.a || ore.da + 30, t: t, g: null, linea: false };
-        if (f) { const w = settimanaDaScrivere(); for (let d = 0; d < 7; d++) w.sess.push(Object.assign({}, x, { id: x.id + '~' + d, tid: x.id, day: d, cat: '', nota: '', group: 'g-' + x.id })); PV.gioWC.push(Object.assign({}, x, { tid: x.id, day: 4, cat: '', nota: '' })); }
+        if (f) { const w = settimanaDaScrivere(); for (let d = 0; d < 7; d++) w.sess.push(Object.assign({}, x, { id: x.id + '~' + d, tid: x.id, day: d, cat: '', nota: '', group: 'g-' + x.id })); for (const g in PV.ver) PV.gioWC.push(Object.assign({}, x, { id: x.id + '~v' + g, tid: x.id, day: +g, cat: '', nota: '' })); }
         else { const d = diData(k); (d.agg = d.agg || []).push(x); } })); continue;
     }
     if (rou && (/^(aggiungi|inserisci|metti)/i.test(c) || (rou.i === 0 && c[rou.f] === ':'))) {
