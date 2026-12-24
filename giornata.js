@@ -78,16 +78,21 @@ const lavoro = t => t.gws != null;
 const allena = t => t.slot != null || t.id === 'wc';
 /* dove si puo' dettare il resoconto: sessioni, workout e i punti con le loro righe (le routine) */
 const conRap = t => lavoro(t) || allena(t) || !!t.nota;
+/* MED (Minimum Effective Dose): quando manca il tempo o si e' stanchi prende il posto del workout, solo per quel giorno.
+   PV.med[giorno][0] il primo workout, [1] il secondo. Sono solo nomi: non hanno esercizi loro. */
+const MED = [[['No time', ['Roll', 'Fast walk']]], [['No time', ['Turkish Get Up']], ['Tired', ['Specific Roll + Basic 7 + Stretch']]]];
+const medDi = (k, slot) => (slot != null && ((PV.med || {})[k] || {})[slot ? 1 : 0]) || '';
 /* Il workout di quel punto. Senza Wing Chun, il giovedi' non prende il nome «Wing chun» dal piano. */
 function workoutQui(k, t) {
-  const n = t.slot != null ? workoutDi(k, t.slot) || '' : '';
+  const med = medDi(k, t.slot); if (med) return med;
+  const w0 = PV.mod.wkPrima, n = t.slot != null ? (w0 && k < w0.al ? WK.workoutDi(w0, k, t.slot) : workoutDi(k, t.slot)) || '' : '';   /* i giorni prima della settimana nuova tengono i nomi di allora */
   /* un nome scritto da lui nell'editor vale piu' di quello del piano */
   return (/wing\s*chun/i.test(n) && t.id !== 'wc') || !/^((primo|secondo|terzo|first|second)\s+)?(workout|allenamento)( \d)?$/i.test(nomeTappa(t).trim()) ? '' : n;
 }
 /* Con la spunta accesa («Nome del workout nella giornata») il punto si chiama come il workout. */
 /* Lo stesso con la dieta («Mostra nella giornata»): al posto di «Pranzo» si legge cosa si mangia. */
-const visto = (k, t) => (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
-schedaDi = (t, k) => (t.slot != null && mostra.w && t.id !== 'wc' ? workoutQui(k || viewKey, t) : '');
+const visto = (k, t) => medDi(k, t.slot) || (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
+schedaDi = (t, k) => medDi(k || viewKey, t.slot) || (t.slot != null && mostra.w && t.id !== 'wc' ? workoutQui(k || viewKey, t) : '');
 /* quale versione vale quel giorno. Se manca una sessione, le sue task passano a quella prima */
 function giovediWC(k, si) {
   PV.giovedi[k] = si; prCache = {};
@@ -306,26 +311,37 @@ function allineaSeconda(prima) {
     v.sess = A; salvaPV(); _metti(v);
   };
 }
-/* la dieta: un pasto in piu', con nome e ora, e si toglie */
-{ const _paintD = paintD, altri = () => (tstore.dieta.altri = tstore.dieta.altri || []);
+/* la dieta: la tabella dei pasti e' come Supplements e Info: titolo e «edit» nella testata, i campi nello stesso
+   riquadro, e solo li' si aggiunge o si toglie un pasto. Se ne modifica una alla volta. */
+{ const _paintD = paintD, _switch = paintSwitch, _apre = openW, _tab = setTab, altri = () => (tstore.dieta.altri = tstore.dieta.altri || []);
   const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
+  const smette = () => { if (mostra.md) { mostra.md = false; salvaMostra(); } };
+  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) smette(); _apre(on); };
+  setTab = function (t) { smette(); _tab(t); };
+  paintSwitch = function () { _switch(); $('wMod').style.display = wTab === 'd' ? 'none' : ''; };
+  const campo = (cls, v, nome, max, fn) => { const n = el('input', 'wcampo ' + cls); n.type = 'text'; n.value = v; n.maxLength = max; n.setAttribute('aria-label', nome); if (fn) n.addEventListener('change', () => fn(n)); return n; };
   paintD = function () {
-    _paintD(); const tab = $('wlist').querySelector('.tab-d'); if (!tab) return;
-    if (modifica()) for (const x of altri()) {
-      const what = tab.querySelector('[data-pasto="' + x.id + '"]'); if (!what) continue; const riga = what.closest('.tabr'), [a, b] = riga.children, dur = a.querySelector('.ddur');
-      const n = el('input', 'wcampo pnn'); n.value = x.nome; n.maxLength = 40; n.setAttribute('aria-label', 'Nome del pasto'); n.addEventListener('change', () => { x.nome = n.value.trim() || 'Pasto'; dopo(); });
-      a.textContent = ''; a.classList.add('tabc-campo'); a.appendChild(n); if (dur) dur.remove();
-      if (!routineFor(oggiK()).some(t => t.pasto === x.id)) { const o = el('input', 'wcampo pno'); o.inputMode = 'numeric'; o.placeholder = '--:--'; o.maxLength = 5; o.value = x.da == null ? '' : oraDa(x.da); o.setAttribute('aria-label', 'Ora del pasto'); o.addEventListener('change', () => { x.da = minV(o.value); o.value = x.da == null ? '' : oraDa(x.da); dopo(); }); b.textContent = ''; b.classList.add('tabc-campo'); b.appendChild(o); }
-      what.after(bt('tk pvia', '×', () => {
+    if (scheda) smette(); _paintD(); const tab = $('wlist').querySelector('.tab-d'), mod = modifica(); if (!tab) return;
+    const capo = tabScheda('Meals', { es: [], rec: '' }, bt('schbtn', mod ? 'done' : 'edit', () => { mostra.md = !mod; if (!mod) scheda = null; salvaMostra(); paintW(); }, null, mod ? 'Fine: pasti' : 'Modifica i pasti')).firstChild;
+    if (!mod) { tab.firstChild.replaceWith(capo); return; }
+    const box = el('div', 'schapri mangia'), t0 = el('div', 'tab tab-i'), r = routineFor(oggiK()); t0.appendChild(capo); box.appendChild(t0);
+    for (const t of tuttiPasti()) {
+      const x = t.mio && altri().find(y => y.id === t.id), qui = r.find(v => v.pasto === t.pasto), ora = (qui || t).t.split('|')[0].trim(), nome = t.nome || t.pasto.split(' ')[0], riga = el('div', 'wrow');
+      riga.appendChild(x ? campo('pnn', x.nome, 'Nome del pasto', 40, n => { x.nome = n.value.trim() || 'Pasto'; dopo(); }) : el('span', 'pfn', nome));
+      if (x && !qui) { const o = campo('pno', x.da == null ? '' : oraDa(x.da), 'Ora del pasto', 5, o => { x.da = minV(o.value); o.value = x.da == null ? '' : oraDa(x.da); dopo(); }); o.inputMode = 'numeric'; o.placeholder = '--:--'; riga.appendChild(o); } else riga.appendChild(el('span', 'pfo', ora));
+      const w = campo('pnw', tstore.dieta[t.id] || '', nome + ': cosa mangi', 120); w.dataset.pasto = t.id; w.placeholder = 'what'; riga.appendChild(w);
+      if (x) riga.appendChild(bt('schx pvia', '×', () => {
         const f = [JSON.stringify(tstore.dieta), JSON.stringify(settimana()), JSON.stringify(PV.gioWC)]; tstore.dieta.altri = altri().filter(y => y !== x); delete tstore.dieta[x.id];
         for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === x.id) delete y.pasto; salvaPV(); dopo(); paintD();
         mostraUndo('Tolto ' + x.nome, () => { tstore.dieta = JSON.parse(f[0]); tstore.routine.week = JSON.parse(f[1]); PV.gioWC = JSON.parse(f[2]); salvaPV(); dopo(); paintD(); }); $('undo').querySelector('.undob').textContent = 'Annulla';
-      }, null, 'Togli ' + x.nome));
+      }, null, 'Togli ' + x.nome)); else if (altri().length) riga.appendChild(el('span', 'pfx'));
+      box.appendChild(riga);
     }
-    tab.after(bt('piupasto', '+ Pasto', () => {
-      const x = { id: 'p-' + newId(), nome: 'Pasto', da: null }; altri().push(x); if (!modifica()) $('wMod').click(); dopo(); paintD();
-      const n = $('wlist').querySelector('[data-pasto="' + x.id + '"]').closest('.tabr').querySelector('.pnn'); n.focus(); n.select();
+    box.appendChild(bt('lpiu', '+  Add a meal', () => {
+      const x = { id: 'p-' + newId(), nome: 'Pasto', da: null }; altri().push(x); dopo(); paintD();
+      const n = $('wlist').querySelector('[data-pasto="' + x.id + '"]').closest('.wrow').querySelector('.pnn'); n.focus(); n.select();
     }));
+    tab.replaceWith(box);
   };
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
@@ -1786,6 +1802,55 @@ function avantiVoce(ctx, t, pronte, nota) {
   const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla', () => { scriviB(ctx, ''); dlgV.close(); })); z.appendChild(bt('btn', 'Correggi', () => apriVoce(ctx, t))); z.appendChild(ok); box.appendChild(z); agg();
 }
 
+/* ------------------------------------------------------------------ MED --- */
+const dlgM = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'med'; document.body.appendChild(d); return d; })();
+/* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
+const mettiMed = (k, slot, v) => {
+  const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
+  if (v) g[s] = v; else delete g[s]; if (!Object.keys(g).length) delete m[k]; prCache = {}; salvaPV(); return true;
+};
+window.medOggi = slot => medDi(oggiK(), slot);
+window.apriMed = (slot, nome) => {
+  const k = oggiK(), s = slot ? 1 : 0, ora = medDi(k, s), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'); dlgM.textContent = ''; dlgM.appendChild(box);
+  const metti = v => {
+    const f = foto(); mettiMed(k, s, v); dlgM.close(); tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f);
+  };
+  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', 'MED ' + (s + 1))); h.appendChild(el('span', null, 'solo oggi, al posto di ' + (WK.workoutDi(tstore.wk, k, slot) || nome))); box.appendChild(h);
+  for (const [q, l] of MED[s]) { box.appendChild(el('p', 'commento-lab', q)); const c = el('div', 'chips'); for (const v of l) { const b = bt('chip' + (v === ora ? ' sel' : ''), v, () => metti(v)); b.setAttribute('aria-pressed', v === ora); c.appendChild(b); } box.appendChild(c); }
+  z.appendChild(bt('btn', 'Annulla', () => dlgM.close())); if (ora) z.appendChild(bt('btn', 'Torna al workout', () => metti(''))); box.appendChild(z); dlgM.showModal();
+};
+
+/* ---- la settimana dei workout scritta da Simone (giovedi' 24 dicembre 2026): si mette una volta sola, poi si cambia
+   dall'editor. I workout di prima restano nell'editor. Il secondo workout da martedi' a venerdi' resta com'e'. */
+function programmaWk(w) {
+  const sc = w.schede, trova = n => Object.keys(sc).find(x => norma(x) === norma(n)) || n, in_ = (g, l) => l.map(r => [r[0], r[1] || '', g.concat(r[2] || [])]);
+  const st = Object.keys(sc).flatMap(n => sc[n].es.filter(r => r[0] && (r[2] || []).length === 1 && norma(r[2][0]) === 'stretch').map(r => [n, r])), str = st.filter(x => x[0] === (st[0] || [])[0]).map(x => x[1].slice());
+  const CORE = [['Turkish get up', '2x3 16 kg + 2x6 10 kg'], ['One arm rack hold', '60" + 30" + 15" + 15" alternando braccia']], TAB = ['Tabata 20"/10" x4'];
+  const RISC = [['Hurdle swing', "2' + 2'"], ['Gait cycle x corsa', "2' + 2'"], ['Big toe press', "1' + 1'"]], KM = ['3 km corsa progressiva'];
+  const nuove = {
+    "40' Roll + Cali 1": [['Roll', "40'", []]].concat(in_(['Cali 1 – H.S.'], [['Handstand libera', "5'"], ['HS push up libero', "15'"], ['Max hold', '1 tentativo buono']])),
+    "40' Roll + Cali 2": [['Roll', "40'", []]].concat(in_(['Cali 2 – Tirata'], [['Hand curl'], ['Pull up', '2x8'], ['Pull up + 16 kg', '3x5'], ['Australian + 20 kg', '3x10'], ['Pull up', '4x8']])),
+    "40' Roll + Cali 3": [['Roll', "40'", []]].concat(in_(['Cali 3 – Spinta'], [['Hand curl', "2'"], ['Dip', '2x16'], ['Dip + 16 kg', '3x12'], ['Push up + 20 kg', '3x10'], ['Dip', '4x16']])),
+    "Corsa 1h + (Core 15')": in_(['Corsa 1h'], RISC.concat([['Sprint 60 m', '3 serie, R 1\'30"'], ['Sprint graduale', '2x20", R 1\'20"'], ['400 m + full sprint 100 m'], ['Walk']])).concat(in_(["Core 15' (facoltativo)"], CORE)),
+    "Corsa 30' + Core 30'": in_(["Corsa 30'"], RISC.concat([['1° km', '6:00 min/km', KM], ['2° km', '5:00 min/km', KM], ['3° km', 'meno di 5:00 min/km', KM], ['Sprint tutta finale', '20"'], ['Walk']])).concat(in_(["Core 30'"], CORE.concat([['Starfish side plank', '1 + 1', TAB], ['Glute bridge one leg', '1 + 1', TAB], ['Clamshell plank', '1 + 1', TAB]]))),
+    "30' Roll + 45' Walk": [['Roll', "30'", []], ['Walk', "45'", []]],
+    "30' Stretch + 30' Walk": (str.length ? str.map(r => [r[0], r[1] || '', ["Stretch 30'"], r[3] || '', r[4] || '']) : [['Stretch', "30'", []]]).concat([['Walk', "30'", []]])
+  };
+  const N = Object.keys(nuove); if (N.some(n => sc[n])) return null;   /* gia' messa dall'altro apparecchio */
+  for (const n of N) if (!sc[n]) sc[n] = { es: nuove[n], rec: '' };
+  const S = { 1: [N[0], N[3]], 2: [trova('Fascia 1')], 3: [N[1]], 4: [trova('Fascia 2')], 5: [N[2]], 6: [trova('Fascia 3'), N[4]], 0: [N[5], N[6]] };
+  for (const g in S) { const l = (w.workout[g] || []).slice(); l[0] = S[g][0]; l[1] = S[g][1] || l[1] || trova('Wing chun'); w.workout[g] = l; w.conti[g] = 2; }
+  return WK.valida(w);
+}
+function mettiProgramma() {
+  if (PV.mod.prog1) return false; PV.mod.prog1 = 1; const C = x => WK.valida(JSON.parse(JSON.stringify(x)));
+  try { localStorage.setItem('gwork-workout-prima', JSON.stringify({ q: new Date().toISOString(), wk: tstore.wk })); } catch (e) { /* resta la copia nella storia del ramo task */ }
+  /* un piano non ancora pubblicato dall'editor resta non pubblicato: la settimana entra in tutti e due */
+  const pub = programmaWk(C(tstore.wkPub || tstore.wk)), mio = programmaWk(C(tstore.wk)); if (!pub && !mio) { salvaPV(); return false; }
+  const p0 = C(tstore.wkPub || tstore.wk); PV.mod.wkPrima = { al: oggiK(), workout: p0.workout, conti: p0.conti, mattina: p0.mattina, altre: p0.altre, prep: p0.prep.map(x => Object.assign(x, { schede: {} })) };
+  if (pub) tstore.wkPub = pub; if (mio) tstore.wk = mio; settimanaCambiata(); prCache = {}; touch(); salvaPV(); wkRicarica(); return true;
+}
+
 /* ------------------------------------------------------------ si parte --- */
 vista = 'day'; paintVista(); paintMod();
 /* i nomi nuovi delle sessioni (Simone, 24 dicembre 2026). Una volta sola, e solo dove il nome era ancora quello di prima */
@@ -1807,5 +1872,6 @@ if (PV.mod.sp10) {
   for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.spuntino;
   delete PV.dal.spuntino; delete PV.mod.sp10; settimanaCambiata(); saveLocal(); salvaPV();
 }
+if (window.PROVA) mettiProgramma();
 caricaEventi(); aperti = {}; ultimoAdesso = adesso(); if (!PV.mod.visto) { mostra.w = true; PV.mod.visto = 1; salvaPV(); }
 render(); paintDrawer(); vaiAdesso();

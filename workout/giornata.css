@@ -101,3 +101,7 @@
 .ed-ciclo-passo .ed-tasto{border-color:transparent;background:none;color:var(--muted)}
 .ed .ed-aggiungi{display:inline-block;width:auto;border-style:solid}
 #gruppo .btn{min-height:40px;font-size:16px}#gruppo .btn-del{border-color:transparent;background:none}#gruppo .grialtro{text-transform:none;letter-spacing:0;font-size:14px}
+/* il tasto MED, a destra nella testata dei workout di oggi; se c'e' il recupero gli sta accanto */
+#wlist .schcapo.conmed{display:flex;align-items:center}#wlist .schcapo.conmed .tabc:first-child{flex:1;min-width:0}
+#wlist .med{flex:0 0 auto;min-height:28px;margin:3px 8px 3px 4px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:none;font-size:14px;font-weight:700;color:var(--text-2)}
+#wlist .med:active{background:var(--surface)}#wlist .med.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}

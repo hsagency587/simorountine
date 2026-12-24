@@ -106,7 +106,7 @@
         const sotto = (t.nota || '').split('\n').filter(Boolean).map(x => [x, '']).concat(ch[i].map(e => (e.task ? [e.task.nome, e.task.desc || ''] : [e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title, ''])).filter(x => x[0]));
         const p = { i: t.id, d: t.da, a: t.linea ? 0 : fineTappa(l, i), n: visto(k, t), f: c[t.id] ? 1 : 0, s: sotto.map(x => x[0]) };
         if (sotto.some(x => x[1])) p.x = sotto.map(x => x[1]);          /* le descrizioni delle task */
-        if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = schedaPer(p.w); if (sc) schede[p.w] = sc; }
+        if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = medDi(k, t.slot) ? { r: '', e: p.w.split(' + ').map(x => [x, '', '']) } : schedaPer(p.w); if (sc) schede[p.w] = sc; }
         return p;
       });
     }
@@ -195,6 +195,7 @@
         }
         else primaVolta();
         if (allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }
+        if (mettiProgramma()) tutto();
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
       finally { partito = null; }
