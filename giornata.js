@@ -176,7 +176,8 @@ const inVista = (k, t) => (lavoro(t) ? righeN(t).filter(r => r === REPORT && rep
 /* il punto di adesso e' sempre aperto, anche se la sessione era stata chiusa un altro giorno: lo chiude «Chiudi tutto» (o un
    tocco, fino al punto dopo) */
 const diAdesso = (k, id) => k === oggiK() && id === adesso(), chiusaS = (k, t) => (diAdesso(k, t.id) ? !eAperto(k, t.id) : !!PV.chiusi[t.id]);
-const conDescr = (k, t) => (diAdesso(k, t.id) ? eAperto(k, t.id) : aperti[k + t.id] === true), apertaS = (k, t) => !chiusaS(k, t) && (!descr(k, t) || conDescr(k, t));
+/* la sessione di adesso si apre da sola con le sue task: la descrizione no, quella la apre solo un tocco */
+const conDescr = (k, t) => aperti[k + t.id] === true, apertaS = (k, t) => !chiusaS(k, t) && (!descr(k, t) || conDescr(k, t));
 let tuttoChiuso = false, apertoAdesso = null;
 /* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
 function sotto(k, i, tutte, azioni) {

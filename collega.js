@@ -103,9 +103,10 @@
     for (let n = 0; n < 8; n++) {
       const k = kPiu(oggiK(), n), l = routineFor(k), ch = childrenOf(k), c = dayChecks(k);
       giorni[k] = l.map((t, i) => {
-        const sotto = (t.nota || '').split('\n').filter(Boolean).map(x => [x, '']).concat(ch[i].map(e => (e.task ? [e.task.nome, e.task.desc || ''] : [e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title, ''])).filter(x => x[0]));
+        const viste = inVista(k, t), dn = righeN(t).filter(x => !viste.includes(x)), sotto = viste.map(x => [x, '']).concat(ch[i].map(e => (e.task ? [e.task.nome, e.task.desc || ''] : [e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title, ''])).filter(x => x[0]));
         const p = { i: t.id, d: t.da, a: t.linea ? 0 : fineTappa(l, i), n: visto(k, t), f: c[t.id] ? 1 : 0, s: sotto.map(x => x[0]) };
         if (sotto.some(x => x[1])) p.x = sotto.map(x => x[1]);          /* le descrizioni delle task */
+        if (dn.length) p.dn = dn;          /* la descrizione della sessione: a parte, si legge solo aprendola */
         if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = medDi(k, t.slot) ? { r: '', e: p.w.split(' + ').map(x => [x, '', '']) } : schedaPer(p.w); if (sc) schede[p.w] = sc;
           /* oggi il MED si sceglie anche dal widget: quale workout e', cosa c'e' adesso, e come si chiama senza */
           if (!n && t.slot != null) {
