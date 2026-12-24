@@ -28,3 +28,76 @@
 /* la quantita' prende lo spazio che le serve: niente parole tagliate */
 #wlist .tab-i .tabr:not(.capo):not(.recgiu){grid-template-columns:minmax(0,1fr) fit-content(64%)}
 #wlist .tab-i .tabr:not(.capo) .tabc.val{overflow:visible;text-overflow:clip}
+/* ---- l'editor dei workout: stesse tabelle strette della pagina, tasti piccoli, colore solo dove serve ---- */
+.ed-top{min-height:0;padding:7px 12px;gap:8px}.ed-tit{font-size:19px}.ed-indietro{width:34px;height:36px;font-size:27px}
+.ed .schbtn,.ed .salva.pubblica{min-height:38px;padding:0 12px;font-size:15.5px;font-weight:600;border-radius:8px}
+.ed .salva.pubblica.fatto{background:none;color:var(--muted)}
+.ed-pane>*{max-width:none}.ed-pane{padding-top:10px}
+.solo-pc{display:none!important}
+.ed-dove{margin:0 0 6px;font-size:14px;letter-spacing:0;color:var(--text-2)}
+.ed-sez-pag{margin:16px 0 6px;font-size:15px;letter-spacing:0;color:var(--text-2)}
+.ed-ok:hover{color:var(--bg)}
+/* l'elenco */
+#edNav .ed-sez,#edNav .ed-sub{margin:12px 10px 2px;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted)}
+#edNav .ed-sess{margin:6px 10px 0 18px;padding:0;border:0;background:none;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+#edNav .ed-voce{min-height:36px;padding-top:5px;padding-bottom:5px;font-size:17px}
+#edNav .ed-voce.ed-lib-link,#edNav .ed-voce.ed-lib-link.on{margin:0;padding-left:18px;border:0;font-weight:500;color:var(--text)}#edNav .ed-lib-link svg{color:var(--muted)}
+#edNav .ed-voce.piu,#edNav .ed-voce.ed-finite{font-size:15.5px;font-weight:600;color:var(--muted)}
+#edNav .ed-freccia{color:var(--muted)}
+/* la scheda */
+.ed-tab{margin:0 0 8px;border-radius:9px;counter-reset:es}
+.ed-tab-capo{display:flex;align-items:center}
+.ed-tab-capo .ed-campo{flex:1;min-width:0}
+.ed-tab-capo .campo,.ed-tab-capo .campo:not(:focus){font-size:19px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text);padding:5px 10px}
+.ed-tab-capo .ed-rec{flex:0 0 auto;display:flex;align-items:center;padding-right:4px}.ed-tab .ed-rec>.ed-eti{display:block;margin:0;font-size:14px;font-weight:500;color:var(--muted)}
+.ed-tab-capo .ed-rec .campo{width:84px;padding:5px 6px;font-size:16px;font-weight:600}
+.ed-tab .ed-es{counter-increment:es}
+.ed-tab .ed-es-lista .ed-es:has(>.ed-es-riga :focus),.ed-tab .ed-es-lista .ed-es.aperto{background:var(--surface)}
+.ed-tab .ed-es-riga{align-items:center;min-height:36px}
+.ed-tab .ed-es-riga::before{content:counter(es);order:-1;flex:0 0 22px;text-align:right;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ed-tab .ed-maniglia{display:flex;order:-2;flex:0 0 24px;min-height:36px;padding:0;font-size:18px}
+.ed-tab .ed-es-riga textarea.campo{display:block;resize:none;overflow:hidden;field-sizing:content;min-height:0;line-height:1.25;padding:6px 8px;font-size:17.5px;font-family:inherit}
+.ed-tab .ed-tend-w.nome>textarea.campo{width:100%}
+.ed-tab .ed-es-riga textarea.ed-es-qta{flex:0 1 auto;width:auto;min-width:64px;max-width:46%;border-left:0!important;text-align:right;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.ed-tab .ed-es-riga textarea::placeholder{font-weight:400;color:var(--muted);opacity:.7}
+.ed-tab .ed-es-tasti{border-left:0;flex:0 0 auto}
+.ed-tab .ed-tasto{min-width:32px;min-height:34px;font-size:15px;color:var(--muted)}.ed-tab .ed-tasto.piena{color:var(--accent)}
+.ed-tab .ed-lati{min-height:26px;padding:0 7px;font-size:13px;margin:0}
+.ed-tab .ed-es>.ed-grp{margin:0!important;padding:5px 10px 0;font-size:14.5px;font-weight:700;color:var(--text-2)}
+.ed-tab .ed-in-gruppo,.ed .ed-tab .schbtn.ed-in-gruppo{display:block;width:auto;min-height:28px;margin:0 0 3px 44px;padding:0 4px;border:0;background:none;font-size:14px;font-weight:500;color:var(--muted);text-align:left}
+/* i tasti sotto la scheda, su una riga */
+.ed-barra{align-items:center;gap:6px;margin:8px 0}
+.ed-barra .ed-usato{flex:1;min-width:0;padding:0 4px;font-size:14px;color:var(--muted)}
+.ed-barra .ed-spunta{flex:1;min-height:36px;margin:0;font-size:15.5px;white-space:nowrap}
+.ed-barra .schbtn.btn-del{margin-left:auto;border-color:transparent;background:none}
+.ed-barra .ed-incolla{border-color:var(--line);color:var(--accent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* la settimana */
+.ed-tab-sett .ed-giorno-nome{font-size:15.5px;letter-spacing:0;text-transform:capitalize;color:var(--text-2)}
+.ed-tab-sett .ed-conta-num{color:var(--text)}
+.ed-modi .chip,.ed-giorni-sett .chip{min-height:34px;font-size:15px}
+.ed-sett-lista{gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.ed-sl-riga{padding:5px 10px;border:0;border-radius:0;background:none}.ed-sl-riga+.ed-sl-riga{border-top:1px solid var(--line)}
+.ed-sl-lista,.ed-sl-lista.on{padding:0;border:0;font-size:14px;font-weight:500}
+/* la libreria */
+.ed-lib-filtri{display:flex;align-items:center;gap:6px;margin:0 0 6px}.ed-lib-filtri .campo{flex:1;min-width:0;margin:0}
+.ed-lib-filtro{flex:0 0 auto;margin:0;padding:0 11px;min-height:36px;border-radius:8px;font-size:15px;white-space:nowrap}
+.ed-lib-nome{font-weight:500;font-size:17.5px}.ed-lib-testa{padding:5px 4px}
+/* gli esercizi di un gruppo, nel pannello */
+#gruppo .chip{min-height:36px;font-size:15.5px}#gruppo .gtesta .campo{min-height:40px}#gruppo .grigar{min-height:36px;padding:2px 0}#gruppo .grinome{font-size:17px}
+@media(max-width:899px){.ed-nav{padding-top:4px}}
+/* PC: l'elenco a sinistra e la scheda accanto */
+@media(min-width:900px){
+.ed-corpo{grid-template-columns:320px minmax(0,1fr)}.ed-nav{background:none}
+.ed-pane{padding:14px 20px 60px}
+#edNav .ed-voce.on,#edNav .ed-voce.ed-lib-link.on{background:var(--surface-2);font-weight:700;color:var(--text)}
+}
+.ed-tab-sett .ed-giorno:nth-child(2){border-top:1px solid var(--line)}.ed-tab-sett .ed-giorno:first-child{border-top:0}
+.ed-tab-capo .campo::placeholder{color:var(--text);opacity:1}.ed-tab-capo .ed-rec .campo::placeholder{color:var(--muted)}
+.ed-h{margin-bottom:6px}
+/* l'elenco dei nomi sotto un campo si vede intero, anche nell'ultima riga della tabella */
+.ed-tab:has(.ed-tend:not([hidden])){overflow:visible}
+/* un colore solo: quello dei dettagli scelto nelle impostazioni */
+.ed,#gruppo{--blu:var(--accent)}.chip.gcopia,.ed .salva.pubblica:not(.fatto):not(.err){color:var(--bg)}
+.ed-ciclo-passo .ed-tasto{border-color:transparent;background:none;color:var(--muted)}
+.ed .ed-aggiungi{display:inline-block;width:auto;border-style:solid}
+#gruppo .btn{min-height:40px;font-size:16px}#gruppo .btn-del{border-color:transparent;background:none}#gruppo .grialtro{text-transform:none;letter-spacing:0;font-size:14px}

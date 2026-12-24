@@ -22,7 +22,25 @@ let edAperti = new Set();
 /* Gli indirizzi dei video in anteprima: si liberano a ogni ridisegno */
 let edUrl = [];
 
-const GIORNI_ED = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 0: 'Sunday' };
+const GIORNI_ED = { 1: 'lunedì', 2: 'martedì', 3: 'mercoledì', 4: 'giovedì', 5: 'venerdì', 6: 'sabato', 0: 'domenica' };
+/* giorni e mesi dell'editor, in italiano; la pagina dei workout ha i suoi */
+const ED_G = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+const ED_M = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const ED_ORD = ['1ª', '2ª', '3ª', '4ª'];
+const edData = k => { const d = daChiave(k); return d.getDate() + ' ' + ED_M[d.getMonth()]; };
+
+/* Un campo che va a capo da solo: i testi lunghi si leggono interi. Invio
+   conferma, come in un campo normale. */
+function edTesto(cls, ph, val) {
+  const t = el('textarea', 'campo ' + cls);
+  t.rows = 1; t.maxLength = 60; t.placeholder = ph; t.value = val || '';
+  t.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); t.blur(); } });
+  t.addEventListener('input', () => { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); edAlto(t); });
+  return t;
+}
+/* dove il telefono non sa allargare i campi da solo, l'altezza si misura */
+const ED_DA_SE = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+function edAlto(t) { if (ED_DA_SE) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 const stretto = matchMedia('(max-width: 899px)');
 const copia = x => JSON.parse(JSON.stringify(x));
 
@@ -47,8 +65,8 @@ function edWorkout(f) {
   return out;
 }
 
-const nomePrep = p => p.nome || 'Preparation';
-const datePrep = p => dataCorta(p.dal) + ' – ' + dataCorta(p.al);
+const nomePrep = p => p.nome || 'Preparazione';
+const datePrep = p => edData(p.dal) + ' – ' + edData(p.al);
 
 /* Ogni cambio passa di qui: resta nel telefono, compare Salva, e la pagina
    sotto l'editor si aggiorna. */
@@ -144,7 +162,7 @@ function edVoceAnteprima(box, testo, vista, attiva, cls, chiave, riempi) {
   const aperta = edAnteprime.has(chiave);
   const f = el('button', 'ed-freccia' + (aperta ? ' open' : ''), '▾');
   f.type = 'button';
-  f.setAttribute('aria-label', aperta ? 'Hide preview' : 'Show preview');
+  f.setAttribute('aria-label', aperta ? 'Chiudi anteprima' : 'Apri anteprima');
   f.setAttribute('aria-expanded', aperta ? 'true' : 'false');
   f.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -156,7 +174,7 @@ function edVoceAnteprima(box, testo, vista, attiva, cls, chiave, riempi) {
   if (aperta) {
     const pv = el('div', 'ed-anteprima');
     riempi(pv);
-    if (!pv.children.length) pv.appendChild(el('p', 'ed-ant-vuota', 'Nothing written yet.'));
+    if (!pv.children.length) pv.appendChild(el('p', 'ed-ant-vuota', 'Ancora vuoto.'));
     box.appendChild(pv);
   }
   return riga;
@@ -174,7 +192,7 @@ function edAnteprimaScheda(pv, sc) {
     if (r[1]) l.appendChild(el('span', 'ed-ant-qta', r[1]));
     pv.appendChild(l);
   }
-  if (sc.rec) pv.appendChild(el('div', 'ed-ant-riga ed-ant-rec', 'Recovery ' + sc.rec));
+  if (sc.rec) pv.appendChild(el('div', 'ed-ant-riga ed-ant-rec', 'Recupero ' + sc.rec));
 }
 
 /* I giorni di una settimana, da leggere: in una preparazione solo quelli del
@@ -187,8 +205,8 @@ function edAnteprimaSett(pv, f, si) {
     if (k && (k < f.prep.dal || k > f.prep.al)) return;
     const nomi = (w.workout[g] || []).slice(0, w.conti[g] || 0).map(x => eLista(x) ? nomeLista(f.obj, x) : x).filter(Boolean);
     const l = el('div', 'ed-ant-riga');
-    l.appendChild(el('span', 'ed-ant-giorno', GIORNI2[g] + (k ? ' ' + daChiave(k).getDate() : '')));
-    l.appendChild(el('span', 'ed-ant-nome', nomi.length ? nomi.join(' + ') : 'Rest'));
+    l.appendChild(el('span', 'ed-ant-giorno', ED_G[g] + (k ? ' ' + daChiave(k).getDate() : '')));
+    l.appendChild(el('span', 'ed-ant-nome', nomi.length ? nomi.join(' + ') : 'Riposo'));
     pv.appendChild(l);
   });
 }
@@ -213,33 +231,33 @@ function edVociFonte(box, ctx) {
   const f = edFonte(ctx);
   const v = edVista;
   if (f.base) {
-    edVoceAnteprima(box, 'Week', { pag: 'week', ctx: ctx, sett: 0 }, v.pag === 'week' && v.ctx === ctx, '',
+    edVoceAnteprima(box, 'Settimana', { pag: 'week', ctx: ctx, sett: 0 }, v.pag === 'week' && v.ctx === ctx, '',
       ctx + ':week:0', pv => edAnteprimaSett(pv, f, 0));
   } else {
     f.settimane.forEach((w, i) => {
-      edVoceAnteprima(box, 'Week ' + (i + 1), { pag: 'week', ctx: ctx, sett: i },
+      edVoceAnteprima(box, 'Settimana ' + (i + 1), { pag: 'week', ctx: ctx, sett: i },
         v.pag === 'week' && v.ctx === ctx && v.sett === i, '', ctx + ':week:' + i, pv => edAnteprimaSett(pv, f, i));
     });
   }
   /* la lista di tutti i giorni sta nella sua categoria: Every day */
-  box.appendChild(el('p', 'ed-sub', 'Every day'));
+  box.appendChild(el('p', 'ed-sub', 'Ogni giorno'));
   /* sotto il nome: quando si vede, e quante volte */
-  const quando = (riga, q, via) => { if (!via) riga.querySelector('.ed-voce').appendChild(el('span', 'ed-voce-sotto', edQuandoBreve(q))); };
-  quando(edVoceAnteprima(box, nomeMattinaDi(f.obj) + (f.obj.mattinaVia ? ' (hidden)' : ''), { pag: 'morning', ctx: ctx },
+  const quando = (riga, q, via) => { if (!via && q && q.modo !== 'sempre') riga.querySelector('.ed-voce').appendChild(el('span', 'ed-voce-sotto', edQuandoBreve(q))); };
+  quando(edVoceAnteprima(box, nomeMattinaDi(f.obj) + (f.obj.mattinaVia ? ' (nascosta)' : ''), { pag: 'morning', ctx: ctx },
     v.pag === 'morning' && v.ctx === ctx && !v.lista, f.obj.mattinaVia ? 'spenta' : '',
     ctx + ':morning', pv => edAnteprimaScheda(pv, f.schede[MORNING])), f.obj.mattinaQuando, f.obj.mattinaVia);
   for (const a of f.obj.altre) {
-    quando(edVoceAnteprima(box, (a.nome || 'Every day') + (a.via ? ' (hidden)' : ''), { pag: 'morning', ctx: ctx, lista: a.id },
+    quando(edVoceAnteprima(box, (a.nome || 'Ogni giorno') + (a.via ? ' (nascosta)' : ''), { pag: 'morning', ctx: ctx, lista: a.id },
       v.pag === 'morning' && v.ctx === ctx && v.lista === a.id, a.via ? 'spenta' : '',
       ctx + ':ev:' + a.id, pv => edAnteprimaScheda(pv, f.schede[EV(a.id)])), a.quando, a.via);
   }
   /* una lista nuova: nasce vuota, con il suo nome da scrivere */
   if (f.obj.altre.length < 10) {
-    const nuova = el('button', 'ed-voce piu', '+ New list');
+    const nuova = el('button', 'ed-voce piu', '+ Lista');
     nuova.type = 'button';
     nuova.addEventListener('click', () => {
       const id = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 5);
-      f.obj.altre.push({ id: id, nome: 'List ' + (f.obj.altre.length + 2), via: false, quando: { modo: 'sempre' } });
+      f.obj.altre.push({ id: id, nome: 'Lista ' + (f.obj.altre.length + 2), via: false, quando: { modo: 'sempre' } });
       f.schede[EV(id)] = { es: [], rec: '' };
       edCambio(true);
       edVai({ pag: 'morning', ctx: ctx, lista: id });
@@ -247,7 +265,7 @@ function edVociFonte(box, ctx) {
     box.appendChild(nuova);
   }
   /* i workout nuovi non hanno un bottone: nascono scrivendoli in un giorno della settimana */
-  box.appendChild(el('p', 'ed-sub', 'Workouts'));
+  box.appendChild(el('p', 'ed-sub', 'Workout'));
   const voceWk = n => edVoceAnteprima(box, n, { pag: 'workout', ctx: ctx, nome: n },
     v.pag === 'workout' && v.ctx === ctx && v.nome === n, 'wk', ctx + ':wk:' + n, pv => edAnteprimaScheda(pv, f.schede[n]));
   /* con piu' workout in un giorno, divisi per sessione: sotto ogni sessione
@@ -256,7 +274,7 @@ function edVociFonte(box, ctx) {
   if (sett.piu) {
     sett.per.forEach((nomi, s) => {
       if (!nomi || !nomi.length) return;
-      box.appendChild(el('p', 'ed-sess', ORDINALI[s] + ' session'));
+      box.appendChild(el('p', 'ed-sess', ED_ORD[s] + ' sessione'));
       for (const n of nomi) voceWk(n);
     });
   } else {
@@ -270,7 +288,7 @@ function edVociFonte(box, ctx) {
     if (qui && qui !== edAltriUltimo) edAltriAperti.add(ctx);
     edAltriUltimo = qui || edAltriUltimo;
     const aperta = edAltriAperti.has(ctx);
-    const t = el('button', 'ed-voce ed-finite ed-altri', (aperta ? '▾ ' : '▸ ') + 'OTHER WORKOUTS (' + altri.length + ')');
+    const t = el('button', 'ed-voce ed-finite ed-altri', (aperta ? '▾ ' : '▸ ') + 'Altri workout (' + altri.length + ')');
     t.type = 'button';
     t.setAttribute('aria-expanded', aperta ? 'true' : 'false');
     t.addEventListener('click', () => { if (aperta) edAltriAperti.delete(ctx); else edAltriAperti.add(ctx); edElenco(); });
@@ -320,15 +338,14 @@ function edElenco() {
   nav.textContent = '';
 
   /* sopra tutto: la libreria degli esercizi, da consultare */
-  const lib = edVoce('Exercise library', { pag: 'lib', ctx: 'base' }, edVista.pag === 'lib', 'ed-lib-link');
+  const lib = edVoce('Libreria esercizi', { pag: 'lib', ctx: 'base' }, edVista.pag === 'lib', 'ed-lib-link');
   lib.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19"/><path d="M8 7h7"/></svg>');
   nav.appendChild(lib);
-  nav.appendChild(el('p', 'ed-sez', 'PLAN'));
   const base = el('div', 'ed-gruppo');
   edVociFonte(base, 'base');
   nav.appendChild(base);
 
-  nav.appendChild(el('p', 'ed-sez', 'PREPARATIONS'));
+  nav.appendChild(el('p', 'ed-sez', 'Preparazioni'));
   const kOggi = chiaveData(today());
   /* una preparazione appena raggiunta (anche appena creata) si apre da sola */
   if (edVista.ctx !== edPrepUltima) { edPrepUltima = edVista.ctx; if (edVista.ctx !== 'base') edPrepAperte.add(edVista.ctx); }
@@ -342,7 +359,7 @@ function edElenco() {
     testa.type = 'button';
     testa.appendChild(el('span', 'ed-prep-nome', nomePrep(p)));
     testa.appendChild(el('span', 'ed-prep-date', datePrep(p) +
-      (stato === ' incorso' ? ' · now' : stato === ' fatta' ? ' · ended' : '')));
+      (stato === ' incorso' ? ' · ora' : stato === ' fatta' ? ' · finita' : '')));
     testa.setAttribute('aria-expanded', aperta ? 'true' : 'false');
     testa.addEventListener('click', () => {
       if (aperta) edPrepAperte.delete(p.id); else edPrepAperte.add(p.id);
@@ -351,7 +368,7 @@ function edElenco() {
     riga.appendChild(testa);
     const pen = el('button', 'ed-pennino', '✎');
     pen.type = 'button';
-    pen.setAttribute('aria-label', 'Edit ' + nomePrep(p));
+    pen.setAttribute('aria-label', 'Modifica ' + nomePrep(p));
     pen.addEventListener('click', ev => { ev.stopPropagation(); edPrepAperte.add(p.id); edVai({ pag: 'prep', ctx: p.id }); });
     riga.appendChild(pen);
     nav.appendChild(riga);
@@ -365,10 +382,10 @@ function edElenco() {
   /* quelle gia' finite stanno in una tendina, chiusa: non occupano spazio */
   const finite = tstore.prep.filter(p => p.al < kOggi);
   for (const p of tstore.prep) if (!(p.al < kOggi)) vocePrep(nav, p);
-  nav.appendChild(edVoce('+ Add preparation', { pag: 'newprep', ctx: 'base' }, edVista.pag === 'newprep', 'piu'));
+  nav.appendChild(edVoce('+ Preparazione', { pag: 'newprep', ctx: 'base' }, edVista.pag === 'newprep', 'piu'));
   if (finite.length) {
     if (finite.some(p => p.id === edVista.ctx)) edFiniteAperte = true;
-    const t = el('button', 'ed-voce ed-finite', (edFiniteAperte ? '▾ ' : '▸ ') + 'Ended (' + finite.length + ')');
+    const t = el('button', 'ed-voce ed-finite', (edFiniteAperte ? '▾ ' : '▸ ') + 'Finite (' + finite.length + ')');
     t.type = 'button';
     t.setAttribute('aria-expanded', edFiniteAperte ? 'true' : 'false');
     t.addEventListener('click', () => { edFiniteAperte = !edFiniteAperte; edElenco(); });
@@ -392,8 +409,8 @@ function edTitolo(box, testo, sotto) {
 /* Il nome della fonte, sopra il titolo: per sapere sempre dove si scrive. */
 function edDove(box, ctx) {
   const f = edFonte(ctx);
-  box.appendChild(el('p', 'ed-dove' + (f.base ? '' : ' prep'),
-    f.base ? 'PLAN' : 'PREPARATION · ' + nomePrep(f.prep) + ' · ' + datePrep(f.prep)));
+  if (f.base) return;             /* il piano di sempre non ha bisogno di dirlo */
+  box.appendChild(el('p', 'ed-dove prep', nomePrep(f.prep) + ' · ' + datePrep(f.prep)));
 }
 
 function edPagina() {
@@ -410,6 +427,7 @@ function edPagina() {
   else if (v.pag === 'newprep') edPagNuovaPrep(pane);
   else if (v.pag === 'lib') edPagLibreria(pane);
   edBarraUndo(pane);
+  for (const t of pane.querySelectorAll('textarea.campo')) edAlto(t);
   pane.scrollTop = y;
 }
 
@@ -423,7 +441,7 @@ function edBarraUndo(pane) {
   const u = edUndo;
   const bar = el('div', 'ed-tolto');
   bar.appendChild(el('span', 'ed-tolto-t', u.testo));
-  edBottone(bar, 'Undo', 'ed-ok', () => {
+  edBottone(bar, 'Annulla', 'ed-ok', () => {
     Object.assign(tstore, JSON.parse(u.foto));
     edUndo = null;
     edCambio(true);
@@ -463,7 +481,7 @@ function edConferma(box, testo, fa) {
   const b = edBottone(box, testo, 'btn-del', () => {
     if (b.dataset.sicuro) { fa(); return; }
     b.dataset.sicuro = '1';
-    b.textContent = 'Sure? Tap again';
+    b.textContent = 'Sicuro? Tocca ancora';
     setTimeout(() => { if (b.isConnected) { delete b.dataset.sicuro; b.textContent = testo; } }, 4000);
   });
   return b;
@@ -476,13 +494,13 @@ function edPagSettimana(box, ctx, si) {
   const w = f.settimane[Math.min(si, f.settimane.length - 1)];
   edDove(box, ctx);
   if (f.base) {
-    edTitolo(box, 'Week', '');
+    edTitolo(box, 'Settimana', '');
   } else {
     const inizio = piuGiorni(lunedi(daChiave(f.prep.dal)), 7 * si);
     const fine = piuGiorni(inizio, 6);
     const ultima = si === f.settimane.length - 1;
-    edTitolo(box, 'Week ' + (si + 1), dataCorta(chiaveData(inizio)) + ' – ' + dataCorta(chiaveData(fine)) +
-      (ultima && f.settimane.length < settimaneDel(f.prep) ? ' · repeats until the end of the preparation' : ''));
+    edTitolo(box, 'Settimana ' + (si + 1), edData(chiaveData(inizio)) + ' – ' + edData(chiaveData(fine)) +
+      (ultima && f.settimane.length < settimaneDel(f.prep) ? ' · si ripete fino alla fine' : ''));
   }
 
   /* In un giorno va un workout o una lista Every day: si scelgono dalla
@@ -492,7 +510,7 @@ function edPagSettimana(box, ctx, si) {
      la lista cambia nome il giorno la segue. "Every day" vale la prima. */
   const liste = listeDi(f.obj);
   const voci = () => liste.map(l => l.nome).concat(edWorkout(f).filter(n => !liste.some(l => edNorm(l.nome) === edNorm(n))));
-  const EVERY = 'Every day';
+  const EVERY = 'Ogni giorno';
   const listaDi = t => {
     const b = edNorm(t);
     if (!b) return null;
@@ -507,7 +525,6 @@ function edPagSettimana(box, ctx, si) {
   /* la settimana si scrive nella sua tabella, come SCHEDULING nella scheda:
      una riga per giorno, i workout del giorno uno accanto all'altro */
   const tabella = el('div', 'ed-tab ed-tab-sett');
-  tabella.appendChild(el('div', 'ed-tab-titolo', 'SCHEDULING'));
   box.appendChild(tabella);
   SETTIMANA.forEach((g, pos) => {
     const n = w.conti[g] || 0;
@@ -517,27 +534,27 @@ function edPagSettimana(box, ctx, si) {
     const testa = el('div', 'ed-giorno-testa');
     const nomeG = el('span', 'ed-giorno-nome', GIORNI_ED[g].slice(0, 3));
     nomeG.title = GIORNI_ED[g];
-    if (kGiorno) nomeG.appendChild(el('span', 'ed-giorno-data', ' ' + dataCorta(kGiorno)));
+    if (kGiorno) nomeG.appendChild(el('span', 'ed-giorno-data', ' ' + edData(kGiorno)));
     testa.appendChild(nomeG);
     if (fuori) return;             /* fuori dal periodo: non si vede proprio */
     const conta = el('div', 'ed-conta');
     const meno = edBottone(conta, '−', 'ed-piumeno', () => { w.conti[g] = Math.max(0, n - 1); edCambio(true); edPagina(); });
     meno.disabled = n <= 0;
-    meno.setAttribute('aria-label', 'One workout less on ' + GIORNI_ED[g]);
+    meno.setAttribute('aria-label', 'Un workout in meno, ' + GIORNI_ED[g]);
     conta.appendChild(el('span', 'ed-conta-num', String(n)));
     const piu = edBottone(conta, '+', 'ed-piumeno', () => { w.conti[g] = Math.min(MAX_SLOT, n + 1); edCambio(true); edPagina(); });
     piu.disabled = n >= MAX_SLOT;
-    piu.setAttribute('aria-label', 'One workout more on ' + GIORNI_ED[g]);
+    piu.setAttribute('aria-label', 'Un workout in più, ' + GIORNI_ED[g]);
     testa.appendChild(conta);
     riga.appendChild(testa);
 
     const campi = el('div', 'ed-giorno-campi');
-    if (!n) campi.appendChild(el('span', 'ed-riposo', 'Rest day'));
+    if (!n) campi.appendChild(el('span', 'ed-riposo', 'Riposo'));
     for (let i = 0; i < n; i++) {
       const inp = el('input', 'campo');
       inp.type = 'text';
       inp.maxLength = 60;
-      inp.placeholder = ORDINALI[i] + ' workout';
+      inp.placeholder = (i + 1) + '° workout';
       const val = (w.workout[g] || [])[i] || '';
       /* una lista si vede come "Every day": quale sia, lo dice la pagina della lista */
       inp.value = eLista(val) ? EVERY : val;
@@ -567,7 +584,7 @@ function edPagSettimana(box, ctx, si) {
         edCambio(true);
       };
       inp.addEventListener('change', salva);
-      campi.appendChild(edTendina(inp, voci, v => { inp.value = v; inp.blur(); salva(); }, { simili: true, nuova: 'New workout' }));
+      campi.appendChild(edTendina(inp, voci, v => { inp.value = v; inp.blur(); salva(); }, { simili: true, nuova: 'Workout nuovo' }));
     }
     riga.appendChild(campi);
     tabella.appendChild(riga);
@@ -575,7 +592,7 @@ function edPagSettimana(box, ctx, si) {
 
   if (!f.base && f.settimane.length > 1) {
     const b = el('div', 'ed-azioni');
-    edConferma(b, 'Delete week ' + (si + 1), () => {
+    edConferma(b, 'Elimina settimana ' + (si + 1), () => {
       f.settimane.splice(si, 1);
       edVista = { pag: 'week', ctx: ctx, sett: Math.max(0, si - 1) };
       edCambio(true);
@@ -666,7 +683,7 @@ function edTendina(inp, voci, scegli, opt) {
     }
     const nuova = opt.nuova && q && !trovate.some(v => edNorm(v) === q);
     if (nuova) box.appendChild(el('p', 'ed-tend-vuota', opt.nuova + ': "' + inp.value.trim() + '"'));
-    else if (!trovate.length) box.appendChild(el('p', 'ed-tend-vuota', opt.vuota || 'Not found'));
+    else if (!trovate.length) box.appendChild(el('p', 'ed-tend-vuota', opt.vuota || 'Non trovato'));
     box.hidden = false;
   };
   inp.setAttribute('autocomplete', 'off');
@@ -682,8 +699,8 @@ function edTendina(inp, voci, scegli, opt) {
 function edCercaPadre(k, attuale, scegli, vuoto) {
   const inp = el('input', 'campo ed-cerca-padre');
   inp.type = 'search'; inp.maxLength = 60;
-  inp.placeholder = attuale || vuoto || 'Search the exercise…';
-  inp.setAttribute('aria-label', 'Variant of');
+  inp.placeholder = attuale || vuoto || 'Cerca l’esercizio…';
+  inp.setAttribute('aria-label', 'Variante di');
   return edTendina(inp, () => (vuoto ? [vuoto] : []).concat(edPrincipali(k)),
                    v => scegli(v === vuoto ? '' : v), { subito: true, cls: 'ed-tend-padre' });
 }
@@ -714,9 +731,8 @@ let edTolto = null;
 /* Le righe di una scheda da scrivere: nome, quantita', descrizione, frecce,
    croce. Il ▾ apre sotto la riga la descrizione e il video. */
 function edEsercizi(box, ctx, nomeScheda, sc, opt) {
-  /* opt.lista: dove vanno le righe (la tabella del workout); opt.dopo: cosa
-     aggiungere nella tabella sotto le righe (il recupero). I bottoni restano
-     fuori, sotto la tabella. */
+  /* opt.lista: dove vanno le righe (la tabella del workout). I bottoni
+     restano fuori, sotto la tabella: torna la loro riga. */
   const lista = (opt && opt.lista) || box;
   /* i nomi di tutti gli esercizi gia' scritti: la tendina sotto il campo */
   let nomiLib = null;
@@ -725,8 +741,8 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
   if (edTolto && edTolto.sc === sc && Date.now() - edTolto.t < 10000) {
     const t = edTolto;
     const bar = el('div', 'ed-tolto');
-    bar.appendChild(el('span', 'ed-tolto-t', '"' + (t.r[0] || 'Exercise') + '" removed from this workout'));
-    edBottone(bar, 'Undo', 'ed-ok', () => {
+    bar.appendChild(el('span', 'ed-tolto-t', '«' + (t.r[0] || 'Esercizio') + '» tolto'));
+    edBottone(bar, 'Annulla', 'ed-ok', () => {
       sc.es.splice(Math.min(t.i, sc.es.length), 0, t.r);
       edTolto = null;
       edCambio(false);
@@ -744,14 +760,12 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
     const es = el('div', 'ed-es' + (aperto ? ' aperto' : '') + (edSelezionata(sc, i) ? ' sel' : ''));
     const riga = el('div', 'ed-es-riga');
 
-    /* sul telefono si sposta col dito, dalla maniglia; sul PC con le frecce */
-    const man = el('span', 'ed-maniglia solo-tel', '⠿');
+    /* si sposta dalla maniglia, col dito o col mouse */
+    const man = el('span', 'ed-maniglia', '⠿');
     man.setAttribute('aria-hidden', 'true');
     edTrascina(man, es, cont, sc, i);
     riga.appendChild(man);
-    const nome = el('input', 'campo ed-es-nome');
-    nome.type = 'text'; nome.maxLength = 60; nome.placeholder = 'exercise';
-    nome.value = r[0] || '';
+    const nome = edTesto('ed-es-nome', 'esercizio', r[0]);
     nome.dataset.focus = chiave + '|0';
     nome.addEventListener('change', () => {
       const prima = r[0] || '';
@@ -769,12 +783,10 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
       edCambio(false);
       edPagina();
     });
-    const qta = el('input', 'campo ed-es-qta');
-    qta.type = 'text'; qta.maxLength = 60; qta.placeholder = 'how much';
-    qta.value = r[1] || '';
+    const qta = edTesto('ed-es-qta', 'quanto', r[1]);
     qta.addEventListener('change', () => { r[1] = qta.value.slice(0, 60).trim(); edCambio(false); });
     riga.appendChild(edTendina(nome, nomiTutti, v => { nome.value = v; nome.blur(); nome.dispatchEvent(new Event('change')); },
-                               { cls: 'nome', nuova: 'New exercise, not in the library yet' }));
+                               { cls: 'nome', nuova: 'Esercizio nuovo' }));
     riga.appendChild(qta);
 
     const tasti = el('div', 'ed-es-tasti');
@@ -784,17 +796,17 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
       if (edAperti.has(chiave)) edAperti.delete(chiave); else edAperti.add(chiave);
       edPagina();
     });
-    d.setAttribute('aria-label', 'Description, video and note');
-    d.title = 'Description, video and note';
+    d.setAttribute('aria-label', 'Descrizione, video e nota');
+    d.title = 'Descrizione, video e nota';
     if (L) {
       const pen = edBottone(tasti, '✎', 'ed-tasto solo-pc', () => edApriInLibreria(edNorm(r[0])));
-      pen.setAttribute('aria-label', 'Edit in the library'); pen.title = 'Edit in the library';
+      pen.setAttribute('aria-label', 'Modifica nella libreria'); pen.title = 'Modifica nella libreria';
     }
     const blk = edBlocco(sc, i);
     const su = edBottone(tasti, '↑', 'ed-tasto solo-pc', () => edSposta(sc, i, -1));
-    su.disabled = blk[0] === 0; su.setAttribute('aria-label', 'Move up');
+    su.disabled = blk[0] === 0; su.setAttribute('aria-label', 'Sposta su');
     const giu = edBottone(tasti, '↓', 'ed-tasto solo-pc', () => edSposta(sc, i, 1));
-    giu.disabled = blk[blk.length - 1] === sc.es.length - 1; giu.setAttribute('aria-label', 'Move down');
+    giu.disabled = blk[blk.length - 1] === sc.es.length - 1; giu.setAttribute('aria-label', 'Sposta giù');
     /* toglie la riga da questo workout e basta: in libreria l'esercizio resta,
        e resta negli altri workout. Per qualche secondo si puo' annullare. */
     const togli = () => {
@@ -809,24 +821,26 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
       /* un doppio tocco per sbaglio (piu' veloce di mezzo secondo) non conta */
       if (x.dataset.sicuro) { if (Date.now() - +x.dataset.sicuro > 450) togli(); return; }
       x.dataset.sicuro = String(Date.now());
-      x.textContent = 'Remove?';
+      x.textContent = 'Togli?';
       x.classList.add('sicuro');
       setTimeout(() => { if (x.isConnected) { delete x.dataset.sicuro; x.textContent = '×'; x.classList.remove('sicuro'); } }, 4000);
     });
-    x.setAttribute('aria-label', 'Remove from this workout'); x.title = 'Remove from this workout';
+    x.setAttribute('aria-label', 'Togli da questo workout'); x.title = 'Togli da questo workout';
     riga.appendChild(tasti);
     es.appendChild(riga);
 
-    /* il gruppo in cui sta, se ci sta: si legge, si cambia dal bottone Groups */
-    if ((r[2] || []).length) {
-      const gl = el('div', 'ed-es-grp-riga');
-      gl.appendChild(el('p', 'ed-es-grp', 'in ' + r[2].join(' › ')));
+    /* il nome del gruppo si legge una volta sola, sopra i suoi esercizi; si
+       cambia dal bottone Gruppi */
+    const gr = r[2] || [];
+    if (gr.length) {
+      es.classList.add('nel-gruppo');
+      if (JSON.stringify(gr) !== JSON.stringify((sc.es[i - 1] || [])[2] || [])) es.insertBefore(el('p', 'ed-grp', gr.join(' › ')), riga);
       /* in un Tabata o un EMOM: quanti lati ha l'esercizio. Il timer gli da'
          un intervallo per lato */
       const tl = edTipoRiga(sc, r);
       if (tl && r[0]) {
         const L = latiDi(tl.tipo, r[0]);
-        const bl = edBottone(gl, L > 1 ? '↔ ' + L + ' sides' : '1 side', 'ed-lati' + (L > 1 ? ' on' : ''), () => {
+        const bl = edBottone(tasti, L > 1 ? L + ' lati' : '1 lato', 'ed-lati' + (L > 1 ? ' on' : ''), () => {
           const t = edTipoRiga(sc, r, true).tipo;
           const k = normEs(r[0]);
           t.lati = Object.assign({}, t.lati || {});
@@ -834,9 +848,10 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
           if (!Object.keys(t.lati).length) delete t.lati;
           edCambio(false); edPagina();
         });
-        bl.setAttribute('aria-label', 'Sides of ' + r[0] + ': tap to change');
+        tasti.insertBefore(bl, tasti.firstChild);
+        bl.setAttribute('aria-label', 'Lati di ' + r[0] + ': ' + L + '. Tocca per cambiare');
+        bl.title = L > 1 ? L + ' lati' : '1 lato';
       }
-      es.appendChild(gl);
     }
     const kr = edNorm(r[0]);
     if (kr && edChiedi.has(kr)) es.appendChild(edDomanda(kr, r[0], sc));
@@ -844,8 +859,8 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
     /* il gruppo selezionato: sul primo esercizio, il tasto per lasciarlo */
     if (edSelGr && edSelGr.sc === sc && edTop(r) === edSelGr.g && edTop(sc.es[i - 1]) !== edSelGr.g) {
       const sb = el('div', 'ed-sel-barra');
-      sb.appendChild(el('span', 'ed-sel-t', 'Group "' + edSelGr.g + '" selected'));
-      edBottone(sb, 'Deselect', 'ed-sel-via', () => { edSelGr = null; edPagina(); });
+      sb.appendChild(el('span', 'ed-sel-t', 'Gruppo «' + edSelGr.g + '»'));
+      edBottone(sb, 'Lascia', 'ed-sel-via', () => { edSelGr = null; edPagina(); });
       es.insertBefore(sb, es.firstChild);
     }
 
@@ -855,7 +870,7 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
       es.appendChild(edNotaRiga(r, L));
       /* sul telefono la riga e' corta: togliere sta qui dentro */
       const az = el('div', 'ed-video-tasti ed-nota-az solo-tel');
-      edConferma(az, 'Remove from this workout', togli);
+      edConferma(az, 'Togli da questo workout', togli);
       es.appendChild(az);
     }
     cont.appendChild(es);
@@ -864,19 +879,21 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
        dentro lo stesso gruppo, subito qui */
     const g = r[2] || [], dopo = sc.es[i + 1];
     if (g.length && !(dopo && JSON.stringify(dopo[2] || []) === JSON.stringify(g))) {
-      const piu = edBottone(cont, '+ in ' + g[g.length - 1], 'ed-aggiungi ed-in-gruppo', () => {
+      const piu = edBottone(cont, '+ in ' + g[g.length - 1], 'ed-in-gruppo', () => {
         sc.es.splice(i + 1, 0, ['', '', g.slice(), '', '']);
         edAperti = new Set();
         edPagina();
         const campi = $('edPane').querySelectorAll('.ed-es-nome');
         if (campi[i + 1]) campi[i + 1].focus();
       });
-      piu.setAttribute('aria-label', 'Add an exercise in ' + g.join(' › '));
+      piu.setAttribute('aria-label', 'Aggiungi un esercizio in ' + g.join(' › '));
     }
   });
-  if (opt && opt.dopo) opt.dopo(lista);
 
-  edBottone(box, '+ Exercise', 'ed-aggiungi', () => {
+  /* tutti i tasti della scheda su una riga */
+  const barra = el('div', 'ed-azioni ed-barra');
+  box.appendChild(barra);
+  edBottone(barra, '+ Esercizio', '', () => {
     sc.es.push(['', '', [], '', '']);
     edPagina();
     const campi = $('edPane').querySelectorAll('.ed-es-nome');
@@ -885,14 +902,16 @@ function edEsercizi(box, ctx, nomeScheda, sc, opt) {
   /* un gruppo copiato dal pannello Gruppi: si incolla qui, con i suoi esercizi */
   const ap = appuntiGruppo();
   if (ap) {
-    edBottone(box, '📋 Paste the group "' + ap.nome + '" (' + ap.es.length + (ap.es.length === 1 ? ' exercise)' : ' exercises)'), 'ed-aggiungi ed-incolla', () => {
+    const inc = edBottone(barra, 'Incolla «' + ap.nome + '»', 'ed-incolla', () => {
       const nome = incollaGruppo(sc);
       /* gli esercizi incollati hanno la loro scheda in libreria, come quando si scrivono */
       for (const r of sc.es) if (r[0] && (r[2] || [])[0] === nome) edLib(edNorm(r[0]), r[0]);
       edCambio(false);
       edPagina();
     });
+    inc.title = ap.es.length + (ap.es.length === 1 ? ' esercizio' : ' esercizi');
   }
+  return barra;
 }
 
 /* Selezionare un esercizio di un gruppo: si chiede se va preso tutto il
@@ -936,10 +955,10 @@ function edChiediGruppo(sc, i) {
 function edDomandaGruppo(sc, i) {
   const r = sc.es[i], g = edTop(r);
   const box = el('div', 'ed-domanda ed-domanda-gr');
-  box.appendChild(el('p', 'ed-domanda-t', 'Select the whole group "' + g + '"?'));
+  box.appendChild(el('p', 'ed-domanda-t', 'Prendere tutto il gruppo «' + g + '»?'));
   const t = el('div', 'ed-domanda-tasti');
   const fatto = () => { edChiediSel = null; edPagina(); };
-  edBottone(t, 'Select the whole group', 'ed-ok', () => {
+  edBottone(t, 'Tutto il gruppo', 'ed-ok', () => {
     edSelGr = { sc: sc, g: g }; edSelRiga = null;
     /* il gruppo si raccoglie tutto dove sta il suo primo esercizio */
     const b = edBlocco(sc, i);
@@ -949,12 +968,12 @@ function edDomandaGruppo(sc, i) {
     }
     fatto();
   });
-  edBottone(t, 'Not the whole group', '', () => {
+  edBottone(t, 'Solo questo', '', () => {
     edSelRiga = { sc: sc, r: r };
     if (edSelGr && edSelGr.sc === sc && edSelGr.g === g) edSelGr = null;
     fatto();
   });
-  edBottone(t, 'Not the whole group, and don\'t ask again', '', () => {
+  edBottone(t, 'Solo questo, non chiedere più', '', () => {
     try { localStorage.setItem(ED_NONCHIEDERE_KEY, '1'); } catch (e) { /* niente */ }
     edSelRiga = { sc: sc, r: r };
     fatto();
@@ -1066,7 +1085,7 @@ function edTuttiVideo(salta) {
     vv.forEach((n, i) => {
       if (salta.indexOf(n) >= 0) return;
       if (!m.has(n)) m.set(n, []);
-      const t = (x[0] || '') + (vv.length > 1 ? ' · video ' + (i + 1) + ' of ' + vv.length : '');
+      const t = (x[0] || '') + (vv.length > 1 ? ' · video ' + (i + 1) + ' di ' + vv.length : '');
       const a = m.get(n);
       if (x[0] && a.indexOf(t) < 0) a.push(t);
     });
@@ -1081,20 +1100,20 @@ function edTuttiVideo(salta) {
    L'anteprima c'e' se il video e' nel telefono; se no, si scarica al tocco. */
 function edPannelloVideo(box, tutti, aggiungi, posto) {
   const scelti = new Set();
-  const ok = el('button', 'schbtn ed-ok', 'Add');
+  const ok = el('button', 'schbtn ed-ok', 'Aggiungi');
   ok.type = 'button'; ok.disabled = true;
-  const conta = () => { ok.textContent = scelti.size ? 'Add ' + scelti.size + (scelti.size === 1 ? ' video' : ' videos') : 'Add'; ok.disabled = !scelti.size; };
-  if (posto < 6) box.appendChild(el('p', 'ed-sotto', 'Room for ' + posto + ' more videos.'));
+  const conta = () => { ok.textContent = scelti.size ? 'Aggiungi ' + scelti.size + ' video' : 'Aggiungi'; ok.disabled = !scelti.size; };
+  if (posto < 6) box.appendChild(el('p', 'ed-sotto', 'Ancora ' + posto + ' video al massimo.'));
   const az = el('div', 'ed-video-tasti');
   ok.addEventListener('click', () => aggiungi([...scelti]));
   az.appendChild(ok);
   box.appendChild(az);
   /* tanti video: si cercano per nome dell'esercizio che li usa */
   const cerca = el('input', 'campo ed-lib-cerca');
-  cerca.type = 'search'; cerca.placeholder = 'Search the videos…';
-  cerca.setAttribute('aria-label', 'Search the videos');
+  cerca.type = 'search'; cerca.placeholder = 'Cerca nei video…';
+  cerca.setAttribute('aria-label', 'Cerca nei video');
   box.appendChild(cerca);
-  const nessuno = el('p', 'ed-sotto', 'No video with this name.');
+  const nessuno = el('p', 'ed-sotto', 'Nessun video con questo nome.');
   nessuno.hidden = true;
   box.appendChild(nessuno);
   const righe = [];
@@ -1129,8 +1148,8 @@ function edPannelloVideo(box, tutti, aggiungi, posto) {
     };
     vGet(x.nome).then(blob => {
       if (blob) { mostra(blob); return; }
-      const b = el('button', 'schbtn', 'Show preview'); b.type = 'button';
-      b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Loading…'; const bl = await prendiVideo(x.nome); if (bl) mostra(bl); else b.textContent = 'Not available yet'; });
+      const b = el('button', 'schbtn', 'Anteprima'); b.type = 'button';
+      b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Carico…'; const bl = await prendiVideo(x.nome); if (bl) mostra(bl); else b.textContent = 'Non ancora disponibile'; });
       ant.appendChild(b);
     });
     r.appendChild(ant);
@@ -1171,7 +1190,7 @@ function edNotaRiga(r, L) {
   if (n) {
     /* la scheda intera in libreria, a un tocco */
     const vai = el('div', 'ed-nota-lib');
-    edBottone(vai, '✎ Go to the library', 'ed-nota-vai', () => edApriInLibreria(n));
+    edBottone(vai, '✎ Apri nella libreria', 'ed-nota-vai', () => edApriInLibreria(n));
     box.appendChild(vai);
     const fin = [r[0], '', [], (L && L[3]) || '', (L && L[4]) || ''];
     box.appendChild(edDescrizione(fin, () => {
@@ -1182,7 +1201,7 @@ function edNotaRiga(r, L) {
   /* una nota scritta solo per questa riga, alla vecchia: resta, si legge e
      si cambia qui */
   if (r[3]) {
-    box.appendChild(el('p', 'ed-eti', 'Note only for this workout'));
+    box.appendChild(el('p', 'ed-eti', 'Nota solo per questo workout'));
     const t = el('textarea', 'commento ed-desc-testo');
     t.value = r[3] || '';
     const alto = () => { t.rows = Math.max(2, Math.min(16, t.value.split('\n').length + 1)); };
@@ -1260,13 +1279,13 @@ function edDescrizione(r, sync) {
   const lista = videiDi(r);
   lista.forEach((nomeV, iv) => {
     const riga = el('div', 'ed-video-uno');
-    if (lista.length > 1) riga.appendChild(el('p', 'ed-video-num', 'Video ' + (iv + 1) + ' of ' + lista.length));
-    const st = el('p', 'ed-video-stato', 'Loading video…');
+    if (lista.length > 1) riga.appendChild(el('p', 'ed-video-num', 'Video ' + (iv + 1) + ' di ' + lista.length));
+    const st = el('p', 'ed-video-stato', 'Carico il video…');
     riga.appendChild(st);
     (async () => {
       let blob = await vGet(nomeV);
       if (!blob) blob = await prendiVideo(nomeV);
-      if (!blob) { st.textContent = 'Video not on this device yet.'; return; }
+      if (!blob) { st.textContent = 'Video non ancora su questo apparecchio.'; return; }
       const u = URL.createObjectURL(blob);
       edUrl.push(u);
       const vid = el('video');
@@ -1274,7 +1293,7 @@ function edDescrizione(r, sync) {
       st.replaceWith(vid);
     })();
     const az = el('div', 'ed-video-tasti');
-    edConferma(az, 'Remove video', () => {
+    edConferma(az, 'Togli video', () => {
       cambia(() => { r[4] = videiDi(r).filter(x => x !== nomeV).join(','); });
       edCambio(false); edPagina();
     });
@@ -1297,16 +1316,16 @@ function edDescrizione(r, sync) {
     for (const b of tasti.querySelectorAll('button')) b.disabled = true;
     const nuovi = [], sbagli = [];
     for (let i = 0; i < scelti.length; i++) {
-      const di = scelti.length > 1 ? ' ' + (i + 1) + ' of ' + scelti.length : '';
-      errore.textContent = 'Compressing the video' + di + '…';
-      const esito = await tieniVideo(scelti[i], x => { errore.textContent = 'Compressing the video' + di + '… ' + Math.min(99, Math.round(x * 100)) + '%'; });
+      const di = scelti.length > 1 ? ' ' + (i + 1) + ' di ' + scelti.length : '';
+      errore.textContent = 'Comprimo il video' + di + '…';
+      const esito = await tieniVideo(scelti[i], x => { errore.textContent = 'Comprimo il video' + di + '… ' + Math.min(99, Math.round(x * 100)) + '%'; });
       if (esito.errore) { sbagli.push(esito.errore); continue; }
       nuovi.push(esito.nome);
       if (daCaricare.indexOf(esito.nome) < 0) { daCaricare.push(esito.nome); salvaCoda(); }
     }
     for (const b of tasti.querySelectorAll('button')) b.disabled = false;
     errore.classList.add('err');
-    const note = sbagli.concat(troppi > 0 ? [troppi + (troppi === 1 ? ' video left out' : ' videos left out') + ': at most 6 per exercise.'] : []);
+    const note = sbagli.concat(troppi > 0 ? [troppi + ' video lasciati fuori: al massimo 6 per esercizio.'] : []);
     errore.textContent = note.join(' ');
     errore.hidden = !note.length;
     if (nuovi.length) {
@@ -1318,12 +1337,12 @@ function edDescrizione(r, sync) {
     if (nuovi.length) codaVideo();  /* i video partono subito, mentre si continua a scrivere */
   });
   tasti.appendChild(file);
-  const piu = edBottone(tasti, lista.length ? '+ More videos' : '+ Video', '', () => file.click());
+  const piu = edBottone(tasti, lista.length ? '+ Altri video' : '+ Video', '', () => file.click());
   piu.disabled = lista.length >= 6;
   /* oppure fra quelli gia' caricati per altri esercizi */
   const gia = edTuttiVideo(videiDi(r));
   if (gia.length) {
-    const sc = edBottone(tasti, 'From uploaded ones (' + gia.length + ')', '', () => {
+    const sc = edBottone(tasti, 'Già caricati (' + gia.length + ')', '', () => {
       pannello.hidden = !pannello.hidden;
       if (!pannello.hidden && !pannello.children.length) edPannelloVideo(pannello, gia, nomi => {
         cambia(() => { r[4] = videiDi(r).concat(nomi).slice(0, 6).join(','); });
@@ -1362,25 +1381,20 @@ function edPagMattina(box, ctx, listaId) {
   const a = listaId ? o.altre.find(x => x.id === listaId) : null;
   if (listaId && !a) { edVista = { pag: 'morning', ctx: ctx }; edPagina(); return; }
   const L = a ? {
-    nome: () => a.nome || 'Every day', scrivi: v => { a.nome = v; }, ph: 'List name', valore: a.nome,
+    nome: () => a.nome || 'Ogni giorno', scrivi: v => { a.nome = v; }, ph: 'Nome della lista', valore: a.nome,
     via: () => a.via, spegni: v => { a.via = v; }, quando: a.quando, chiave: EV(a.id)
   } : {
     nome: () => nomeMattinaDi(o), scrivi: v => { o.mattina = v && v !== MATTINA_BASE ? v : ''; }, ph: MATTINA_BASE, valore: o.mattina,
     via: () => o.mattinaVia, spegni: v => { o.mattinaVia = v; }, quando: o.mattinaQuando, chiave: MORNING
   };
   edDove(box, ctx);
-  box.appendChild(el('p', 'ed-sez-pag ed-cat', 'EVERY DAY'));
-  edTitolo(box, L.nome(), '');
   const l = el('label', 'ed-spunta');
   const c = el('input', 'schsel');
   c.type = 'checkbox';
   c.checked = !L.via();
   c.addEventListener('change', () => { L.spegni(!c.checked); edCambio(true); });
   l.appendChild(c);
-  l.appendChild(el('span', null, 'Show it in the app'));
-  box.appendChild(l);
-  edQuando(box, L.quando);
-  edSettimanaLista(box, f, L.chiave);
+  l.appendChild(el('span', null, 'Mostra nell’app'));
 
   if (!f.schede[L.chiave]) f.schede[L.chiave] = { es: [], rec: '' };
   /* gli esercizi nella loro tabella, come nella scheda: il nome della lista
@@ -1388,18 +1402,18 @@ function edPagMattina(box, ctx, listaId) {
   const tabella = el('div', 'ed-tab');
   const capo = el('div', 'ed-tab-capo');
   tabella.appendChild(capo);
-  const inNome = edCampo(capo, 'Name', L.valore, { max: 40, ph: L.ph }, (val) => {
+  const inNome = edCampo(capo, 'Nome', L.valore, { max: 40, ph: L.ph }, (val) => {
     L.scrivi(validMattina(val));
     edCambio(true);
     edPagina();
   });
-  inNome.setAttribute('aria-label', 'List name');
-  edEsercizi(box, ctx, L.chiave, f.schede[L.chiave], { lista: tabella });
-  edGruppiBottone(box, ctx, L.chiave);
+  inNome.setAttribute('aria-label', 'Nome della lista');
+  const az = edEsercizi(box, ctx, L.chiave, f.schede[L.chiave], { lista: tabella });
+  edGruppiBottone(az, ctx, L.chiave);
+  az.appendChild(l);
 
   if (a) {
-    const az = el('div', 'ed-azioni');
-    edConferma(az, 'Delete this list', () => {
+    edConferma(az, 'Elimina', () => {
       o.altre = o.altre.filter(x => x !== a);
       delete f.schede[L.chiave];
       /* tolta anche dai giorni della Settimana in cui era scritta */
@@ -1416,8 +1430,9 @@ function edPagMattina(box, ctx, listaId) {
       edCambio(true);
       edRidisegna();
     });
-    box.appendChild(az);
   }
+  edQuando(box, L.quando);
+  edSettimanaLista(box, f, L.chiave);
 }
 
 /* Quando si vede una lista: tutti i giorni, certi giorni della settimana, un
@@ -1426,8 +1441,8 @@ function edPagMattina(box, ctx, listaId) {
    sul posto. */
 let edCalMese = null;           /* il primo del mese mostrato dal calendario */
 function edQuando(box, q) {
-  box.appendChild(el('p', 'ed-sez-pag', 'WHEN'));
-  const modi = [['sempre', 'Every day'], ['giorni', 'Days of the week'], ['ogni', 'Every N days'], ['ciclo', 'Custom rhythm'], ['date', 'Specific dates']];
+  box.appendChild(el('p', 'ed-sez-pag', 'Quando'));
+  const modi = [['sempre', 'Ogni giorno'], ['giorni', 'Certi giorni'], ['ogni', 'Ogni N giorni'], ['ciclo', 'Ritmo'], ['date', 'Date']];
   const chips = el('div', 'chips ed-modi');
   for (const [m, n] of modi) {
     const b = el('button', 'chip' + (q.modo === m ? ' sel' : ''), n);
@@ -1451,7 +1466,7 @@ function edQuando(box, q) {
     const g = el('div', 'chips ed-giorni-sett');
     for (const d of SETTIMANA) {
       const on = q.giorni.indexOf(d) >= 0;
-      const b = el('button', 'chip' + (on ? ' sel' : ''), GIORNI2[d]);
+      const b = el('button', 'chip' + (on ? ' sel' : ''), ED_G[d]);
       b.type = 'button';
       b.addEventListener('click', () => {
         q.giorni = on ? q.giorni.filter(x => x !== d) : q.giorni.concat([d]).sort();
@@ -1464,32 +1479,32 @@ function edQuando(box, q) {
   }
   if (q.modo === 'ogni') {
     const r = el('div', 'ed-ogni');
-    const n = edCampo(r, 'Every how many days', String(q.n), { type: 'number' }, val => {
+    const n = edCampo(r, 'Ogni quanti giorni', String(q.n), { type: 'number' }, val => {
       const x = Math.round(+val);
       q.n = x >= 2 && x <= 14 ? x : q.n;
       edCambio(false);
       edPagina();
     });
     n.min = 2; n.max = 14; n.inputMode = 'numeric';
-    edCampo(r, 'Starting from', q.dal, { type: 'date' }, val => {
+    edCampo(r, 'A partire da', q.dal, { type: 'date' }, val => {
       if (dataOk(val)) { q.dal = val; edCambio(false); }
       edPagina();
     });
     box.appendChild(r);
-    box.appendChild(el('p', 'ed-sotto', q.n === 2 ? 'One day yes, one day no.' : 'One day yes, then ' + (q.n - 1) + ' days no.'));
+    box.appendChild(el('p', 'ed-sotto', q.n === 2 ? 'Un giorno sì e uno no.' : 'Un giorno sì, poi ' + (q.n - 1) + ' no.'));
   }
   if (q.modo === 'ciclo') edCiclo(box, q);
   if (q.modo === 'date') {
     /* le date scelte, come piastrelle: un tocco la toglie */
     const lista = el('div', 'ed-prossimi');
     for (const d of q.date) {
-      const b = el('button', 'ed-pross si', GIORNI2[daChiave(d).getDay()] + ' ' + dataCorta(d) + (daChiave(d).getFullYear() !== today().getFullYear() ? ' ' + daChiave(d).getFullYear() : '') + ' ×');
+      const b = el('button', 'ed-pross si', ED_G[daChiave(d).getDay()] + ' ' + edData(d) + (daChiave(d).getFullYear() !== today().getFullYear() ? ' ' + daChiave(d).getFullYear() : '') + ' ×');
       b.type = 'button';
-      b.setAttribute('aria-label', 'Remove ' + d);
+      b.setAttribute('aria-label', 'Togli ' + edData(d));
       b.addEventListener('click', () => { q.date = q.date.filter(x => x !== d); edCambio(false); edPagina(); });
       lista.appendChild(b);
     }
-    if (!q.date.length) box.appendChild(el('p', 'ed-sotto', 'No dates yet.'));
+    if (!q.date.length) box.appendChild(el('p', 'ed-sotto', 'Nessuna data.'));
     else box.appendChild(lista);
     edCalendario(box, q);
   }
@@ -1500,19 +1515,19 @@ function edQuandoBreve(q) {
   q = q || { modo: 'sempre' };
   const oggi = today();
   const volte = () => { let n = 0; for (let i = 0; i < 7; i++) if (quandoVale(q, chiaveData(piuGiorni(oggi, i)))) n++; return n; };
-  const nei7 = () => { const n = volte(); return n === 1 ? 'once in the next 7 days' : n + ' times in the next 7 days'; };
+  const nei7 = () => { const n = volte(); return n === 1 ? 'una volta nei prossimi 7 giorni' : n + ' volte nei prossimi 7 giorni'; };
   if (q.modo === 'giorni') {
-    if (!q.giorni.length) return 'never';
-    return SETTIMANA.filter(g => q.giorni.indexOf(g) >= 0).map(g => GIORNI2[g]).join(' ') + ' · ' + q.giorni.length + ' a week';
+    if (!q.giorni.length) return 'mai';
+    return SETTIMANA.filter(g => q.giorni.indexOf(g) >= 0).map(g => ED_G[g]).join(' ') + ' · ' + q.giorni.length + ' a settimana';
   }
-  if (q.modo === 'ogni') return (q.n === 2 ? 'one day yes, one no' : 'every ' + q.n + ' days') + ' · ' + nei7();
-  if (q.modo === 'ciclo') return q.passi.map(x => Math.abs(x) + (x > 0 ? ' yes' : ' no')).join(', ') + ' · ' + nei7();
+  if (q.modo === 'ogni') return (q.n === 2 ? 'un giorno sì e uno no' : 'ogni ' + q.n + ' giorni') + ' · ' + nei7();
+  if (q.modo === 'ciclo') return q.passi.map(x => Math.abs(x) + (x > 0 ? ' sì' : ' no')).join(', ') + ' · ' + nei7();
   if (q.modo === 'date') {
     const k = chiaveData(oggi);
     const pross = q.date.find(d => d >= k);
-    return (q.date.length === 1 ? '1 date' : q.date.length + ' dates') + ' · ' + (pross ? 'next ' + GIORNI2[daChiave(pross).getDay()] + ' ' + dataCorta(pross) : 'none coming');
+    return (q.date.length === 1 ? '1 data' : q.date.length + ' date') + ' · ' + (pross ? 'prossima ' + ED_G[daChiave(pross).getDay()] + ' ' + edData(pross) : 'nessuna in arrivo');
   }
-  return 'every day · 7 a week';
+  return 'ogni giorno';
 }
 
 /* La settimana, da leggere mentre si scrive una lista: per ogni giorno i
@@ -1522,7 +1537,7 @@ function edSettimanaLista(box, f, chiave) {
   /* in una preparazione: la settimana di oggi se ci si e' dentro, se no la prima */
   const dentro = f.base || (f.prep.dal <= oggi && oggi <= f.prep.al);
   const lun = lunedi(dentro ? today() : daChiave(f.prep.dal));
-  box.appendChild(el('p', 'ed-sez-pag', 'WEEK'));
+  box.appendChild(el('p', 'ed-sez-pag', 'La settimana'));
   const tab = el('div', 'ed-sett-lista');
   SETTIMANA.forEach((g, pos) => {
     const k = chiaveData(piuGiorni(lun, pos));
@@ -1536,13 +1551,13 @@ function edSettimanaLista(box, f, chiave) {
     const liste = perQuando.concat(tutte.filter(l => perQuando.indexOf(l) < 0 && nelGiorno.indexOf(l.chiave) >= 0));
     const qui = liste.some(l => l.chiave === chiave);
     const riga = el('div', 'ed-sl-riga' + (qui ? ' qui' : '') + (fuori ? ' fuori' : '') + (k === oggi ? ' oggi' : ''));
-    riga.appendChild(el('span', 'ed-sl-giorno', GIORNI2[g] + ' ' + daChiave(k).getDate()));
+    riga.appendChild(el('span', 'ed-sl-giorno', ED_G[g] + ' ' + daChiave(k).getDate()));
     const corpo = el('div', 'ed-sl-corpo');
-    if (fuori) corpo.appendChild(el('span', 'ed-sl-wk', 'outside the preparation'));
+    if (fuori) corpo.appendChild(el('span', 'ed-sl-wk', 'fuori dalla preparazione'));
     else {
       /* i workout del giorno; le liste messe nella Settimana stanno con le altre */
       const nomi = nelGiorno.filter(x => x && !eLista(x));
-      corpo.appendChild(el('span', 'ed-sl-wk', nomi.length ? nomi.join(' + ') : 'Rest'));
+      corpo.appendChild(el('span', 'ed-sl-wk', nomi.length ? nomi.join(' + ') : 'Riposo'));
       for (const l of liste) corpo.appendChild(el('span', 'ed-sl-lista' + (l.chiave === chiave ? ' on' : ''), l.nome));
     }
     riga.appendChild(corpo);
@@ -1559,12 +1574,12 @@ function edCalendario(box, q) {
   const cal = el('div', 'ed-cal');
   const testa = el('div', 'ed-cal-testa');
   const vai = n => { edCalMese = new Date(m0.getFullYear(), m0.getMonth() + n, 1); edPagina(); };
-  const pr = edBottone(testa, '‹', 'ed-tasto', () => vai(-1)); pr.setAttribute('aria-label', 'Previous month');
-  testa.appendChild(el('span', 'ed-cal-mese', MESI3[m0.getMonth()] + ' ' + m0.getFullYear()));
-  const nx = edBottone(testa, '›', 'ed-tasto', () => vai(1)); nx.setAttribute('aria-label', 'Next month');
+  const pr = edBottone(testa, '‹', 'ed-tasto', () => vai(-1)); pr.setAttribute('aria-label', 'Mese prima');
+  testa.appendChild(el('span', 'ed-cal-mese', ED_M[m0.getMonth()] + ' ' + m0.getFullYear()));
+  const nx = edBottone(testa, '›', 'ed-tasto', () => vai(1)); nx.setAttribute('aria-label', 'Mese dopo');
   cal.appendChild(testa);
   const griglia = el('div', 'ed-cal-griglia');
-  for (const g of SETTIMANA) griglia.appendChild(el('span', 'ed-cal-gs', GIORNI2[g]));
+  for (const g of SETTIMANA) griglia.appendChild(el('span', 'ed-cal-gs', ED_G[g]));
   const oggi = chiaveData(today());
   let d = lunedi(m0);
   const fine = new Date(m0.getFullYear(), m0.getMonth() + 1, 0);
@@ -1595,15 +1610,15 @@ function edCiclo(box, q) {
     const r = el('div', 'ed-ciclo-passo');
     const n = el('input', 'campo ed-ciclo-n');
     n.type = 'number'; n.min = 1; n.max = 60; n.inputMode = 'numeric'; n.value = String(Math.abs(x));
-    n.setAttribute('aria-label', 'How many days');
+    n.setAttribute('aria-label', 'Quanti giorni');
     n.addEventListener('change', () => {
       const v = Math.round(+n.value);
       if (v >= 1 && v <= 60) q.passi[i] = x > 0 ? v : -v;
       edCambio(false); edPagina();
     });
     r.appendChild(n);
-    r.appendChild(el('span', 'ed-ciclo-eti', Math.abs(x) === 1 ? 'day' : 'days'));
-    const si = el('button', 'chip' + (x > 0 ? ' sel' : ''), 'yes');
+    r.appendChild(el('span', 'ed-ciclo-eti', Math.abs(x) === 1 ? 'giorno' : 'giorni'));
+    const si = el('button', 'chip' + (x > 0 ? ' sel' : ''), 'sì');
     si.type = 'button';
     si.addEventListener('click', () => { q.passi[i] = Math.abs(x); edCambio(false); edPagina(); });
     const no = el('button', 'chip' + (x < 0 ? ' sel' : ''), 'no');
@@ -1611,23 +1626,23 @@ function edCiclo(box, q) {
     no.addEventListener('click', () => { q.passi[i] = -Math.abs(x); edCambio(false); edPagina(); });
     r.appendChild(si); r.appendChild(no);
     const via = edBottone(r, '×', 'ed-tasto ed-x', () => { q.passi.splice(i, 1); if (!q.passi.length) q.passi.push(1); edCambio(false); edPagina(); });
-    via.setAttribute('aria-label', 'Remove this step');
+    via.setAttribute('aria-label', 'Togli questo passo');
     lista.appendChild(r);
   });
   box.appendChild(lista);
-  const piu = edBottone(box, '+ Step', 'ed-aggiungi', () => {
+  const piu = edBottone(box, '+ Passo', 'ed-aggiungi', () => {
     const ult = q.passi[q.passi.length - 1];
     q.passi.push(ult > 0 ? -1 : 1);
     edCambio(false); edPagina();
   });
   piu.disabled = q.passi.length >= 20;
   const r = el('div', 'ed-ogni');
-  edCampo(r, 'Starting from', q.dal, { type: 'date' }, val => {
+  edCampo(r, 'A partire da', q.dal, { type: 'date' }, val => {
     if (dataOk(val)) { q.dal = val; edCambio(false); }
     edPagina();
   });
   box.appendChild(r);
-  box.appendChild(el('p', 'ed-sotto', q.passi.map(x => Math.abs(x) + ' ' + (x > 0 ? 'yes' : 'no')).join(', ') + ', then again from the start.'));
+  box.appendChild(el('p', 'ed-sotto', q.passi.map(x => Math.abs(x) + ' ' + (x > 0 ? 'sì' : 'no')).join(', ') + ', poi da capo.'));
 }
 
 /* --- un workout --------------------------------------------------------- */
@@ -1637,7 +1652,6 @@ function edPagWorkout(box, ctx, nome) {
   if (!f.schede[nome]) f.schede[nome] = { es: [], rec: '' };
   const sc = f.schede[nome];
   edDove(box, ctx);
-  edTitolo(box, nome, edUsato(f, nome));
 
   /* il workout si scrive nella sua tabella, come si legge nella scheda: il
      nome nella riga grigia in alto, gli esercizi, il recupero in fondo */
@@ -1646,11 +1660,11 @@ function edPagWorkout(box, ctx, nome) {
   tabella.appendChild(capo);
   const errore = el('p', 'nota err');
   errore.hidden = true;
-  const inNome = edCampo(capo, 'Name', nome, { max: 60 }, (val, inp) => {
+  const inNome = edCampo(capo, 'Nome', nome, { max: 60 }, (val, inp) => {
     const nuovo = val.slice(0, 60).trim();
     if (nuovo === nome) return;
-    const msg = !nuovo ? 'A workout needs a name.'
-      : nuovo === MORNING || f.schede[nuovo] || edWorkout(f).indexOf(nuovo) >= 0 ? 'There is already a workout called "' + nuovo + '".'
+    const msg = !nuovo ? 'Serve un nome.'
+      : nuovo === MORNING || f.schede[nuovo] || edWorkout(f).indexOf(nuovo) >= 0 ? 'C’è già un workout «' + nuovo + '».'
       : '';
     if (msg) { errore.textContent = msg; errore.hidden = false; inp.value = nome; return; }
     edRinomina(f, nome, nuovo);
@@ -1658,24 +1672,19 @@ function edPagWorkout(box, ctx, nome) {
     edCambio(true);
     edPagina();
   });
-  inNome.setAttribute('aria-label', 'Workout name');
+  inNome.setAttribute('aria-label', 'Nome del workout');
   box.appendChild(errore);
-  edEsercizi(box, ctx, nome, sc, {
-    lista: tabella,
-    dopo: t => {
-      const rr = el('div', 'ed-tab-rec');
-      const inRec = edCampo(rr, 'Recovery', sc.rec, { max: 60, ph: 'e.g. 1’' }, (val) => {
-        sc.rec = val.slice(0, 60).trim();
-        edCambio(false);
-      });
-      inRec.setAttribute('aria-label', 'Recovery');
-      t.appendChild(rr);
-    }
+  /* il recupero sta nella riga del nome, come nella scheda */
+  const inRec = edCampo(capo, 'Recupero', sc.rec, { max: 60, ph: '–' }, (val) => {
+    sc.rec = val.slice(0, 60).trim();
+    edCambio(false);
   });
-  edGruppiBottone(box, ctx, nome);
-
-  const az = el('div', 'ed-azioni');
-  edConferma(az, 'Delete workout', () => {
+  inRec.setAttribute('aria-label', 'Recupero');
+  inRec.parentElement.classList.add('ed-rec');
+  const az = edEsercizi(box, ctx, nome, sc, { lista: tabella });
+  edGruppiBottone(az, ctx, nome);
+  az.appendChild(el('span', 'ed-usato', edUsato(f, nome)));
+  edConferma(az, 'Elimina', () => {
     delete f.schede[nome];
     /* tolto anche dai giorni in cui era scritto */
     for (const w of f.settimane) {
@@ -1691,7 +1700,6 @@ function edPagWorkout(box, ctx, nome) {
     edCambio(true);
     edRidisegna();
   });
-  box.appendChild(az);
 }
 
 /* In quali giorni c'e' un workout: si legge sotto il titolo. */
@@ -1700,11 +1708,11 @@ function edUsato(f, nome) {
   f.settimane.forEach((w, i) => {
     for (const g of SETTIMANA) {
       if ((w.workout[g] || []).slice(0, w.conti[g] || 0).indexOf(nome) >= 0) {
-        giorni.push((f.settimane.length > 1 ? 'W' + (i + 1) + ' ' : '') + GIORNI2[g]);
+        giorni.push((f.settimane.length > 1 ? 'S' + (i + 1) + ' ' : '') + ED_G[g]);
       }
     }
   });
-  return giorni.length ? 'On: ' + giorni.join(', ') : 'Not in the week yet.';
+  return giorni.length ? giorni.join(', ') : 'fuori dalla settimana';
 }
 
 /* Cambiare nome a un workout: la scheda passa sotto il nome nuovo, e i giorni
@@ -1722,9 +1730,7 @@ function edRinomina(f, vecchio, nuovo) {
 }
 
 function edGruppiBottone(box, ctx, nome) {
-  const b = el('div', 'ed-azioni');
-  edBottone(b, 'Groups', '', () => apriGruppi(ctx, nome, null));
-  box.appendChild(b);
+  edBottone(box, 'Gruppi', '', () => apriGruppi(ctx, nome, null));
 }
 
 /* --- un workout nuovo --------------------------------------------------- */
@@ -1732,18 +1738,18 @@ function edGruppiBottone(box, ctx, nome) {
 function edPagNuovo(box, ctx) {
   const f = edFonte(ctx);
   edDove(box, ctx);
-  edTitolo(box, 'New workout', '');
+  edTitolo(box, 'Workout nuovo', '');
   const errore = el('p', 'nota err');
   errore.hidden = true;
-  const inp = edCampo(box, 'Name', '', { max: 60, ph: 'e.g. CALI' }, () => {});
+  const inp = edCampo(box, 'Nome', '', { max: 60 }, () => {});
   box.appendChild(errore);
   const az = el('div', 'ed-azioni');
   /* Invio nel campo vale come Create */
   inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); crea.click(); } });
-  const crea = edBottone(az, 'Create', 'ed-ok', () => {
+  const crea = edBottone(az, 'Crea', 'ed-ok', () => {
     const nome = inp.value.slice(0, 60).trim();
-    const msg = !nome ? 'Write a name first.'
-      : f.schede[nome] || edWorkout(f).indexOf(nome) >= 0 ? 'There is already a workout called "' + nome + '".' : '';
+    const msg = !nome ? 'Scrivi prima un nome.'
+      : f.schede[nome] || edWorkout(f).indexOf(nome) >= 0 ? 'C’è già un workout «' + nome + '».' : '';
     if (msg) { errore.textContent = msg; errore.hidden = false; inp.focus(); return; }
     f.schede[nome] = { es: [['', '', [], '', '']], rec: '' };
     edVista = { pag: 'workout', ctx: ctx, nome: nome };
@@ -1758,10 +1764,10 @@ function edPagNuovo(box, ctx) {
 
 /* Le date di una preparazione vanno bene? Torna il problema, o ''. */
 function edDateOk(dal, al, id) {
-  if (!dataOk(dal) || !dataOk(al)) return 'Choose both dates.';
-  if (al < dal) return 'The end is before the start.';
+  if (!dataOk(dal) || !dataOk(al)) return 'Scegli tutte e due le date.';
+  if (al < dal) return 'La fine è prima dell’inizio.';
   const altra = tstore.prep.find(p => p.id !== id && p.dal <= al && dal <= p.al);
-  if (altra) return 'These dates overlap "' + nomePrep(altra) + '" (' + datePrep(altra) + ').';
+  if (altra) return 'Queste date si sovrappongono a «' + nomePrep(altra) + '» (' + datePrep(altra) + ').';
   return '';
 }
 
@@ -1782,16 +1788,16 @@ function edNuovaPrep(nome, dal, al) {
 }
 
 function edPagNuovaPrep(box) {
-  edTitolo(box, 'Add preparation', '');
+  edTitolo(box, 'Preparazione nuova', '');
   const k0 = chiaveData(today());
-  const nome = edCampo(box, 'Name (optional)', '', { max: 50, ph: 'e.g. November exam' }, () => {});
-  const dal = edCampo(box, 'From', k0, { type: 'date' }, () => {});
-  const al = edCampo(box, 'To', chiaveData(piuGiorni(today(), 27)), { type: 'date' }, () => {});
+  const nome = edCampo(box, 'Nome', '', { max: 50 }, () => {});
+  const dal = edCampo(box, 'Dal', k0, { type: 'date' }, () => {});
+  const al = edCampo(box, 'Al', chiaveData(piuGiorni(today(), 27)), { type: 'date' }, () => {});
   const errore = el('p', 'nota err');
   errore.hidden = true;
   box.appendChild(errore);
   const az = el('div', 'ed-azioni');
-  edBottone(az, 'Create preparation', 'ed-ok', () => {
+  edBottone(az, 'Crea', 'ed-ok', () => {
     const msg = edDateOk(dal.value, al.value, null);
     if (msg) { errore.textContent = msg; errore.hidden = false; return; }
     const p = edNuovaPrep(nome.value.slice(0, 50).trim(), dal.value, al.value);
@@ -1807,18 +1813,18 @@ function edPagPrep(box, id) {
   const p = f.prep;
   const k0 = chiaveData(today());
   edDove(box, id);
-  const stato = p.al < k0 ? 'Ended.' : p.dal <= k0 ? 'In progress: the app shows it now.' : 'Starts in ' + giorniFra(k0, p.dal) + ' days.';
+  const stato = p.al < k0 ? 'Finita.' : p.dal <= k0 ? 'In corso.' : 'Comincia fra ' + giorniFra(k0, p.dal) + (giorniFra(k0, p.dal) === 1 ? ' giorno.' : ' giorni.');
   edTitolo(box, nomePrep(p), stato);
 
   const errore = el('p', 'nota err');
   errore.hidden = true;
-  edCampo(box, 'Name', p.nome, { max: 50, ph: 'Preparation' }, (val) => {
+  edCampo(box, 'Nome', p.nome, { max: 50, ph: 'Preparazione' }, (val) => {
     p.nome = val.slice(0, 50).trim();
     edCambio(true);
     edPagina();
   });
-  const dal = edCampo(box, 'From', p.dal, { type: 'date' }, () => cambiaDate());
-  const al = edCampo(box, 'To', p.al, { type: 'date' }, () => cambiaDate());
+  const dal = edCampo(box, 'Dal', p.dal, { type: 'date' }, () => cambiaDate());
+  const al = edCampo(box, 'Al', p.al, { type: 'date' }, () => cambiaDate());
   box.appendChild(errore);
   /* l'ultimo giorno puo' essere il giorno dell'evento: si vede col suo nome */
   const lf = el('label', 'ed-spunta');
@@ -1827,7 +1833,7 @@ function edPagPrep(box, id) {
   cf.checked = !!p.nomeFine;
   cf.addEventListener('change', () => { p.nomeFine = cf.checked; edCambio(false); });
   lf.appendChild(cf);
-  lf.appendChild(el('span', null, 'The last day (' + dataCorta(p.al) + ') shows the name "' + nomePrep(p) + '"'));
+  lf.appendChild(el('span', null, 'L’ultimo giorno (' + edData(p.al) + ') mostra «' + nomePrep(p) + '»'));
   box.appendChild(lf);
   function cambiaDate() {
     const msg = edDateOk(dal.value, al.value, p.id);
@@ -1840,21 +1846,20 @@ function edPagPrep(box, id) {
 
   /* le settimane: quante ne tocca il periodo, e quante sono scritte */
   const tot = settimaneDel(p);
-  box.appendChild(el('p', 'ed-sez-pag', 'WEEKS'));
-  box.appendChild(el('p', 'ed-sotto', 'The period touches ' + tot + (tot === 1 ? ' week' : ' weeks') +
-    ' (Monday to Sunday). Written: ' + p.settimane.length + '.' +
-    (p.settimane.length < tot ? ' The last one repeats until the end.' : '')));
+  box.appendChild(el('p', 'ed-sez-pag', 'Settimane'));
+  box.appendChild(el('p', 'ed-sotto', 'Scritte ' + p.settimane.length + ' su ' + tot + '.' +
+    (p.settimane.length < tot ? ' L’ultima si ripete fino alla fine.' : '')));
   const lista = el('div', 'ed-lista-sett');
   p.settimane.forEach((w, i) => {
     const inizio = piuGiorni(lunedi(daChiave(p.dal)), 7 * i);
-    const b = el('button', 'ed-voce', 'Week ' + (i + 1) + ' · ' + dataCorta(chiaveData(inizio)) + ' – ' + dataCorta(chiaveData(piuGiorni(inizio, 6))));
+    const b = el('button', 'ed-voce', 'Settimana ' + (i + 1) + ' · ' + edData(chiaveData(inizio)) + ' – ' + edData(chiaveData(piuGiorni(inizio, 6))));
     b.type = 'button';
     b.addEventListener('click', () => edVai({ pag: 'week', ctx: id, sett: i }));
     lista.appendChild(b);
   });
   box.appendChild(lista);
   const az1 = el('div', 'ed-azioni');
-  edBottone(az1, '+ Add week (copy of week ' + p.settimane.length + ')', '', () => {
+  edBottone(az1, '+ Settimana (copia della ' + p.settimane.length + ')', '', () => {
     p.settimane.push(copia(p.settimane[p.settimane.length - 1]));
     edVista = { pag: 'week', ctx: id, sett: p.settimane.length - 1 };
     edCambio(true);
@@ -1863,16 +1868,16 @@ function edPagPrep(box, id) {
   box.appendChild(az1);
 
   const az2 = el('div', 'ed-azioni');
-  edBottone(az2, 'Duplicate', '', () => {
+  edBottone(az2, 'Duplica', '', () => {
     /* la copia parte il giorno dopo la fine, e dura uguale */
     const durata = giorniFra(p.dal, p.al);
     const dal2 = chiaveData(piuGiorni(daChiave(p.al), 1));
     const al2 = chiaveData(piuGiorni(daChiave(dal2), durata));
     const msg = edDateOk(dal2, al2, null);
-    if (msg) { errore.textContent = 'The copy would start on ' + dataCorta(dal2) + ': ' + msg; errore.hidden = false; return; }
+    if (msg) { errore.textContent = 'La copia partirebbe il ' + edData(dal2) + ': ' + msg; errore.hidden = false; return; }
     const q = copia(p);
     q.id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    q.nome = (p.nome || 'Preparation') + ' (copy)';
+    q.nome = (p.nome || 'Preparazione') + ' (copia)';
     q.dal = dal2; q.al = al2;
     tstore.prep.push(q);
     tstore.prep.sort((a, b) => a.dal < b.dal ? -1 : 1);
@@ -1880,7 +1885,7 @@ function edPagPrep(box, id) {
     edCambio(true);
     edRidisegna();
   });
-  edConferma(az2, 'Delete preparation', () => {
+  edConferma(az2, 'Elimina', () => {
     tstore.prep = tstore.prep.filter(x => x.id !== p.id);
     edVista = { pag: 'week', ctx: 'base', sett: 0 };
     edCambio(true);
@@ -1900,12 +1905,12 @@ if (stretto.addEventListener) stretto.addEventListener('change', () => { if (!st
 const edNorm = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 function edNomeScheda(o, k) {
   if (k === MORNING) return nomeMattinaDi(o);
-  if (k.indexOf('__ev_') === 0) { const a = (o.altre || []).find(x => EV(x.id) === k); return a ? (a.nome || 'Every day') : 'Every day'; }
+  if (k.indexOf('__ev_') === 0) { const a = (o.altre || []).find(x => EV(x.id) === k); return a ? (a.nome || 'Ogni giorno') : 'Ogni giorno'; }
   return k;
 }
 function edLibreria() {
   const m = new Map();
-  const fonti = [{ nome: 'Plan', o: tstore }].concat(tstore.prep.map(p => ({ nome: nomePrep(p), o: p })));
+  const fonti = [{ nome: 'Piano', o: tstore }].concat(tstore.prep.map(p => ({ nome: nomePrep(p), o: p })));
   for (const r of tstore.libreria) {
     const n = edNorm(r[0]);
     if (!n) continue;
@@ -2019,7 +2024,7 @@ function edPadriPossibili(nome) {
 let edChiedi = new Set();
 function edDomanda(k, nome, sc) {
   const box = el('div', 'ed-domanda');
-  box.appendChild(el('p', 'ed-domanda-t', '"' + nome + '" is new: a main exercise or a variant of another one?'));
+  box.appendChild(el('p', 'ed-domanda-t', '«' + nome + '» è nuovo: esercizio a sé o variante di un altro?'));
   const t = el('div', 'ed-domanda-tasti');
   const fatto = () => {
     edChiedi.delete(k);
@@ -2027,12 +2032,12 @@ function edDomanda(k, nome, sc) {
     edCambio(false);
     edPagina();
   };
-  edBottone(t, 'Main exercise', '', () => { edMetaSet(k, 'p', ''); fatto(); });
+  edBottone(t, 'A sé', '', () => { edMetaSet(k, 'p', ''); fatto(); });
   const proposti = edPadriPossibili(nome);
-  for (const p of proposti) edBottone(t, 'Variant of ' + p, '', () => { edFaiVariante(k, p); fatto(); });
+  for (const p of proposti) edBottone(t, 'Variante di ' + p, '', () => { edFaiVariante(k, p); fatto(); });
   if (edPrincipali(k).length) {
     const cerca = edCercaPadre(k, '', p => { if (p) { edFaiVariante(k, p); fatto(); } });
-    cerca.querySelector('input').placeholder = 'Variant of another one… search';
+    cerca.querySelector('input').placeholder = 'Variante di… cerca';
     t.appendChild(cerca);
   }
   box.appendChild(t);
@@ -2059,20 +2064,20 @@ let edLibCerca = '';
 let edLibMsg = '';
 function edPagLibreria(box) {
   const tutti = edLibreria();
-  edTitolo(box, 'Exercise library', '');
+  edTitolo(box, 'Libreria esercizi', '');
   /* un esercizio nuovo, solo in libreria: il nome, poi video e descrizione */
   const nuovo = el('div', 'ed-lib-nuovo');
   const nomeN = el('input', 'campo');
-  nomeN.type = 'text'; nomeN.maxLength = 60; nomeN.placeholder = 'New exercise name';
+  nomeN.type = 'text'; nomeN.maxLength = 60; nomeN.placeholder = 'Esercizio nuovo';
   nuovo.appendChild(edTendina(nomeN, () => tutti.map(x => x.nome), v => { nomeN.value = v; aggiungi(); },
-                               { cls: 'nome', nuova: 'New exercise, not in the library yet' }));
+                               { cls: 'nome', nuova: 'Esercizio nuovo' }));
   const errN = el('p', 'nota ed-lib-msg'); errN.hidden = !edLibMsg; errN.textContent = edLibMsg; edLibMsg = '';
   const aggiungi = () => {
     const nome = nomeN.value.slice(0, 60).trim();
     if (!nome) return;
     const k = edNorm(nome);
     if (edLibreria().some(x => edNorm(x.nome) === k)) {
-      edLibMsg = '"' + nome + '" is already in the library: it is open below.';
+      edLibMsg = '«' + nome + '» c’è già: è aperto qui sotto.';
       edLibAperti.add(k); edLibCerca = nome; edPagina();
       return;
     }
@@ -2082,24 +2087,26 @@ function edPagLibreria(box) {
     edCambio(false);
     edPagina();
   };
-  edBottone(nuovo, '+ Add to library', 'ed-ok', aggiungi);
+  edBottone(nuovo, '+ Aggiungi', 'ed-ok', aggiungi);
   nomeN.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); aggiungi(); } });
   box.appendChild(nuovo);
   box.appendChild(errN);
   const cerca = el('input', 'campo ed-lib-cerca');
-  cerca.type = 'search'; cerca.placeholder = 'Search an exercise…';
+  cerca.type = 'search'; cerca.placeholder = 'Cerca fra ' + tutti.length + ' esercizi…';
   cerca.value = edLibCerca;
-  box.appendChild(cerca);
+  const filtri = el('div', 'ed-lib-filtri');
+  filtri.appendChild(cerca);
+  box.appendChild(filtri);
   const senza = tutti.filter(x => !x.video).length;
-  const filtro = el('button', 'ed-lib-filtro' + (edLibSenzaVideo ? ' on' : ''), 'Without video · ' + senza);
+  const filtro = el('button', 'ed-lib-filtro' + (edLibSenzaVideo ? ' on' : ''), 'Senza video ' + senza);
   filtro.type = 'button';
   filtro.setAttribute('aria-pressed', edLibSenzaVideo ? 'true' : 'false');
   filtro.addEventListener('click', () => { edLibSenzaVideo = !edLibSenzaVideo; edPagina(); });
-  box.appendChild(filtro);
-  const selez = el('button', 'ed-lib-filtro' + (edLibSel ? ' on' : ''), edLibSel ? 'Done' : 'Select');
+  filtri.appendChild(filtro);
+  const selez = el('button', 'ed-lib-filtro' + (edLibSel ? ' on' : ''), edLibSel ? 'Fatto' : 'Scegli');
   selez.type = 'button';
   selez.addEventListener('click', () => { edLibSel = edLibSel ? null : new Set(); edPagina(); });
-  box.appendChild(selez);
+  filtri.appendChild(selez);
   const lista = el('div', 'ed-lib');
   box.appendChild(lista);
   const perNome = new Map(tutti.map(x => [x.k, x]));
@@ -2123,7 +2130,7 @@ function edPagLibreria(box) {
       const vv = (figli.get(x.k) || []).filter(va);
       if (va(x) || vv.length) { righe.push({ x: x, v: false }); for (const y of vv) righe.push({ x: y, v: true }); }
     }
-    lista.appendChild(el('p', 'ed-sotto', righe.length + (righe.length === 1 ? ' exercise' : ' exercises')));
+    if (q || edLibSenzaVideo) lista.appendChild(el('p', 'ed-sotto', righe.length === 1 ? '1 esercizio' : righe.length + ' esercizi'));
     if (edLibSel) lista.appendChild(barraSel());
     for (const { x, v: variante } of righe) voce(x, variante);
     /* arrivati dal ✎ di un workout: la scheda aperta si porta in vista */
@@ -2138,7 +2145,7 @@ function edPagLibreria(box) {
   function barraSel() {
     const b = el('div', 'ed-lib-sel');
     const n = edLibSel.size;
-    b.appendChild(el('p', 'ed-sotto', n + ' selected'));
+    b.appendChild(el('p', 'ed-sotto', n + (n === 1 ? ' scelto' : ' scelti')));
     if (!n) return b;
     const scelti = tutti.filter(x => edLibSel.has(x.k));
     const az = el('div', 'ed-lib-nuovo');
@@ -2147,13 +2154,13 @@ function edPagLibreria(box) {
       for (const x of scelti) if (x.k !== edNorm(p)) edFaiVariante(x.k, p);
       edCambio(false); edPagina();
     });
-    sel.querySelector('input').placeholder = 'Make them variants of… search';
+    sel.querySelector('input').placeholder = 'Falli varianti di… cerca';
     az.appendChild(sel);
-    edBottone(az, 'Make them main', '', () => { for (const x of scelti) edMetaSet(x.k, 'p', ''); edCambio(false); edPagina(); });
+    edBottone(az, 'Falli a sé', '', () => { for (const x of scelti) edMetaSet(x.k, 'p', ''); edCambio(false); edPagina(); });
     b.appendChild(az);
     const via = el('div', 'ed-azioni');
-    edConferma(via, 'Delete ' + n + ' everywhere', () => {
-      edAnnullabile(n + ' exercises deleted everywhere', edFoto());
+    edConferma(via, 'Elimina ' + n + ' ovunque', () => {
+      edAnnullabile(n + (n === 1 ? ' esercizio eliminato' : ' esercizi eliminati'), edFoto());
       for (const x of scelti) edCancellaOvunque(x.k);
       edLibSel = new Set();
       edCambio(false); edPagina();
@@ -2183,32 +2190,32 @@ function edPagLibreria(box) {
       if (aperto) {
         const c = el('div', 'ed-lib-corpo');
         if (edChiedi.has(k)) c.appendChild(edDomanda(k, x.nome, null));
-        c.appendChild(el('p', 'ed-lib-usi', x.usi.length ? 'Used in: ' + x.usi.join(', ') : 'Only in the library, not in a workout yet.'));
+        c.appendChild(el('p', 'ed-lib-usi', x.usi.length ? 'In: ' + x.usi.join(', ') : 'In nessun workout.'));
         /* il nome: cambiarlo qui lo cambia ovunque */
         const nomeC = el('input', 'campo ed-lib-nomecampo');
         nomeC.type = 'text'; nomeC.maxLength = 60; nomeC.value = x.nome;
-        nomeC.setAttribute('aria-label', 'Exercise name');
+        nomeC.setAttribute('aria-label', 'Nome dell’esercizio');
         nomeC.addEventListener('change', () => {
           const nuovo = nomeC.value.slice(0, 60).trim();
           if (!nuovo) { nomeC.value = x.nome; return; }
           /* un nome che c'e' gia': i due diventerebbero uno solo. Si chiede prima */
           const kn = edNorm(nuovo);
           if (kn !== k && edRigheDi(kn).length &&
-              !confirm('"' + nuovo + '" already exists.\n\nMerge "' + x.nome + '" into it? They become one exercise everywhere; all videos and descriptions stay.')) {
+              !confirm('«' + nuovo + '» c’è già.\n\nUnire «' + x.nome + '» a quello? Diventano un esercizio solo ovunque; video e descrizioni restano.')) {
             nomeC.value = x.nome; return;
           }
           const unito = edLibRinomina(k, nuovo);
           edLibAperti.delete(k); edLibAperti.add(edNorm(unito || nuovo));
-          edLibMsg = unito ? '"' + x.nome + '" is now one exercise with "' + unito + '".' : '';
+          edLibMsg = unito ? '«' + x.nome + '» ora è un esercizio solo con «' + unito + '».' : '';
           if (edLibCerca) edLibCerca = unito || nuovo;
           edCambio(false); edPagina();
         });
         c.appendChild(nomeC);
         /* la postilla: il padre, da correggere qui */
         const meta = el('div', 'ed-lib-meta');
-        const lp = el('div', 'ed-lib-postilla', 'Variant of ');
+        const lp = el('div', 'ed-lib-postilla', 'Variante di ');
         const px = padreDi(x);
-        lp.appendChild(edCercaPadre(k, px ? px.nome : '', p => { edFaiVariante(k, p); edCambio(false); edPagina(); }, '— main exercise'));
+        lp.appendChild(edCercaPadre(k, px ? px.nome : '', p => { edFaiVariante(k, p); edCambio(false); edPagina(); }, '— a sé'));
         meta.appendChild(lp);
         c.appendChild(meta);
         /* descrizione e video: una riga di lavoro con quelli mostrati; ogni
@@ -2216,9 +2223,9 @@ function edPagLibreria(box) {
         const r = [x.nome, '', [], x.desc, x.video];
         c.appendChild(edDescrizione(r, () => { const L = edLib(k, x.nome); L[3] = r[3] || ''; L[4] = r[4] || ''; }));
         const az = el('div', 'ed-azioni');
-        c.appendChild(el('p', 'ed-lib-nota', 'Delete everywhere removes it from the library' + (x.usi.length ? ' and from: ' + x.usi.join(', ') : '') + '.'));
-        edConferma(az, 'Delete everywhere', () => {
-          edAnnullabile('"' + x.nome + '" deleted everywhere', edFoto());
+        c.appendChild(el('p', 'ed-lib-nota', 'Si toglie dalla libreria' + (x.usi.length ? ' e da: ' + x.usi.join(', ') : '') + '.'));
+        edConferma(az, 'Elimina ovunque', () => {
+          edAnnullabile('«' + x.nome + '» eliminato', edFoto());
           edCancellaOvunque(k); edLibAperti.delete(k); edCambio(false); edPagina();
         });
         c.appendChild(az);

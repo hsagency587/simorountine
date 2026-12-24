@@ -400,3 +400,5 @@ body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 #editor{margin:auto;border-radius:14px;border-bottom:1px solid var(--line)}#editor .chiusura-box::before{content:none}
 .pr:hover,.tk:hover,.pmenu button:hover,.pnav button:hover,.vpc button:hover{background:var(--surface)}
 }
+/* l'editor dei workout sul PC: elenco e scheda affiancati */
+@media(min-width:1000px){.drawer.sx.ed-largo>*{max-width:1080px}}

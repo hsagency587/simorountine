@@ -1656,7 +1656,7 @@ async function tieniVideo(f, avanza) {
   const piccolo = await comprimiVideo(f, avanza);
   if (piccolo && piccolo.size < f.size) f = new File([piccolo], 'video.mp4', { type: 'video/mp4' });
   if (f.size > VIDEO_MAX) {
-    return { errore: 'Video too big: ' + Math.round(f.size / 1048576) + ' MB, the limit is 60 MB. Record a shorter clip, or at 720p.' };
+    return { errore: 'Video troppo grande: ' + Math.round(f.size / 1048576) + ' MB, il massimo è 60 MB. Fallo più corto o a 720p.' };
   }
   const est = (f.name.match(/\.(mp4|webm|mov|m4v)$/i) || [0, 'mp4'])[1].toLowerCase();
   const nome = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + est;
@@ -1664,7 +1664,7 @@ async function tieniVideo(f, avanza) {
   try {
     await vPut(nome, new Blob([f], { type: tipoVideo(nome) }));
   } catch (e) {
-    return { errore: 'This device has no room for the video.' };
+    return { errore: 'Non c’è spazio per il video su questo apparecchio.' };
   }
   return { nome: nome };
 }
@@ -1724,12 +1724,12 @@ function disegnaGruppi() {
   chips.textContent = '';
   for (const v of vie) {
     const c = el('button', 'chip chipw' + (grp.via && stessaVia(v, grp.via) ? ' sel' : ''),
-                 v.join(' › ') || '(no name)');
+                 v.join(' › ') || '(senza nome)');
     c.type = 'button';
     c.dataset.gapri = JSON.stringify(v);
     chips.appendChild(c);
   }
-  const piu = el('button', 'chip chipw chipnuovo', '+ new');
+  const piu = el('button', 'chip chipw chipnuovo', '+ nuovo');
   piu.type = 'button';
   piu.dataset.gnuovo = '1';
   chips.appendChild(piu);
@@ -1743,7 +1743,7 @@ function disegnaGruppi() {
 
   const sel = $('gDentro');
   sel.textContent = '';
-  const nessuno = el('option', null, 'top level');
+  const nessuno = el('option', null, 'da solo');
   nessuno.value = '';
   sel.appendChild(nessuno);
   for (const v of vie) {
@@ -1777,10 +1777,10 @@ function disegnaGruppi() {
     if (r[1]) l.appendChild(el('span', 'grival', r[1]));
     lista.appendChild(l);
   });
-  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Nothing written yet'));
+  if (!lista.children.length) lista.appendChild(el('p', 'vuoto', 'Ancora vuoto'));
   $('gNuovoEs').value = '';
   $('gNuovoQ').value = '';
-  $('gElimina').textContent = 'Delete this group';
+  $('gElimina').textContent = 'Sciogli il gruppo';
 }
 
 /* --- copia e incolla di un gruppo ---------------------------------------
@@ -1833,13 +1833,13 @@ for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('gElenco').add
 $('gElenco').addEventListener('contextmenu', ev => { if (ev.target.closest('button[data-gapri]')) ev.preventDefault(); });
 function mostraCopia(a) {
   for (const x of $('gElenco').querySelectorAll('.gcopia')) x.remove();
-  const b = el('button', 'chip gcopia', 'Copy');
+  const b = el('button', 'chip gcopia', 'Copia');
   b.type = 'button';
   b.addEventListener('click', ev => {
     ev.stopPropagation();
     const sc = schedeDi(grp.src)[grp.scheda];
     const via = viaGruppi(JSON.parse(a.dataset.gapri));
-    b.textContent = copiaGruppo(sc, via) ? 'Copied ✓' : 'Could not copy';
+    b.textContent = copiaGruppo(sc, via) ? 'Copiato ✓' : 'Non riesco a copiare';
     b.disabled = true;
     setTimeout(() => b.remove(), 1500);
   });
@@ -1880,7 +1880,7 @@ $('gNome').addEventListener('change', () => {
   /* un nome gia' usato da un altro gruppo li unirebbe: si chiede prima */
   const altra = via.slice(0, d).concat([v]);
   if (via[d] && sc.es.some(r => dentroVia(r[2] || [], altra)) &&
-      !confirm('There is already a group "' + v + '" here.\n\nMerge the two groups into one?')) {
+      !confirm('C’è già un gruppo «' + v + '».\n\nUnire i due gruppi?')) {
     $('gNome').value = via[d]; return;
   }
   for (const r of sc.es) {
@@ -1979,13 +1979,13 @@ const esDelGruppo = (sc, via) => sc.es.filter(r => r[0] && dentroVia(r[2] || [],
 function riassuntoTipo(t, n) {
   if (t.t === 'tabata') {
     const tot = t.g ? t.g * n * (t.l + t.r) - t.r : 0;
-    return 'Timer: ' + n + (n === 1 ? ' exercise' : ' exercises') + ' in a row, ' + t.l + '" of work and ' + t.r + '" of rest each, ' +
-      (t.g ? t.g + (t.g === 1 ? ' round' : ' rounds') + ' · ' + mmss(tot) + ' in total.' : 'one round after another until Stop.');
+    return 'Timer: ' + n + (n === 1 ? ' esercizio' : ' esercizi di fila') + ', ' + t.l + '" di lavoro e ' + t.r + '" di recupero, ' +
+      (t.g ? t.g + (t.g === 1 ? ' giro' : ' giri') + ' · ' + mmss(tot) + ' in tutto.' : 'un giro dopo l’altro fino a Stop.');
   }
   const a = t.a.length ? t.a : [1];
   const turno = a.slice(0, Math.max(1, n)).map(x => x + ' min').join(' + ');
-  return 'Timer: a new minute every 60", ' + (n > 1 ? 'exercises in turn (' + turno + '), ' : '') +
-    (t.m ? t.m + ' minutes in total.' : 'until Stop.');
+  return 'Timer: un minuto nuovo ogni 60", ' + (n > 1 ? 'esercizi a turno (' + turno + '), ' : '') +
+    (t.m ? t.m + ' minuti in tutto.' : 'fino a Stop.');
 }
 
 function disegnaTipo(sc, via) {
@@ -1998,7 +1998,7 @@ function disegnaTipo(sc, via) {
     b.classList.toggle('consigliato', !!consiglio && consiglio.t === b.dataset.gtipo);
   }
   $('gConsiglio').hidden = !consiglio;
-  if (consiglio) $('gConsiglio').textContent = 'The name says ' + (consiglio.t === 'tabata' ? 'Tabata' : 'EMOM') + '.';
+  if (consiglio) $('gConsiglio').textContent = 'Dal nome sembra ' + (consiglio.t === 'tabata' ? 'Tabata' : 'EMOM') + '.';
   $('gTabata').hidden = !t || t.t !== 'tabata';
   $('gEmom').hidden = !t || t.t !== 'emom';
   const es = esDelGruppo(sc, via);
@@ -2010,7 +2010,7 @@ function disegnaTipo(sc, via) {
     const box = $('gAlt');
     box.textContent = '';
     if (es.length > 1) {
-      box.appendChild(el('p', 'nota', 'Minutes in a row for each exercise, then the next:'));
+      box.appendChild(el('p', 'nota', 'Minuti di fila per ogni esercizio:'));
       es.forEach((r, i) => {
         const l = el('label', 'gnum');
         l.appendChild(el('span', 'galt-es', r[0]));
@@ -2026,7 +2026,7 @@ function disegnaTipo(sc, via) {
   }
   $('gTimerNota').hidden = !t;
   const passi = es.reduce((n, r) => n + latiDi(t, r[0]), 0);
-  if (t) $('gTimerNota').textContent = es.length ? riassuntoTipo(t, passi) : 'No exercises in this group yet.';
+  if (t) $('gTimerNota').textContent = es.length ? riassuntoTipo(t, passi) : 'Nessun esercizio nel gruppo.';
 }
 
 function tipoCambia(fa) {
@@ -2076,7 +2076,7 @@ $('gAlt').addEventListener('change', ev => {
 $('gElimina').addEventListener('click', () => {
   if (!grp || !grp.via) return;
   const b = $('gElimina');
-  if (b.textContent !== 'Sure? Tap again') { b.textContent = 'Sure? Tap again'; return; }
+  if (b.textContent !== 'Sicuro? Tocca ancora') { b.textContent = 'Sicuro? Tocca ancora'; return; }
   const sc = schedeDi(grp.src)[grp.scheda];
   const via = grp.via, d = via.length - 1;
   for (const r of sc.es) {
@@ -2139,7 +2139,7 @@ function paintSalva() {
   b.disabled = P.salvando() || (!da && !err);
   b.classList.toggle('err', err);
   b.classList.toggle('fatto', !da && !err && !P.salvando());
-  b.textContent = P.salvando() ? 'Publishing…' : err ? 'Retry' : da ? 'Publish' : 'Published ✓';
+  b.textContent = P.salvando() ? 'Salvo…' : err ? 'Riprova' : da ? 'Salva' : 'Salvato ✓';
 }
 
 /* La riga accanto al titolo dell'editor: i video quando caricano, altrimenti
@@ -2149,7 +2149,7 @@ function paintSync(msg, err) {
   const s = $('edStato');
   if (!s) return;
   const errRt = P.sporco() ? P.errore() : '';
-  const t = syncErr ? syncMsg : errRt ? errRt : syncMsg || (P.daPubblicare() ? 'not published' : '');
+  const t = syncErr ? syncMsg : errRt ? errRt : syncMsg;
   s.textContent = t;
   s.classList.toggle('err', syncErr || !!errRt);
 }
@@ -2204,8 +2204,8 @@ async function codaVideo() {
     salvaCoda();
     const lista = daCaricare.slice();
     for (let i = 0; i < lista.length; i++) {
-      const riga = 'uploading video ' + (i + 1) + ' of ' + lista.length;
-      paintSync(riga + '… keep the app open');
+      const riga = 'carico il video ' + (i + 1) + ' di ' + lista.length;
+      paintSync(riga + '… tieni aperta l’app');
       const ok = await caricaVideo(lista[i], x => paintSync(riga + '… ' + Math.round(x * 100) + '%'), t => paintSync(riga + ': ' + t));
       if (ok) {
         daCaricare = daCaricare.filter(x => x !== lista[i]);
@@ -2218,10 +2218,10 @@ async function codaVideo() {
   }
   const n = daCaricare.length;
   if (n) {
-    paintSync(n + (n === 1 ? ' video still to upload' : ' videos still to upload') + ': retrying in a minute', true);
+    paintSync(n + ' video da caricare: riprovo fra un minuto', true);
     ritentaVideo = setTimeout(codaVideo, 60000);
   } else if (!P.daPubblicare()) {
-    paintSync('videos uploaded at ' + fmtTime.format(new Date()));
+    paintSync('');
   }
   paintSalva();
 }
