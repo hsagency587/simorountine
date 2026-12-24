@@ -166,7 +166,11 @@ const chiaveNota = (id, r) => 'nota:' + id + ':' + norma(r);
    le sotto-task e si vedono. Il report ai clienti lo mette l'app, non e' una descrizione: si vede sempre */
 const REPORT = 'Report per i clienti', righeN = t => (t.nota || '').split('\n').filter(Boolean);
 const inVista = (k, t) => (lavoro(t) ? righeN(t).filter(r => r === REPORT && reportClienti(k)) : righeN(t)), descr = (k, t) => lavoro(t) && righeN(t).length > inVista(k, t).length;
-const apertaS = (k, t) => !PV.chiusi[t.id] && (!descr(k, t) || aperti[k + t.id] === true);
+/* il punto di adesso e' sempre aperto, anche se la sessione era stata chiusa un altro giorno: lo chiude «Chiudi tutto» (o un
+   tocco, fino al punto dopo) */
+const diAdesso = (k, id) => k === oggiK() && id === adesso(), chiusaS = (k, t) => (diAdesso(k, t.id) ? !eAperto(k, t.id) : !!PV.chiusi[t.id]);
+const conDescr = (k, t) => (diAdesso(k, t.id) ? eAperto(k, t.id) : aperti[k + t.id] === true), apertaS = (k, t) => !chiusaS(k, t) && (!descr(k, t) || conDescr(k, t));
+let tuttoChiuso = false, apertoAdesso = null;
 /* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
 function sotto(k, i, tutte, azioni) {
   const l = routineFor(k), t = l[i], c = dayChecks(k), ul = el('ul', 'bul' + (c[t.id] ? ' spenta' : ''));
@@ -353,6 +357,7 @@ render = function () {
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
   renderedDay = t0; tidyTasks();
+  { const a = adesso(); if (a !== apertoAdesso) { apertoAdesso = a; if (!tuttoChiuso) delete aperti[t0 + a]; } }   /* comincia un punto nuovo: si apre */
   const k = viewKey, l = routineFor(k), g = childrenOf(k), c = dayChecks(k), ro = !isEditable(k), list = $('list');
   list.className = 'list cal'; list.textContent = ''; rows = [];
   const wd = new Date(k + 'T00:00:00').getDay();
@@ -364,7 +369,7 @@ render = function () {
     const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
-    const b = sotto(k, i, lavoro(t) ? aperti[k + t.id] === true : ap, !ro), chiu = lavoro(t) && !!PV.chiusi[t.id], nn = b.querySelectorAll('li:not(.str)').length;
+    const b = sotto(k, i, lavoro(t) ? conDescr(k, t) : ap, !ro), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
     if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); q.setAttribute('aria-expanded', apertaS(k, t)); }
     if (b.childNodes.length && !chiu) li.appendChild(b);
     const rap = (PV.rapporti[k] || {})[t.id];
@@ -379,7 +384,7 @@ render = function () {
 const conSotto = k => { const ch = childrenOf(k); return routineFor(k).filter((t, i) => t.nota || (lavoro(t) && ch[i].length)); };
 const tuttoAperto = k => conSotto(k).every(t => (lavoro(t) ? apertaS(k, t) : eAperto(k, t.id)));
 const bApri = bt('apritutto', '', () => {
-  const k = viewKey, apri = !tuttoAperto(k); for (const t of conSotto(k)) { if (lavoro(t)) { if (apri) delete PV.chiusi[t.id]; else PV.chiusi[t.id] = 1; } aperti[k + t.id] = apri; }
+  const k = viewKey, apri = !tuttoAperto(k); tuttoChiuso = !apri; for (const t of conSotto(k)) { if (lavoro(t)) { if (apri) delete PV.chiusi[t.id]; else PV.chiusi[t.id] = 1; } aperti[k + t.id] = apri; }
   salvaPV(); render();
 });
 document.querySelector('.redlines').after(bApri);

@@ -27,7 +27,7 @@ body:not(.fissa) .list.cal{height:auto!important;position:static;padding:0}
 .pnome small{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px}
 .pbn{flex:0 0 auto;font-size:11.5px;color:var(--muted);padding:0 8px;font-variant-numeric:tabular-nums}
 .pt.fatto .pnome{color:var(--muted);text-decoration:line-through;font-weight:500}
-.pt.ora-qui,.pt.ora-qui.k0{background:none!important;box-shadow:inset 2px 0 0 var(--accent)!important}
+.pt.ora-qui,.pt.ora-qui.k0{background:none!important;box-shadow:inset 3px 0 0 var(--accent)!important}
 
 .pt.ora-qui .pnome{font-weight:700}
 .pt.posa{box-shadow:inset 0 0 0 1.5px var(--accent)!important}
@@ -406,3 +406,7 @@ body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 /* in Routine fissa e sul PC il bottone della variante si legge intero: il posto c'e' */
 .fissa .daybar #vgio{flex:0 0 auto}.fissa .vgb{max-width:128px}
 @media(min-width:900px){.daybar #vgio{flex:0 0 auto}.daybar .vgb{max-width:150px}}
+/* il punto di adesso si riconosce al volo: tutto un quarto piu' grande, il nome va a capo invece di tagliarsi */
+.pt.ora-qui>.pr{min-height:52px}.pt.ora-qui .pnome{font-size:18.75px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.pt.ora-qui>.pr .ptime{font-size:15px}
+.pt.ora-qui .bul li{font-size:17.5px;min-height:31px}.pt.ora-qui .bul li .ptime,.pt.ora-qui .bul li.ev b.ptime{font-size:15px}.pt.ora-qui .bul .esito{font-size:15.5px}.pt.ora-qui .rap{font-size:16px}
+@media(max-width:399px){.pt.ora-qui .pnome{font-size:17px}}
