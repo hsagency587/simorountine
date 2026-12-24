@@ -1,0 +1,30 @@
+/* dentro la cornice dei workout: righe strette, niente fondi colorati. Solo il bordo dei workout di oggi ha il colore
+   dei dettagli (18px qui = 15px veri) */
+#wlist{zoom:1.055}
+#wlist .tab{position:relative;margin:0 10px 14px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:none}
+#wlist .tabc{padding:4px 10px}#wlist .tabc+.tabc{border-left:0}
+#wlist .tabr.capo{background:var(--surface-2,rgba(128,140,155,.16))}
+#wlist .tabr.schcapo .tabc{font-size:18px;font-weight:700;color:var(--text);padding-top:4px;padding-bottom:4px}
+#wlist .tabr.schcapo .tabc.val{font-size:16px;font-weight:600;color:var(--text-2)}
+#wlist .tab-oggi{border:2px solid var(--accent)}
+#wlist .tab-i{counter-reset:es}#wlist .tab-i .tabr:not(.capo):not(.recgiu){counter-increment:es;position:relative}
+#wlist .tab-i .tabr:not(.capo):not(.recgiu) .eti::before{content:counter(es);display:inline-block;width:20px;margin-left:-20px;font-size:14px;color:var(--muted)}
+#wlist .tab-i .tabr:not(.capo) .tabc.eti{padding-left:30px;font-size:17.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text)}
+#wlist .tab-i .tabr:not(.capo) .tabc.val{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);text-align:right;padding-right:28px}
+#wlist .tab-i .tabr:not(.capo) .desfrec{position:absolute;right:9px;top:50%;transform:translateY(-50%);margin:0;color:var(--muted)}
+/* il recupero sta nella riga del nome */
+#wlist .tab:has(>.recgiu.contimer):not(:has(.schcapo .val)) .schcapo{padding-right:150px}
+#wlist .tab:not(:has(.schcapo .val))>.recgiu.contimer{position:absolute;top:0;right:0;border:0}
+#wlist .recgiu .tabc{padding:2px 8px}#wlist .recval{font-size:16px;font-weight:600;color:var(--text)}
+#wlist .recgiu .tavvia-rec{min-height:28px;padding:0 9px;font-size:14px;background:none;border:1px solid var(--line);color:var(--text-2)}
+.qui-ora{outline:2px solid var(--accent);outline-offset:-1px}
+/* le quantita' tutte sullo stesso filo a destra, anche quelle con la freccia */
+#wlist .tab-i .tabr:not(.capo) .tabc.val{justify-content:flex-end;overflow-wrap:normal}
+/* i gruppi: l'etichetta ha una riga sua, sopra i suoi esercizi */
+#wlist .grpbox{display:flex;flex-direction:column;margin:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+#wlist .grpbox::before,#wlist .grpbox::after{content:none}
+#wlist .grpeti{order:-1;position:static;transform:none;align-self:stretch;margin:0;padding:5px 10px 2px;border:0;border-radius:0;background:none;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;text-align:left;color:var(--text-2,var(--muted))}
+#wlist .grpcorpo{margin:0;padding:0;border:0;background:none}#wlist .grpcorpo .tabr:first-child{border-top:0}
+/* la quantita' prende lo spazio che le serve: niente parole tagliate */
+#wlist .tab-i .tabr:not(.capo):not(.recgiu){grid-template-columns:minmax(0,1fr) fit-content(64%)}
+#wlist .tab-i .tabr:not(.capo) .tabc.val{overflow:visible;text-overflow:clip}

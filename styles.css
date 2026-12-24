@@ -353,7 +353,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 }
 .rA{background:rgba(255,69,58,.22);color:#ff8a80}
 .rB{background:rgba(245,165,36,.2);color:var(--stale)}
-.rC{background:rgba(111,174,142,.16);color:var(--accent)}
+.rC{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 
 .more{
   flex:0 0 auto;width:36px;height:36px;
@@ -586,7 +586,7 @@ body.menu-open{overflow:hidden}
   overflow:hidden;
 }
 .schapri .tab{margin:0 0 var(--s2);border:0;border-radius:0}
-.schapri .tabr.capo{background:rgba(111,174,142,.14);border-bottom:1px solid var(--line)}
+.schapri .tabr.capo{background:color-mix(in srgb,var(--accent) 14%,transparent);border-bottom:1px solid var(--line)}
 .schapri .tabr.capo .tabc{color:var(--accent)}
 .schapri .schbtn{border-color:var(--accent);color:var(--accent)}
 /* dentro il riquadro il fondo e' gia' chiaro: le caselle si staccano scurendo */
@@ -613,18 +613,18 @@ body.menu-open{overflow:hidden}
    barra un passo piu' a sinistra. */
 .grpbox{
   position:relative;
-  background:rgba(61, 220, 132, .04);
-  box-shadow:inset 0 1px 0 rgba(61, 220, 132, .3), inset 0 -1px 0 rgba(61, 220, 132, .3);
+  background:color-mix(in srgb,var(--accent) 4%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent), inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent);
 }
 /* Due gruppi attaccati mettevano una linea l'uno sotto e l'altro sopra, e nel
    punto in cui si toccano il segno veniva doppio. Il secondo la sua sopra non
    la disegna: la linea che chiude il primo basta per tutti e due. */
-.grpbox + .grpbox{box-shadow:inset 0 -1px 0 rgba(61, 220, 132, .3)}
+.grpbox + .grpbox{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent)}
 .grpcorpo{min-width:0}
 .grpbox .tabr:first-of-type{border-top:0}
 .grpbox::before{
   content:'';position:absolute;top:2px;bottom:2px;right:2px;width:2px;
-  border-radius:2px;background:rgba(61, 220, 132, .6);pointer-events:none;
+  border-radius:2px;background:color-mix(in srgb,var(--accent) 60%,transparent);pointer-events:none;
 }
 .grpbox .grpbox::before{right:6px}
 .grpbox .grpbox .grpbox::before{right:10px}
@@ -637,7 +637,7 @@ body.menu-open{overflow:hidden}
   height:12px;padding:0 5px;
   display:inline-flex;align-items:center;
   background:var(--surface);
-  border:1px solid rgba(61, 220, 132, .55);border-radius:8px;
+  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:8px;
   font:inherit;font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
   color:var(--accent);
   white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;
@@ -1497,7 +1497,7 @@ body.trascina .blk:not(.posa){opacity:.35}
 #tRank .chip,#tGws .chip{border-radius:6px}
 .sesfatto.sel{background:transparent;border-color:var(--accent);color:var(--accent)}
 .blk{border-radius:6px}
-.rC{background:rgba(111,174,142,.16)}
+.rC{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .dragghost{border-radius:6px}
 
 /* il + sulle sessioni: solo il segno, bianco e sottile, senza riquadro */
@@ -1552,8 +1552,8 @@ body.trascina .blk:not(.posa){opacity:.35}
 /* I bottoni che confermano non sono piu' un blocco verde pieno: un velo di
    verde, il bordo e la scritta. Il verde dice dove si conferma, senza gridare. */
 .btn-ok,.salva{
-  background:rgba(111,174,142,.14);
-  border:1px solid rgba(111,174,142,.5);
+  background:color-mix(in srgb,var(--accent) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);
   color:var(--accent);
 }
 .salva.err{background:var(--danger);border-color:var(--danger);color:#fff}
@@ -1603,7 +1603,7 @@ body.trascina .blk:not(.posa){opacity:.35}
   border:1px solid var(--line);background:var(--surface-2);
   font-size:12.5px;font-weight:600;color:var(--muted);
 }
-.gd.sel{border-color:var(--accent);color:var(--accent);background:rgba(111,174,142,.14)}
+.gd.sel{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .gd.manca{border-style:dashed;background:none;opacity:.6}
 .gd.gdtutti{width:auto;padding:0 8px;font-weight:500}
 #sessione .campo-lab{margin-top:var(--s3)}

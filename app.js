@@ -4580,6 +4580,7 @@ function paintSync(msg, err) {
 
 /* Il file dal branch task. Senza token si legge lo stesso. Se il telefono ha
    modifiche non salvate, vince il telefono: online si guarda soltanto. */
+let lettoOnline = false;          /* il file online e' stato letto davvero (lo guarda collega.js) */
 async function pullTasks() {
   let r;
   try {
@@ -4604,7 +4605,7 @@ async function pullTasks() {
   let j;
   try { j = await r.json(); } catch (e) { return; }
   if (!j || !j.sha) return;
-  if (tstore.known.indexOf(j.sha) >= 0) { importaEsercizi(); return; }   /* gia' vista */
+  if (tstore.known.indexOf(j.sha) >= 0) { lettoOnline = true; importaEsercizi(); return; }   /* gia' vista */
 
   let data;
   try {
@@ -4614,6 +4615,7 @@ async function pullTasks() {
     chiaveKo = true;
     return;
   }
+  lettoOnline = true;
   /* i clienti prima delle task: una task tiene il suo cliente solo se il
      cliente esiste. Con modifiche non salvate comanda l'elenco del telefono. */
   const clienti = validClienti(data.clienti);
@@ -5293,6 +5295,7 @@ async function loadCalendar() {
     const j = JSON.parse(await decifra(await r.text()));
     if (!(j && typeof j === 'object' && j.days && typeof j.days === 'object')) throw new Error('forma');
     cal = j; calAt = Date.now(); calErr = false;
+    if (window.unisciEventi) window.unisciEventi();
     chiaveKo = false;
   } catch (e) {
     /* Una lettura fallita non cancella il calendario: si tiene l'ultima copia
