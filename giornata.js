@@ -212,11 +212,9 @@ function tastini(k, t) {
     salvaPV(); tutto();
   });
 }
-/* la domanda dei giorni con due versioni */
-function chiediWC(k, cls) {
-  const a = el(cls === 'li' ? 'li' : 'div', 'avviso'); a.appendChild(el('span', null, PV.ver[wdDi(k)].nome + ' ' + ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][wdDi(k)] + '?'));
-  for (const [n, v] of [['Sì', true], ['No', false]]) a.appendChild(bt('pb' + (haWC(k) === v ? ' si' : ''), n, () => { giovediWC(k, v); saveLocal(); salvaPV(); tutto(); }));
-  return a;
+/* i giorni con due versioni: un tasto solo, acceso o spento */
+function tastoWC(k) {
+  const si = haWC(k), b = bt('vgb' + (si ? ' on' : ''), PV.ver[wdDi(k)].nome, () => { giovediWC(k, !si); saveLocal(); salvaPV(); tutto(); }); b.setAttribute('aria-pressed', si); return b;
 }
 /* due modi di vedere la giornata: la checklist, e il calendario di prima («Routine fissa») */
 const _render = render, _apri = openSessione, _adesso = paintAdesso, _vai = vaiAdesso;
@@ -332,7 +330,7 @@ function allineaSeconda(prima) {
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
 render = function () {
-  { const v = $('vfis'); if (v) v.remove(); }
+  { const v = $('vfis'); if (v) v.remove(); $('vgio').textContent = ''; }
   if (fissa) { _render(); if (vista === 'day') $('top').appendChild(versioniGiorno(viewKey)); paintNav(); return; }
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
@@ -341,7 +339,7 @@ render = function () {
   list.className = 'list cal'; list.textContent = ''; rows = [];
   const wd = new Date(k + 'T00:00:00').getDay();
   if (reportClienti(k)) { const a = el('li', 'avviso'); a.appendChild(el('span', null, 'Giorno del report ai clienti')); list.appendChild(a); }
-  if (PV.ver[wd]) list.appendChild(chiediWC(k, 'li'));
+  if (PV.ver[wd]) $('vgio').appendChild(tastoWC(k));
   if (!ro && aMano(k)) list.appendChild(rigaAMano(k));
   l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
@@ -503,7 +501,7 @@ if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; p
 /* ------------------------------------------------- testata e barra bassa --- */
 (() => {
   const d = document.querySelector('.daybar');
-  const n = el('span', 'pconta'); n.id = 'pconta'; d.insertBefore(n, $('next'));
+  const n = el('span', 'pconta'); n.id = 'pconta'; d.insertBefore(n, $('next')); const g = el('span'); g.id = 'vgio'; d.insertBefore(g, n);
   /* sul PC le viste stanno in riga, senza passare dai tre puntini */
   const z = el('div', 'vpc'); z.id = 'vpc';
   for (const [m, t, f] of [['lista', 'Checklist', () => modoFissa(false)], ['day', 'Giorno', () => modoFissa(true, 'day')], ['week', 'Settimana', () => modoFissa(true, 'week')], ['ed', 'Editor', () => apriRoutine(null)]]) { const b = bt('', t, f); b.dataset.m = m; z.appendChild(b); }
@@ -709,7 +707,7 @@ const PAGINE = {
   domani() {
     const k = kPiu(oggiK(), 1), c = foglio('Task per domani', null, bt('tk grandino', '', () => apriVoce({ tipo: 'domani' }), 'mic', 'Detta le task per domani'));
     const n = contoG(k); c.appendChild(numeri([[n.task, 'task'], [n.a, 'importanti (A)'], [n.ev, n.ev === 1 ? 'incontro' : 'incontri']]));
-    c.appendChild(el('p', 'nt', lungo(k))); if (PV.ver[wdDi(k)]) c.appendChild(chiediWC(k));
+    const q = el('p', 'nt vgr', lungo(k)); if (PV.ver[wdDi(k)]) q.appendChild(tastoWC(k)); c.appendChild(q);
     c.appendChild(sessGiorno(k));
   },
   settimana() { const c = foglio('La settimana', null, bt('tk grandino', '', () => apriVoce({ tipo: 'settimana' }), 'mic', 'Detta la settimana')); griglia(c); },
@@ -812,7 +810,7 @@ function griglia(c) {
     for (let g = 0; g < 4; g++) { const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length; r.appendChild(el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : ''), i < 0 ? '' : n ? String(n) : '·')); }
     z.appendChild(r);
     for (const e of ev) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
-    if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) d.appendChild(chiediWC(k)); d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
+    if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
   });
   c.appendChild(z); 
 }

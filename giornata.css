@@ -3,7 +3,12 @@
 .bar,.stats,.siren,.foot,.salva,#sviluppo,.drawer-foot,#streak{display:none!important}
 .top{padding-bottom:0}
 .top.has-siren .bar{padding:0}
-.daybar{grid-template-columns:34px 1fr auto 34px 38px;gap:2px}
+.daybar{grid-template-columns:34px 1fr auto auto 34px 38px;gap:2px}
+#vgio{display:flex;align-items:center;min-width:0}
+.vgb{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap;max-width:112px;overflow:hidden;text-overflow:ellipsis;position:relative}
+.vgb.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.vgr{display:flex;align-items:center;gap:8px}.vgr .vgb{margin-left:auto}.gap .vgr{padding:6px 8px 0}
+@media(max-width:400px){.daybar:has(.vgb) .rel{display:none}.vgb{padding:0 7px}}
 .date{justify-content:flex-start;font-size:16px;white-space:nowrap}
 .pconta{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 6px}
 .prog{height:3px;margin-top:4px;border-radius:0}
@@ -370,7 +375,7 @@ body{--tot:min(1400px,calc(100vw - 48px));--lato:calc((100vw - var(--tot))/2);--
 body{padding:0 0 84px}body.menu-open{overflow:auto}.velo{display:none}
 .top{border-bottom:0;padding:10px 0 0}.top>*,main{width:var(--gio);max-width:none;margin-left:var(--lato);margin-right:0}
 .daybar{display:flex;align-items:center;gap:2px;height:44px;padding:0;border-bottom:1px solid var(--line)}
-.daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar .pconta{order:3}.daybar .menu{order:4}
+.daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar #vgio{order:3}.daybar .pconta{order:3}.daybar .menu{order:4}
 .vpc{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .vpc button{height:30px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer}.vpc button+button{border-left:1px solid var(--line)}.vpc button[aria-pressed=true]{background:var(--surface-2);color:var(--text)}
 .pnav{left:var(--px);right:var(--lato);top:10px;bottom:auto;height:44px;padding:0;display:flex;gap:4px;background:none;border-top:0;border-bottom:1px solid var(--line)}
