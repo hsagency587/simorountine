@@ -706,10 +706,10 @@ function revAndata(c) {
    una riga a testa, e la riga toccata mostra i suoi comandi ---- */
 function apriSotto(k, id, mod) { chiudiSotto(); stb = { k: k, id: id, mod: !!mod }; disSotto(); }
 function chiudiSotto() { const f = document.activeElement; if (f && f.closest && f.closest('#stbv')) f.blur(); stb = null; const v = $('stbv'); if (v) v.remove(); }
-/* sempre tutta dentro lo schermo, anche con la tastiera aperta */
+/* a meta' dello schermo (Simone, 24 dicembre 2026), sempre tutta dentro, anche con la tastiera aperta */
 function postoSotto() {
   const b = document.querySelector('.stb'), q = window.visualViewport, h = q ? q.height : innerHeight, su = q ? q.offsetTop : 0; if (!b) return;
-  b.style.maxHeight = h - 20 + 'px'; b.style.top = su + Math.max(10, Math.min(50, h - b.offsetHeight - 10)) + 'px';
+  b.style.maxHeight = h - 20 + 'px'; b.style.top = su + Math.max(10, Math.round((h - b.offsetHeight) / 2)) + 'px';
 }
 if (window.visualViewport) for (const n of ['resize', 'scroll']) visualViewport.addEventListener(n, postoSotto);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && stb && !document.querySelector('dialog[open]')) chiudiSotto(); });

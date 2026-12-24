@@ -8,7 +8,7 @@
   const MIE = new Set([PVK, CHECKS_KEY, ARCHIVIO_KEY, MANCATE_KEY]);
   const stato = Object.assign({ sha: null, dirty: false }, readStore(STATO_KEY));
   const salvaStato = () => { try { localStorage.setItem(STATO_KEY, JSON.stringify(stato)); } catch (e) { /* solo in memoria */ } };
-  let applico = false, pronto = false, inCorso = false, ancora = false, orologio = 0, widPrima = '', forza = false, errore = '', salvatoAlle = '';
+  let applico = false, pronto = false, inCorso = false, ancora = false, orologio = 0, widPrima = '', forza = false, fallito = false, errore = '', salvatoAlle = '';
 
   /* ---- leggere e scrivere un file del ramo task ---- */
   async function leggi(nome) {
@@ -29,7 +29,13 @@
   /* il telefono vince: se online c'e' una versione piu' nuova si riprova una volta con la sua sha */
   async function scriviSicuro(nome, dati, sha) {
     try { return await scrivi(nome, dati, sha); }
-    catch (e) { if (e.stato !== 409 && e.stato !== 422) throw e; const x = await leggi(nome); return scrivi(nome, dati, x && x.sha); }
+    catch (e) {
+      for (let giro = 1; ; giro++) {
+        if ((e.stato !== 409 && e.stato !== 422) || giro > 3) throw e;
+        await new Promise(ok => setTimeout(ok, 700 * giro)); const x = await leggi(nome);
+        try { return await scrivi(nome, dati, x && x.sha); } catch (e2) { e = e2; }
+      }
+    }
   }
 
   /* ---- la riga in alto: si vede solo se c'e' un guasto ---- */
@@ -37,7 +43,7 @@
   document.querySelector('.daybar').after(riga);
   function segna(t) { errore = t || ''; riga.textContent = errore; riga.hidden = !errore; const s = $('chvStato'); if (s) s.textContent = window.gwStato(); }
   window.gwStato = () => errore || (salvatoAlle ? 'Salvato alle ' + salvatoAlle : '');
-  const guasto = e => segna(e && e.stato === 401 ? 'Chiave GitHub rifiutata' : e && e.stato === 403 ? 'Chiave GitHub senza permesso' : e && e.stato ? 'GitHub: errore ' + e.stato : /key missing/.test(e && e.message) ? 'Manca la chiave Crittografia' : e instanceof DOMException && e.name === 'OperationError' ? 'Chiave Crittografia sbagliata' : '');
+  const guasto = e => segna(e && e.stato === 401 ? 'Chiave GitHub rifiutata' : e && e.stato === 403 ? 'Chiave GitHub senza permesso' : e && e.stato ? 'GitHub: errore ' + e.stato : /key missing/.test(e && e.message) ? 'Manca la chiave Crittografia' : e instanceof DOMException && e.name === 'OperationError' ? 'Chiave Crittografia sbagliata' : navigator.onLine === false || (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) ? '' : 'Non salvato: ' + String(e && e.message).slice(0, 60));
   const manca = () => (!token ? 'Manca la chiave GitHub' : !chiave ? 'Manca la chiave Crittografia' : '');
 
   /* ---- ogni cambio si segna e si salva da solo ---- */
@@ -89,8 +95,8 @@
       }
       const w = perWidget(), t = JSON.stringify(w);
       if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', { v: 1, q: Date.now(), giorni: w }, x && x.sha); widPrima = t; forza = false; }
-      salvatoAlle = fmtTime.format(new Date()); segna('');
-    } catch (e) { guasto(e); }
+      fallito = false; salvatoAlle = fmtTime.format(new Date()); segna('');
+    } catch (e) { fallito = true; guasto(e); }
     finally { inCorso = false; if (ancora || (stato.dirty && !errore)) { ancora = false; programma(); } }
   }
 
@@ -155,6 +161,6 @@
   const rileggi = () => { const s = readStore(STATO_KEY); if ('sha' in s) Object.assign(stato, s); PV = normaPV(readStore(PVK)); checks = readStore(CHECKS_KEY); archivio = readStore(ARCHIVIO_KEY); mancate = readStore(MANCATE_KEY); prCache = {}; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(orologio); salva(); } else if (!inCorso) { rileggi(); tutto(); avvio(); } });
   window.addEventListener('online', avvio);
-  setInterval(() => { if (document.hidden) return; if (!pronto) avvio(); else { spunteWidget(); if (stato.dirty || tstore.dirty) programma(); } }, 60000);
+  setInterval(() => { if (document.hidden) return; if (!pronto) avvio(); else { spunteWidget(); if (stato.dirty || tstore.dirty || fallito) programma(); } }, 60000);
   window.unisciEventi = caricaEventi; caricaEventi(); avvio();
 })();
