@@ -169,15 +169,15 @@ function striscia(k, l, i, ch) {
 const statoEv = id => PV.evst[id] || (PV.esiti[id] ? { s: 'ok' } : null);
 const durataEv = e => { const [a, b] = e.txt.split('–'); return b ? minutesOf(b) - minutesOf(a) : 0; };
 const chiaveNota = (id, r) => 'nota:' + id + ':' + norma(r);
-/* la descrizione di una sessione di lavoro (Golden Hour, G-Work Session) si legge solo aprendola; nelle routine le righe sono
+/* la descrizione di una sessione di lavoro (Golden Hour, G-Work Session) si legge solo nella sua finestra; nelle routine le righe sono
    le sotto-task e si vedono. Il report ai clienti lo mette l'app, non e' una descrizione: si vede sempre */
 const REPORT = 'Report per i clienti', righeN = t => (t.nota || '').split('\n').filter(Boolean);
 const inVista = (k, t) => (lavoro(t) ? righeN(t).filter(r => r === REPORT && reportClienti(k)) : righeN(t)), descr = (k, t) => lavoro(t) && righeN(t).length > inVista(k, t).length;
 /* il punto di adesso e' sempre aperto, anche se la sessione era stata chiusa un altro giorno: lo chiude «Chiudi tutto» (o un
    tocco, fino al punto dopo) */
 const diAdesso = (k, id) => k === oggiK() && id === adesso(), chiusaS = (k, t) => (diAdesso(k, t.id) ? !eAperto(k, t.id) : !!PV.chiusi[t.id]);
-/* la sessione di adesso si apre da sola con le sue task: la descrizione no, quella la apre solo un tocco */
-const conDescr = (k, t) => aperti[k + t.id] === true, apertaS = (k, t) => !chiusaS(k, t) && (!descr(k, t) || conDescr(k, t));
+/* nella checklist la descrizione non si vede mai, nemmeno a sessione aperta: si legge nella finestra della sessione */
+const apertaS = (k, t) => !chiusaS(k, t);
 let tuttoChiuso = false, apertoAdesso = null;
 /* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
 function sotto(k, i, tutte, azioni) {
@@ -380,8 +380,8 @@ render = function () {
     const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
-    const b = sotto(k, i, lavoro(t) ? conDescr(k, t) : ap, !ro), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
-    if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); q.setAttribute('aria-expanded', apertaS(k, t)); }
+    const b = sotto(k, i, !lavoro(t) && ap, !ro), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
+    if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu && nn ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); if (nn) q.setAttribute('aria-expanded', apertaS(k, t)); }
     if (b.childNodes.length && !chiu) li.appendChild(b);
     const rap = (PV.rapporti[k] || {})[t.id];
     if (rap && !chiu && (ap || allena(t))) li.appendChild(el('p', 'rap' + (ap ? '' : ' corto'), rap));
@@ -392,7 +392,7 @@ render = function () {
   for (const fn of rtAscolta) { try { fn(); } catch (e) { rtAscolta.delete(fn); } }
 };
 /* in fondo alla giornata, un bottone solo: apre tutte le sotto-task, o le chiude tutte se sono gia' aperte */
-const conSotto = k => { const ch = childrenOf(k); return routineFor(k).filter((t, i) => t.nota || (lavoro(t) && ch[i].length)); };
+const conSotto = k => { const ch = childrenOf(k); return routineFor(k).filter((t, i) => (lavoro(t) ? ch[i].length || inVista(k, t).length : t.nota)); };
 const tuttoAperto = k => conSotto(k).every(t => (lavoro(t) ? apertaS(k, t) : eAperto(k, t.id)));
 const bApri = bt('apritutto', '', () => {
   const k = viewKey, apri = !tuttoAperto(k); tuttoChiuso = !apri; for (const t of conSotto(k)) { if (lavoro(t)) { if (apri) delete PV.chiusi[t.id]; else PV.chiusi[t.id] = 1; } aperti[k + t.id] = apri; }
@@ -419,6 +419,7 @@ function paintRosse(forza) {
 }
 function paintApriTutto() { bApri.hidden = !conSotto(viewKey).length; bApri.textContent = tuttoAperto(viewKey) ? 'Chiudi tutto' : 'Apri tutto'; }
 openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, id);
+  if (t && lavoro(t) && !conSotto(viewKey).some(x => x.id === id)) { if (descr(viewKey, t)) apriSotto(viewKey, id); return; }   /* niente task: il tocco apre la finestra, li' c'e' la descrizione */
   if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
   aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
 paintAdesso = () => { if (fissa) return _adesso(); const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
