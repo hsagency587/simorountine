@@ -114,7 +114,7 @@ Azioni
 - resoconto: quello che ha fatto in un punto. giorno, punto, testo = le sue parole ripulite solo dagli errori di trascrizione. elenco = i nomi copiati identici, fra task, righe e appuntamenti di quel punto, delle cose che dice di aver fatto. Se dice di aver fatto tutto, mettile tutte. tolte = le cose previste che ha sostituito con altro o che sono saltate. nuove = cose fatte che non erano previste, col nome breve. Quello che non nomina o dice di non aver fatto resta fuori dagli elenchi. Se non dice quale punto, usa quello che contiene le cose nominate.
 - esito: com'è andato un appuntamento. id e testo.
 - storia: un racconto da salvare. nome = titolo breve, testo = tutto quello che ha detto, senza riassumere.
-- dieta: nome fra pranzo, cena, snack-mattina, snack-pomeriggio, e testo = cosa mangia.
+- dieta: nome fra colazione, pranzo, cena, snack-mattina, snack-pomeriggio, e testo = cosa mangia. giorno solo se lo dice.
 - workout: cambi alle schede, ai giorni di allenamento o alle preparazioni. In testo un comando solo, scritto in uno di questi modi: "Cambia Towel curl in 5' nella Fascia 1", "Aggiungi Plank 3x1' alla Fascia 2", "Togli Squat dalla Fascia 1", "Crea un workout Gambe con squat 3x10 e affondi 3x12", "Elimina il workout Gambe", "Rinomina il workout Gambe in Forza", "Lunedì e giovedì metti Gambe come primo workout", "Crea una preparazione gara dal 10 gennaio al 20 febbraio", "Crea una preparazione gara per 6 settimane", "Elimina la preparazione gara". Più comandi, più azioni.
 - cliente_nuovo: nome. cliente_togli: id. cliente_piano: id, in testo l'obiettivo se lo dice, in elenco le cose da fare nelle prossime due settimane.`;
 
@@ -201,7 +201,7 @@ Azioni
         return { rapporto: azRapporto(maiu(testo), { k: k, id: t.id }, { fatte: x.elenco || [], tolte: x.tolte || [], nuove: x.nuove || [] }), nome: nomeTappa(t), k: k };
       case 'esito': { for (let n = 0; n < 15; n++) { const g = kPiu(oggiK(), -n), e = childrenOf(g).flat().find(y => y.evId && y.evId === x.id); if (e) return { esito: { ctx: { tipo: 'esito', ev: e.evId, k: g, nome: e.title }, t: maiu(testo) } }; } return ko('L\'esito di quale appuntamento?'); }
       case 'storia': { if (!testo) return ko('Storia vuota'); const v = frasi(testo), n = maiu(nome || titoloDa(v)); return { txt: 'Nuova storia «' + n + '»', fai: () => { PV.storie.unshift({ id: newId(), titolo: n, testo: v, da: 'dettata', q: oggiK(), proposto: true }); } }; }
-      case 'dieta': return ['pranzo', 'cena', 'snack-mattina', 'snack-pomeriggio'].includes(nome) && testo ? { txt: 'Dieta, ' + nome.replace('-', ' ') + ': ' + testo, fai: () => { tstore.dieta[nome] = testo; } } : ko('Dieta: di quale pasto?');
+      case 'dieta': return ['pranzo', 'cena', 'snack-mattina', 'snack-pomeriggio', 'colazione'].includes(nome) && testo ? dettaCibo(nome === 'colazione' ? 'p-colazione' : nome, testo, wdDi(k || oggiK())) : ko('Dieta: di quale pasto?');
       case 'workout': return testo ? capisci(testo, { tipo: 'workout' }) : ko('Workout: cosa cambio?');
       case 'cliente_nuovo': return !nome ? ko('Cliente senza nome') : CLIENTI.some(c => uguale(c.nome, nome)) ? ko('C\'è già il cliente ' + nome) : { txt: 'Nuovo cliente: ' + maiu(nome), fai: () => nuovoCliente(nome) };
       case 'cliente_togli': { const c = CLIENTI.find(y => y.id === x.id); return c ? { txt: 'Tolgo il cliente ' + c.nome + ' (le sue task restano)', fai: () => togliCliente(c.id) } : ko('Non trovo il cliente'); }

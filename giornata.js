@@ -91,7 +91,14 @@ function workoutQui(k, t) {
 }
 /* Con la spunta accesa («Nome del workout nella giornata») il punto si chiama come il workout. */
 /* Lo stesso con la dieta («Mostra nella giornata»): al posto di «Pranzo» si legge cosa si mangia. */
-const visto = (k, t) => medDi(k, t.slot) || (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
+/* La dieta puo' avere un giorno diverso (il martedi'): PV.dietaG[giorno della settimana][pasto]. Quello che li' non c'e' vale
+   come gli altri giorni; vuoto = quel giorno quel pasto non c'e'. */
+const dietaG = wd => (PV.dietaG && PV.dietaG[wd]) || null;
+const cibo = (id, wd) => { const v = dietaG(wd); return v && id in v ? v[id] : tstore.dieta[id] || ''; };
+const mettiCibo = (id, v, wd) => { const d = dietaG(wd); if (d && id in d) d[id] = v; else tstore.dieta[id] = v; };
+infoDi = function (t, k) { const p = t.pasto && mostra.d && tuttiPasti().find(v => v.pasto === t.pasto); return p ? cibo(p.id, wdDi(k || viewKey)) : ''; };
+Object.assign(PASTI[0], { nome: 'Snack', t: '11:15 | Morning snack' }); Object.assign(PASTI[2], { nome: 'Snack 2', t: '17:15 | Afternoon snack' });
+const visto = (k, t) => medDi(k, t.slot) || (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t, k).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
 schedaDi = (t, k) => medDi(k || viewKey, t.slot) || (t.slot != null && mostra.w && t.id !== 'wc' ? workoutQui(k || viewKey, t) : '');
 /* quale versione vale quel giorno. Se manca una sessione, le sue task passano a quella prima */
 function giovediWC(k, si) {
@@ -317,29 +324,32 @@ function allineaSeconda(prima) {
    riquadro, e solo li' si aggiunge o si toglie un pasto. Se ne modifica una alla volta. */
 { const _paintD = paintD, _switch = paintSwitch, _apre = openW, _tab = setTab, altri = () => (tstore.dieta.altri = tstore.dieta.altri || []);
   const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
+  let gD = null; const oggiD = () => { const w = wdDi(oggiK()); gD = dietaG(w) ? w : null; };   /* il giorno diverso che si sta guardando; null = gli altri */
   const smette = () => { if (mostra.md) { mostra.md = false; salvaMostra(); } };
-  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) smette(); _apre(on); };
-  setTab = function (t) { smette(); _tab(t); };
+  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); } _apre(on); };
+  setTab = function (t) { smette(); oggiD(); _tab(t); };
   paintSwitch = function () { _switch(); $('wMod').style.display = wTab === 'd' ? 'none' : ''; };
   const campo = (cls, v, nome, max, fn) => { const n = el('input', 'wcampo ' + cls); n.type = 'text'; n.value = v; n.maxLength = max; n.setAttribute('aria-label', nome); if (fn) n.addEventListener('change', () => fn(n)); return n; };
   paintD = function () {
     if (scheda) smette(); _paintD(); const tab = $('wlist').querySelector('.tab-d'), mod = modifica(); if (!tab) return;
     const capo = tabScheda('Meals', { es: [], rec: '' }, bt('schbtn', mod ? 'done' : 'edit', () => { mostra.md = !mod; if (!mod) scheda = null; salvaMostra(); paintW(); }, null, mod ? 'Fine: pasti' : 'Modifica i pasti')).firstChild;
-    if (!mod) { tab.firstChild.replaceWith(capo); return; }
+    if (gD != null && !dietaG(gD)) gD = null; const quali = Object.keys(PV.dietaG || {}).filter(dietaG).map(Number);
+    if (quali.length) { const z = el('span', 'dgio'); for (const w of [null].concat(quali)) { const b = bt(gD === w ? 'on' : '', w == null ? 'Tutti' : ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'][w], () => { gD = w; paintW(); }); b.setAttribute('aria-pressed', gD === w); z.appendChild(b); } capo.classList.add('congio'); capo.querySelector('.schbtn').before(z); }
+    if (!mod) { tab.firstChild.replaceWith(capo); if (gD != null) tuttiPasti().map((t, i) => [t, tab.children[i + 1]]).forEach(([t, riga]) => { const v = cibo(t.id, gD), c = riga.children[2]; if (!v) return riga.remove(); c.textContent = v; c.classList.remove('vuota'); }); return; }
     const box = el('div', 'schapri mangia'), t0 = el('div', 'tab tab-i'), r = routineFor(oggiK()); t0.appendChild(capo); box.appendChild(t0);
     for (const t of tuttiPasti()) {
-      const x = t.mio && altri().find(y => y.id === t.id), qui = r.find(v => v.pasto === t.pasto), ora = (qui || t).t.split('|')[0].trim(), nome = t.nome || t.pasto.split(' ')[0], riga = el('div', 'wrow');
+      const x = gD == null && t.mio && altri().find(y => y.id === t.id), qui = r.find(v => v.pasto === t.pasto), ora = (qui || t).t.split('|')[0].trim(), nome = t.nome || t.pasto.split(' ')[0], riga = el('div', 'wrow');
       riga.appendChild(x ? campo('pnn', x.nome, 'Nome del pasto', 40, n => { x.nome = n.value.trim() || 'Pasto'; dopo(); }) : el('span', 'pfn', nome));
       if (x && !qui) { const o = campo('pno', x.da == null ? '' : oraDa(x.da), 'Ora del pasto', 5, o => { x.da = minV(o.value); o.value = x.da == null ? '' : oraDa(x.da); dopo(); }); o.inputMode = 'numeric'; o.placeholder = '--:--'; riga.appendChild(o); } else riga.appendChild(el('span', 'pfo', ora));
-      const w = campo('pnw', tstore.dieta[t.id] || '', nome + ': cosa mangi', 120); w.dataset.pasto = t.id; w.placeholder = 'what'; riga.appendChild(w);
+      const w = campo('pnw', gD == null ? tstore.dieta[t.id] || '' : cibo(t.id, gD), nome + ': cosa mangi', 120, gD == null ? null : n => { dietaG(gD)[t.id] = n.value.trim(); salvaPV(); dopo(); }); if (gD == null) w.dataset.pasto = t.id; w.placeholder = 'what'; riga.appendChild(w);
       if (x) riga.appendChild(bt('schx pvia', '×', () => {
         const f = [JSON.stringify(tstore.dieta), JSON.stringify(settimana()), JSON.stringify(PV.gioWC)]; tstore.dieta.altri = altri().filter(y => y !== x); delete tstore.dieta[x.id];
         for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === x.id) delete y.pasto; salvaPV(); dopo(); paintD();
         mostraUndo('Tolto ' + x.nome, () => { tstore.dieta = JSON.parse(f[0]); tstore.routine.week = JSON.parse(f[1]); PV.gioWC = JSON.parse(f[2]); salvaPV(); dopo(); paintD(); }); $('undo').querySelector('.undob').textContent = 'Annulla';
-      }, null, 'Togli ' + x.nome)); else if (altri().length) riga.appendChild(el('span', 'pfx'));
+      }, null, 'Togli ' + x.nome)); else if (gD == null && altri().length) riga.appendChild(el('span', 'pfx'));
       box.appendChild(riga);
     }
-    box.appendChild(bt('lpiu', '+  Add a meal', () => {
+    if (gD == null) box.appendChild(bt('lpiu', '+  Add a meal', () => {
       const x = { id: 'p-' + newId(), nome: 'Pasto', da: null }; altri().push(x); dopo(); paintD();
       const n = $('wlist').querySelector('[data-pasto="' + x.id + '"]').closest('.wrow').querySelector('.pnn'); n.focus(); n.select();
     }));
@@ -366,7 +376,7 @@ render = function () {
   if (!ro && aMano(k)) list.appendChild(rigaAMano(k));
   l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
-    const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
+    const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
     const b = sotto(k, i, lavoro(t) ? conDescr(k, t) : ap, !ro), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
@@ -1690,10 +1700,12 @@ function dateNo(dal, al, id) {
 }
 
 /* ---- le frasi intere del microfono centrale: resoconto, esito, storia, dieta, clienti ---- */
+const dettaCibo = (id, v, wd) => { if (id === 'p-colazione') { const c = tuttiPasti().find(x => x.mio && /colaz|breakf/i.test(x.nome)); if (!c) return ko('Nella dieta non c\'è la colazione'); id = c.id; } const d = dietaG(wd), suo = d && id in d; return { txt: 'Dieta, ' + (suo ? new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(new Date(2026, 10, 1 + wd)) + ', ' : '') + (/^p-/.test(id) ? 'colazione' : id.replace('-', ' ')) + ': ' + v, fai: () => mettiCibo(id, v, wd) }; };
 function azDieta(t) {
-  const P = [['pranzo', 'pranzo'], ['cena', 'cena'], ['snack-mattina', '(?:merenda|snack|spuntino) (?:di |del(?:la)? )?mattin\\w*'], ['snack-pomeriggio', '(?:merenda|snack|spuntino)(?: del pomeriggio)?']], p = P.find(x => new RegExp(x[1], 'i').test(t));
+  const P = [['pranzo', 'pranzo'], ['cena', 'cena'], ['p-colazione', 'colazione'], ['snack-mattina', '(?:merenda|snack|spuntino) (?:di |del(?:la)? )?mattin\\w*'], ['snack-pomeriggio', '(?:merenda|snack|spuntino)(?: del pomeriggio)?']], p = P.find(x => new RegExp(x[1], 'i').test(t));
   const v = p && pul(t.replace(new RegExp('.*?\\b' + p[1] + '\\s*', 'i'), ''));
-  return p && v ? { txt: 'Dieta, ' + p[0].replace('-', ' ') + ': ' + v, fai: () => { tstore.dieta[p[0]] = v; } } : ko('Di quale pasto? Dì «a pranzo…», «a cena…» o «a merenda…»');
+  const gg = t.match(/\b(domenica|luned|marted|mercoled|gioved|venerd|sabato)/i), wd = gg ? ['domenica', 'luned', 'marted', 'mercoled', 'gioved', 'venerd', 'sabato'].indexOf(gg[1].toLowerCase()) : wdDi(oggiK());
+  return p && v ? dettaCibo(p[0], v, wd) : ko('Di quale pasto? Dì «a pranzo…», «a cena…» o «a merenda…»');
 }
 function fraseIntera(t) {
   const s = t.replace(/^(?:allora|ok|ecco|guarda|senti)[\s,]+/i, '').trim(); let m;
@@ -1715,7 +1727,7 @@ function fraseIntera(t) {
     const v = maiu(w.join(' ')), az = [{ txt: e.title }]; if (!v) return [ko('L\'esito è vuoto')]; az.esi = { ctx: { tipo: 'esito', ev: e.id, k: e.k, nome: e.title }, t: v }; return az;
   }
   if ((m = /^(?:(?:scrivi|segna|aggiungi|salva|racconto|ti racconto|crea)\s+)?(?:una |la |nuova )*storia\s*[:,.]?\s+(.+)/is.exec(s))) { const v = frasi(m[1]); return [{ txt: 'Nuova storia «' + titoloDa(v) + '»', fai: () => { PV.storie.unshift({ id: newId(), titolo: titoloDa(v), testo: v, da: 'dettata', q: oggiK(), proposto: true }); } }]; }
-  if (/^(?:nella )?dieta\b/i.test(s) || (/^(?:a|per)\s+(?:pranzo|cena|merenda|spuntino)\b/i.test(s) && !oreIn(s) && !/\b(?:sono|vado|task)\b/i.test(s))) return [azDieta(s)];
+  if (/^(?:nella )?dieta\b/i.test(s) || (/^(?:a|per)\s+(?:colazione|pranzo|cena|merenda|spuntino)\b/i.test(s) && !oreIn(s) && !/\b(?:sono|vado|task)\b/i.test(s))) return [azDieta(s)];
   if ((m = /^(?:aggiungi|crea|nuovo|inserisci)\s+(?:il |un )?(?:nuovo )?cliente\s+(.+)/i.exec(s))) { const n = pul(m[1]); return [{ txt: 'Nuovo cliente: ' + n, fai: () => nuovoCliente(n) }]; }
   if ((m = /^(?:togli|elimina|rimuovi)\s+(?:il )?cliente\s+(.+)/i.exec(s))) { const x = CLIENTI.find(y => simile(y.nome, m[1]) >= .6 || norma(y.nome) === norma(m[1])); return [x ? { txt: 'Tolgo il cliente ' + x.nome + ' (le sue task restano)', fai: () => togliCliente(x.id) } : ko('Non trovo il cliente «' + m[1] + '»')]; }
   return null;
@@ -1723,16 +1735,8 @@ function fraseIntera(t) {
 const frasi = t => t.trim().split(/(?<=[.!?])\s+/).map(maiu).join(' ').replace(/([^.!?…])$/, '$1.');
 
 /* ------------------------------------------------------- il foglio voce --- */
-const CTX = {
-  centrale: ['Dimmi tutto', () => ['Resoconto della Golden Hour: ho fatto gli outreach, non i Loom', 'Domani alle 15 incontro con Mario Rossi', 'Domenica elimina secondo workout e cena e inserisci che sono a una cena per tutto questo tempo', 'Crea una preparazione gara dal 10 gennaio al 20 febbraio']],
-  programma: ['In programma', () => ['40 outreach, 2 Loom e follow up']], rapporto: ['Resoconto', () => ['Ho fatto gli outreach e i follow up, non ho fatto i Loom']],
-  esito: ['Esito', () => []], piano: ['Prossime due settimane', () => ['L\'obiettivo è più chiamate da Maps. Devo fare 10 post, sistemare le foto e chiedere le recensioni']],
-  workout: ['Workout', () => ['Cambia Towel curl in 5\' nella Fascia 1', 'Crea un workout Gambe con squat 3x10 e affondi 3x12', 'Lunedì metti Fascia 1 come primo workout', 'Crea una preparazione gara per 6 settimane']],
-  dieta: ['Dieta', () => ['A pranzo 200g di riso e pollo']], task: ['Nuova task', () => ['Chiamare il commercialista, importanza A']],
-  domani: ['Task per domani', () => ['Nella Golden Hour 40 outreach e 2 Loom, nella seconda sessione sistemare il sito']],
-  settimana: ['La settimana', () => ['Sabato nella Golden Hour preparare i report. Domenica non si fa il secondo workout']],
-  punto: ['Modifica', c => { const t = puntoDi(c.k, c.id); return t && lavoro(t) ? ['Aggiungi 40 outreach', 'Fino alle 18', 'Sposta alle 15'] : t && t.nota ? ['Aggiungi stretching', 'Sposta alle 7'] : ['Sposta alle 21', 'Oggi non si fa']; }], storia: ['Detta la storia', () => []]
-};
+const CTX = { centrale: 'Dimmi tutto', programma: 'In programma', rapporto: 'Resoconto', esito: 'Esito', piano: 'Prossime due settimane', workout: 'Workout', dieta: 'Dieta', task: 'Nuova task',
+  domani: 'Task per domani', settimana: 'La settimana', punto: 'Modifica', storia: 'Detta la storia' };
 const dlgV = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'voce'; document.body.appendChild(d); d.addEventListener('close', () => zitto()); return d; })();
 /* la bozza: ogni pezzo detto si salva subito, anche se l'app si chiude a meta' */
 const chiaveB = c => [c.tipo, c.k, c.id, c.ev].filter(Boolean).join('|');
@@ -1767,7 +1771,7 @@ function ascolta(v) {
   parti();
 }
 function apriVoce(ctx, testo) {
-  const c = CTX[ctx.tipo], box = el('div', 'chiusura-box'), t0 = testo || leggiB(ctx);
+  const box = el('div', 'chiusura-box'), t0 = testo || leggiB(ctx);
   const ta = el('textarea', 'commento'), st = el('p', 'vst'), m = bt('btn', 'Pausa', () => (orecchio ? pausa(v) : ascolta(v))), avanti = () => { const t = ta.value.trim(); if (t || ctx.tipo === 'esito') avantiVoce(ctx, t); else dlgV.close(); },
     ok = bt('btn btn-ok', 'Fine', () => { if (!conGroq()) { zitto(); return avanti(); } ok.disabled = m.disabled = true; pausa(v).then(si => { ok.disabled = m.disabled = false; if (si && dlgV.open && ta.isConnected) avanti(); }); });
   const v = {
@@ -1778,11 +1782,10 @@ function apriVoce(ctx, testo) {
   };
   ta.value = t0; if (!testo) ascolta(v); else v.stato(false);          /* prima il microfono, poi il foglio */
   dlgV.textContent = ''; dlgV.appendChild(box);
-  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', c[0])); const s = ctx.id && ctx.k ? nomeP(ctx.k, ctx.id) + ' · ' + quandoP(ctx.k) : ctx.nome || ''; if (s) h.appendChild(el('span', null, s)); box.appendChild(h);
+  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', CTX[ctx.tipo])); const s = ctx.id && ctx.k ? nomeP(ctx.k, ctx.id) + ' · ' + quandoP(ctx.k) : ctx.nome || ''; if (s) h.appendChild(el('span', null, s)); box.appendChild(h);
   ta.placeholder = 'Parla: si scrive da solo'; ta.setAttribute('aria-label', 'Testo dettato'); box.appendChild(ta); box.appendChild(st);
   ta.addEventListener('pointerdown', () => { if (orecchio) pausa(v); }); ta.addEventListener('input', () => scriviB(ctx, ta.value.trim()));
   if (t0 && !testo) box.appendChild(bt('apri', 'Ripreso da dove eri. Ricomincia da vuoto', e => { if (window.VoceIA) VoceIA.butta(v.k); ta.value = ''; scriviB(ctx, ''); e.target.remove(); ascolta(v); }));
-  const es = c[1](ctx); if (es.length && !t0) { const u = el('div', 'ves'); u.appendChild(el('span', 'nt', 'Per esempio')); for (const x of es) u.appendChild(bt('', x, () => { zitto(); if (window.VoceIA) VoceIA.butta(v.k); v.scrivi(x); })); box.appendChild(u); }
   const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla', () => { const t = ta.value.trim(); if (window.VoceIA) VoceIA.butta(v.k); zitto(); scriviB(ctx, ''); dlgV.close(); if (t && !testo) { mostraUndo('Dettato tolto', () => apriVoce(ctx, t)); $('undo').querySelector('.undob').textContent = 'Riprendi'; } }));
   z.appendChild(m); z.appendChild(ok); box.appendChild(z);
   if (!dlgV.open) dlgV.showModal(); ok.focus();                         /* il fuoco non va sul testo: niente tastiera */
@@ -1868,6 +1871,20 @@ function programmaWk(w) {
   for (const g in S) { const l = (w.workout[g] || []).slice(); l[0] = S[g][0]; l[1] = S[g][1] || l[1] || trova('Wing chun'); w.workout[g] = l; w.conti[g] = 2; }
   return WK.valida(w);
 }
+/* la dieta del foglio di Simone (giovedi' 24 dicembre 2026), una volta sola. Le porzioni sono quelle scritte nella dieta di prima,
+   che resta in PV.mod.dietaPrima. Gli orari di pranzo e cena restano quelli della routine. */
+function mettiDieta() {
+  if (PV.mod.dieta1) return false; PV.mod.dieta1 = 1; const D = tstore.dieta, C = x => JSON.parse(JSON.stringify(x)); PV.mod.dietaPrima = { dieta: C(D), schede: C(tstore.schede) };
+  const pezzi = ['pranzo', 'cena', 'snack-mattina', 'snack-pomeriggio'].map(x => D[x] || '').join('+').split(/\s*[+,\n]\s*/), c = (re, x) => pezzi.find(y => re.test(y)) || x;
+  const uova = c(/\begg|\buov/i, '4 eggs'), form = c(/cheese|formagg/i, '60g goat/sheep cheese'), carne = c(/meat|carne/i, 'Loads of meat'), frutta = c(/fruit|frutt/i, 'Fruits'), gr = /\d+\s*gr?\b/i.exec(c(/carb|rice|riso/i, '100g')), riso = (gr ? gr[0] : '100g') + ' rice';
+  const altri = D.altri = D.altri || []; let col = altri.find(x => /colaz|breakf/i.test(x.nome)); if (!col) altri.unshift(col = { id: 'p-colazione', nome: 'Breakfast', da: 450 });
+  Object.assign(D, { [col.id]: '1 orange', 'snack-mattina': frutta, pranzo: [riso, uova, form].join(' + '), 'snack-pomeriggio': frutta, cena: carne });
+  PV.dietaG = Object.assign(PV.dietaG || {}, { 2: { pranzo: carne + ' + ' + form, 'snack-pomeriggio': '', cena: riso + ' + ' + uova } });
+  const riga = (n, re, nome, v) => { const q = tstore.schede[n] = tstore.schede[n] || { es: [], rec: '' }, r = q.es.find(y => re.test(y[0])); if (r) r[1] = v; else q.es.push([nome, v, [], '']); };
+  riga('Supplements', /fire ?blood/i, 'Fireblood', '7:30'); riga('Info', /eating/i, 'Eating window', '7:00/7:30 - 20:30'); riga('Info', /coff|caff/i, 'Coffee', '9:00 - 17:00');
+  riga('Info', /^meat$/i, 'Meat', 'Beef - veal - horse - no pork'); riga('Info', /^other food$/i, 'Other food', 'Fish - chicken - fruit - eggs - cheese - rice/pasta');
+  settimanaCambiata(); prCache = {}; touch(); salvaPV(); return true;
+}
 /* con Cali 1, 2 e 3 il roll e' di 10', non di 40' (Simone, giovedi' 24 dicembre 2026): una volta sola cambia il nome e la riga
    del roll dove la settimana era gia' entrata. Il resto della scheda resta com'e', anche se l'ha cambiata lui */
 function correggiRoll() {
@@ -1908,6 +1925,6 @@ if (PV.mod.sp10) {
   for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.spuntino;
   delete PV.dal.spuntino; delete PV.mod.sp10; settimanaCambiata(); saveLocal(); salvaPV();
 }
-if (window.PROVA) { mettiProgramma(); correggiRoll(); }
+if (window.PROVA) { mettiProgramma(); correggiRoll(); mettiDieta(); }
 caricaEventi(); aperti = {}; ultimoAdesso = adesso(); if (!PV.mod.visto) { mostra.w = true; PV.mod.visto = 1; salvaPV(); }
 render(); paintDrawer(); vaiAdesso();
