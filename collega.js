@@ -97,7 +97,7 @@
     } finally { applico = false; }
   }
 
-  /* ---- la giornata pronta per il widget: oggi e i sette giorni dopo ---- */
+  /* ---- la giornata pronta per il widget: oggi e i sette giorni dopo; insieme va il colore dei dettagli (t) ---- */
   function perWidget() {
     const giorni = {};
     for (let n = 0; n < 8; n++) {
@@ -130,8 +130,8 @@
         }
         stato.dirty = JSON.stringify(gw()) !== prima; salvaStato(); segnaBase('g', d);
       }
-      const w = perWidget(), t = JSON.stringify(w);
-      if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', { v: 1, q: Date.now(), giorni: w }, x && x.sha); widPrima = t; forza = false; }
+      const w = { t: PV.mod.tinta || '', giorni: perWidget() }, t = JSON.stringify(w);
+      if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', { v: 1, q: Date.now(), t: w.t, giorni: w.giorni }, x && x.sha); widPrima = t; forza = false; }
       fallito = false; salvatoAlle = fmtTime.format(new Date()); segna('');
     } catch (e) { fallito = true; guasto(e); }
     finally { inCorso = false; if (ancora || (stato.dirty && !errore)) { ancora = false; programma(); } }
