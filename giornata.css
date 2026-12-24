@@ -333,6 +333,7 @@ input.sn{border:0;border-bottom:1px solid var(--accent);background:none;color:va
 /* il pasto al posto del nome: intero, al massimo su due righe */
 .pnome.cibo{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 /* l'editor a mano: maniglia, nome, orari, × */
+.volte{display:flex;align-items:center;gap:6px;margin:0 0 5px;font-size:13px}.volte span{margin-left:auto;color:var(--text-2)}
 .vale{display:flex;gap:4px;margin:7px 0 5px}.vale button{flex:1;height:28px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;font-weight:600;color:var(--text-2);white-space:nowrap}.vale .on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .eb{position:relative}.edg .eb{border-top:1px solid var(--line)}.eh{display:flex;align-items:center;gap:3px;min-height:36px}.er{position:relative;display:flex;align-items:center;gap:3px;min-height:32px;background:inherit}.edg .er{padding-left:16px}
 .man{flex:0 0 28px;height:32px;font-size:18px;line-height:1;color:var(--muted);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}span.man{cursor:default}

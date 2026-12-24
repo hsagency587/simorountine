@@ -561,7 +561,7 @@ const cambiaTema = chiaro => { document.querySelector('#temaScelta [data-tema=' 
 /* ---------------------------------------------------------------- pagine --- */
 let pagina = null;
 function vai(n, a) { chiudiSotto(); openMenu(false); openW(false); pagina = { n: n, a: a }; PAGINE[n](a); paintNav(); }
-function chiudiPagina() { pagina = null; const p = $('pag'); if (p) p.remove(); paintNav(); }
+function chiudiPagina() { Object.assign(vale, { k: '', v: 'g', n: 2 }); pagina = null; const p = $('pag'); if (p) p.remove(); paintNav(); }
 function foglio(tit, indietro, destra) {
   let p = $('pag'); const y = p && p.dataset.t === tit ? p.querySelector('.pagc').scrollTop : 0;
   if (!p) { p = el('section', 'pag'); p.id = 'pag'; document.body.appendChild(p); }
@@ -831,7 +831,7 @@ function revAndata(c) {
 /* ---- tutte le sotto-task di un punto, in una bolla nella parte alta dello schermo, alta quanto serve:
    una riga a testa, e la riga toccata mostra i suoi comandi ---- */
 function apriSotto(k, id, mod) { chiudiSotto(); stb = { k: k, id: id, mod: !!mod }; disSotto(); }
-function chiudiSotto() { const f = document.activeElement; if (f && f.closest && f.closest('#stbv')) f.blur(); stb = null; const v = $('stbv'); if (v) v.remove(); }
+function chiudiSotto() { Object.assign(vale, { k: '', v: 'g', n: 2 }); const f = document.activeElement; if (f && f.closest && f.closest('#stbv')) f.blur(); stb = null; const v = $('stbv'); if (v) v.remove(); }
 /* a meta' dello schermo (Simone, 24 dicembre 2026), sempre tutta dentro, anche con la tastiera aperta */
 function postoSotto() {
   const b = document.querySelector('.stb'), q = window.visualViewport, h = q ? q.height : innerHeight, su = q ? q.offsetTop : 0; if (!b) return;
@@ -907,25 +907,20 @@ function disSotto() {
 /* ---- l'editor a mano ----
    Lo stesso blocco sta nella bolla della matita (un punto solo) e in «Modifica la giornata» (tutti i punti in fila).
    Si scrive sul nome, si trascina dalla maniglia, si toglie con la ×. Orari, nomi e righe della routine valgono
-   per il giorno, per quel giorno della settimana o per sempre; le task sono sempre di quel giorno. */
-const quale = k => { const v = PV.mod.vale; return v === 'd' || v === 'f' ? v : 'g'; };
+   solo per le date scelte: quel giorno, quella settimana, o quel giorno per N settimane. Da qui la base non si tocca
+   mai: quella si cambia solo nell'editor. Le task sono sempre di quel giorno. */
+const vale = { k: '', v: 'g', n: 2 };      /* riparte sempre da «solo quel giorno» */
+const quale = k => vale.k === k ? vale.v : 'g';
+/* le date che un cambio tocca: 'g' quel giorno, 'w' quella settimana (da oggi alla domenica), 'n' quel giorno per N settimane */
+function quando(k, v) {
+  if (v === 'n') return Array.from({ length: vale.n }, (_, i) => kPiu(k, 7 * i)); if (v !== 'w') return [k];
+  const lun = kPiu(k, -((wdDi(k) + 6) % 7)); return [0, 1, 2, 3, 4, 5, 6].map(i => kPiu(lun, i)).filter(d => d === k || d >= oggiK());
+}
+const conPunto = (k, id, v) => quando(k, v).filter(d => d === k || puntoDi(d, id));
 const idS = x => x.tid || x.id, wdDi = k => new Date(k + 'T00:00:00').getDay();
-/* le sessioni scritte nella settimana che un cambio deve toccare; nessuna = il punto esiste solo in quel giorno */
-const bersagli = (k, id, v) => v === 'g' ? [] : v === 'f' ? fissi(id) : (haWC(k) ? seconda(wdDi(k)) : settimanaDaScrivere().sess.filter(x => x.day === wdDi(k))).filter(x => idS(x) === id);
-const suoCam = (k, id) => ((PV.date[k] || {}).cam || {})[id];
-function cambiaV(k, id, c, v) {
-  const l = bersagli(k, id, v); if (!l.length) return cambiaPunto(k, id, c, false);
-  for (const x of l) Object.assign(x, c); const q = suoCam(k, id); if (q) for (const n in c) delete q[n];
-}
+const cambiaV = (k, id, c, v) => cambiaPunto(k, id, c, v), togliV = (k, id, v) => togliPunto(k, id, v);
 /* le righe: si cambia ogni giorno la sua lista, cosi' «Weekly Review» della domenica non sparisce */
-function cambiaRighe(k, id, fn, v) {
-  const l = bersagli(k, id, v), f = s => fn((s || '').split('\n').filter(Boolean)).join('\n'); if (!l.length) return cambiaPunto(k, id, { nota: fn(righeP(k, id)).join('\n') }, false);
-  for (const x of l) x.nota = f(x.nota); const q = suoCam(k, id); if (q && q.nota != null) q.nota = f(q.nota);
-}
-function togliV(k, id, v) {
-  const l = bersagli(k, id, v); if (!l.length) return togliPunto(k, id, false); if (v === 'f') return togliPunto(k, id, true);
-  if (haWC(k)) PV.gioWC = PV.gioWC.filter(x => x.day !== wdDi(k) || idS(x) !== id); else { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => l.indexOf(x) < 0); }
-}
+function cambiaRighe(k, id, fn, v) { for (const d of conPunto(k, id, v)) cambiaUno(d, id, { nota: fn(righeP(d, id)).join('\n') }); }
 /* sposta un punto subito dopo un altro: quelli in mezzo scorrono, ognuno tiene la sua durata */
 function scorri(l, id, dopo) {
   l = l.slice().sort((a, b) => a.da - b.da || (a.linea ? 0 : 1) - (b.linea ? 0 : 1)); const i = l.findIndex(x => x.id === id); if (i < 0) return [];
@@ -940,14 +935,10 @@ function scorri(l, id, dopo) {
   let ora = v[0].da; return n.slice(lo, hi + 1).map((x, q) => { const o = { x: x, da: ora, a: ora + du.get(x) }; ora = o.a + (vu[q] || 0); return o; });
 }
 function spostaPunto(k, id, dopo, v) {
-  if (!bersagli(k, id, v).length) { const r = routineFor(k); for (const o of scorri(r.map((t, i) => ({ id: t.id, da: t.da, a: fineTappa(r, i), linea: t.linea })), id, dopo)) cambiaPunto(k, o.x.id, { da: o.da, a: o.a }, false); return; }
-  const w = settimanaDaScrivere().sess, gg = v === 'f' ? [0, 1, 2, 3, 4, 5, 6].map(g => w.filter(x => x.day === g)).concat(Object.keys(PV.ver).map(g => seconda(+g))) : [haWC(k) ? seconda(wdDi(k)) : w.filter(x => x.day === wdDi(k))];
-  for (const g of gg) for (const o of scorri(g.map(x => ({ id: idS(x), da: x.da, a: x.a, linea: x.linea, x: x })), id, dopo)) { o.x.x.da = o.da; o.x.x.a = o.a; const q = suoCam(k, o.x.id); if (q) { delete q.da; delete q.a; } }
+  for (const d of conPunto(k, id, v)) { const r = routineFor(d); for (const o of scorri(r.map((t, i) => ({ id: t.id, da: t.da, a: fineTappa(r, i), linea: t.linea })), id, dopo)) cambiaUno(d, o.x.id, { da: o.da, a: o.a }); }
 }
 function nuovoPunto(k, t, da, a, v) {
-  const n = { da: da, a: a || da, t: t, g: null, linea: !a, nota: '' }; if (v === 'g') { const d = diData(k); (d.agg = d.agg || []).push(Object.assign({ id: newId() }, n)); return; }
-  const w = settimanaDaScrivere(), tid = newId(); PV.dal[tid] = oggiK(); const uno = g => Object.assign({ id: tid + '~' + g, tid: tid, day: g, cat: '', group: '' }, n);
-  if (v === 'd' && haWC(k)) PV.gioWC.push(uno(wdDi(k))); else { for (const g of v === 'f' ? [0, 1, 2, 3, 4, 5, 6] : [wdDi(k)]) w.sess.push(uno(g)); if (v === 'f') for (const g in PV.ver) PV.gioWC.push(uno(+g)); }
+  const id = newId(); for (const g of quando(k, v)) { const d = diData(g); (d.agg = d.agg || []).push({ id: id, da: da, a: a || da, t: t, g: null, linea: !a, nota: '' }); }
 }
 /* salva; con «zitto» non ridisegna l'editor, cosi' non si perde il tocco dopo una scritta */
 function salvaEd(zitto) {
@@ -956,9 +947,16 @@ function salvaEd(zitto) {
   for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno >= oggiK() && x.gws != null && !gwsDi(x.gws).some(g => routineFor(x.giorno).some(t => t.gws === g))) { togliSpunte(x); x.giorno = null; x.gws = null; }
   touch(); saveLocal(); salvaPV(); if (zitto) { render(); paintDrawer(); } else tutto();
 }
+const piuGiorni = k => { const g = lungo(k).split(' ')[0]; return g === 'sabato' ? 'sabati' : g === 'domenica' ? 'domeniche' : g; };
 function valePer(k) {
-  const z = el('div', 'vale'), n = [['g', k === oggiK() ? 'Solo oggi' : 'Solo ' + corto(k)], ['d', 'Ogni ' + lungo(k).split(' ')[0]], ['f', 'Sempre']]; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Il cambio vale');
-  for (const [v, t] of n) { const b = bt(quale(k) === v ? 'on' : '', t, () => { PV.mod.vale = v; salvaPV(); tutto(); }); b.setAttribute('aria-pressed', quale(k) === v); z.appendChild(b); } return z;
+  const box = el('div'), z = el('div', 'vale'), io = quale(k), n = [['g', k === oggiK() ? 'Solo oggi' : 'Solo ' + corto(k)]]; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Il cambio vale');
+  if (quando(k, 'w').length > 1) n.push(['w', kPiu(k, -((wdDi(k) + 6) % 7)) <= oggiK() ? 'Questa settimana' : 'Quella settimana']); n.push(['n', 'Più ' + piuGiorni(k)]);
+  for (const [v, t] of n) { const b = bt(io === v ? 'on' : '', t, () => { Object.assign(vale, { k: k, v: v }); tutto(); }); b.setAttribute('aria-pressed', io === v); z.appendChild(b); } box.appendChild(z);
+  if (io === 'n') {
+    const r = el('div', 'volte'), piu = q => () => { vale.n = Math.max(2, Math.min(26, vale.n + q)); tutto(); }; r.appendChild(bt('tk', '−', piu(-1), null, 'Una settimana in meno')); r.appendChild(el('b', null, vale.n + ' settimane')); r.appendChild(bt('tk', '+', piu(1), null, 'Una settimana in più'));
+    r.appendChild(el('span', null, 'fino a ' + corto(kPiu(k, 7 * (vale.n - 1))))); box.appendChild(r);
+  }
+  return box;
 }
 /* trascinare: la riga segue il dito, una linea dice dove va a finire. «dove(y)» da' [contenitore, elemento dopo] */
 function maniglia(riga, rad, dove, fine, prima) {
@@ -995,7 +993,7 @@ function blocco(k, i, st, rad, solo) {
     cambiaV(k, t.id, { da: s, a: e || s, linea: !e }, v()); salvaEd(true); setTimeout(() => { if ($('stbv') || pagina) tutto(); }, 260); }); return w; };
   const wa = ora('Inizio', t.da), wb = ora('Fine', t.linea ? null : fineTappa(l, i)), da = wa.campo, al = wb.campo; h.appendChild(wa); h.appendChild(wb);
   if (!solo && !allena(t)) h.appendChild(bt('tk', '', () => { st.agg = st.agg === t.id ? null : t.id; tutto(); const q = document.querySelector('.agg input'); if (q) q.focus(); }, 'pi', 'Aggiungi in ' + n));
-  h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + (q === 'f' ? 'per sempre' : q === 'd' ? 'ogni ' + lungo(k).split(' ')[0] : quandoP(k)), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
+  h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + dettoP(k, q), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
   const voci = righeP(k, t.id).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
   for (const o of voci) {
     const d = el('div', 'er'); d._o = o; z.appendChild(d);
@@ -1218,6 +1216,7 @@ function voci(s) {
     .reduce((a, x, i, l) => a.concat(i === l.length - 1 && l.length > 1 ? x.split(/\s+e\s+/) : [x]), []).map(pul).filter(x => x.length > 1);
 }
 const nomeP = (k, id) => { const t = puntoDi(k, id); return t ? nomeTappa(t) : ''; };
+const dettoP = (k, v) => v === 'w' ? 'per la settimana' : v === 'n' ? 'per ' + vale.n + ' settimane' : quandoP(k);
 const quandoP = k => k === oggiK() ? 'oggi' : k === kPiu(oggiK(), 1) ? 'domani' : lungo(k);
 const ko = t => ({ ko: true, txt: t });
 
@@ -1258,23 +1257,30 @@ function elencoTask(s, k0, id0) {
   return out;
 }
 
-/* cambi alla checklist: solo un giorno, o per sempre */
+/* cambi alla checklist a voce: solo quel giorno, quella settimana o per N settimane; mai la base */
 const PERSEMPRE = /\b(sempre|da ora in poi|d'ora in poi|da l[iì] a seguire|da qui in poi|tutti i giorni|ogni giorno|ogni|fiss[ao])\b/i;
+const NUMS = { due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8 }, TEMPO = /\b(?:solo )?(?:per )?(?:tutta )?questa settimana\b|\bper (?:le prossime )?(\d{1,2}|due|tre|quattro|cinque|sei|sette|otto) settimane\b/i;
 function azCambio(txt, k, detto, frase, fn) {
-  const a = { txt: txt, sel: null }, fisso = PERSEMPRE.test(frase);
-  if (fisso) a.txt += ' · per sempre'; else if (detto) a.txt += ' · solo ' + quandoP(k); else { a.scelte = [['Solo ' + quandoP(k), 'g'], ['Per sempre', 'f']]; }
-  a.fai = () => { fn(fisso || a.sel === 'f'); prCache = {}; };
+  const a = { txt: txt, sel: null }, m = TEMPO.exec(frase), n = m && m[1] ? Math.max(2, Math.min(26, NUMS[m[1].toLowerCase()] || +m[1])) : 0; let v = m ? (n ? 'n' : 'w') : detto && !PERSEMPRE.test(frase) ? 'g' : '';
+  if (v) a.txt += ' · ' + (v === 'g' ? 'solo ' + quandoP(k) : v === 'n' ? 'per ' + n + ' settimane' : 'questa settimana');
+  else a.scelte = [['Solo ' + quandoP(k), 'g'], ['Questa settimana', 'w']].concat([2, 3, 4].map(q => [q + ' ' + piuGiorni(k), 'n' + q]));
+  a.fai = () => { const x = v || a.sel, era = vale.n; if (x[0] === 'n') vale.n = n || +x.slice(1); try { fn(x[0]); } finally { vale.n = era; } prCache = {}; };
   return a;
 }
 const diData = k => PV.date[k] = PV.date[k] || {};
-const fissi = id => settimanaDaScrivere().sess.concat(PV.gioWC).filter(x => (x.tid || x.id) === id);
-function togliPunto(k, id, f) {
-  if (f) { const w = settimanaDaScrivere(); w.sess = w.sess.filter(x => (x.tid || x.id) !== id); PV.gioWC = PV.gioWC.filter(x => idS(x) !== id); return; }
-  const d = diData(k); if ((d.agg || []).some(x => x.id === id)) d.agg = d.agg.filter(x => x.id !== id); else (d.via = d.via || []).push(id);
+function togliPunto(k, id, v) {
+  for (const g of conPunto(k, id, v)) { const d = diData(g); if ((d.agg || []).some(x => x.id === id)) d.agg = d.agg.filter(x => x.id !== id); else (d.via = d.via || []).push(id); }
 }
-function cambiaPunto(k, id, c, f) {
-  if (f) { for (const x of fissi(id)) Object.assign(x, c); return; }
+function cambiaUno(k, id, c) {
   const d = diData(k), a = (d.agg || []).find(x => x.id === id); if (a) Object.assign(a, c); else { d.cam = d.cam || {}; d.cam[id] = Object.assign(d.cam[id] || {}, c); }
+}
+/* le righe cambiate in un giorno si riportano sugli altri senza perdere quelle che ha solo quel giorno */
+function cambiaPunto(k, id, c, v) {
+  const era = c.nota != null ? righeP(k, id) : null, ora = era && c.nota.split('\n').filter(Boolean), via = era && era.filter(r => !ora.includes(r)), nuove = era && ora.filter(r => !era.includes(r));
+  for (const d of conPunto(k, id, v)) {
+    if (!era || d === k) { cambiaUno(d, id, c); continue; }
+    const r = righeP(d, id); let i = 0; const q = r.map(x => via.includes(x) ? nuove[i++] : x).filter(x => x != null); cambiaUno(d, id, Object.assign({}, c, { nota: q.concat(nuove.slice(i).filter(x => !q.includes(x))).join('\n') }));
+  }
 }
 /* la nota scritta nella routine, senza la riga del report che si aggiunge da sola */
 const righeP = (k, id) => (puntoDi(k, id).nota || '').split('\n').filter(x => x && !(x === 'Report per i clienti' && reportClienti(k)));
@@ -1367,12 +1373,10 @@ function capisci(frase, ctx) {
     const rou = P.find(p => { const t = puntoDi(k, p.id); return t && !lavoro(t); }) || (ctx.tipo === 'punto' && !P.length ? { id: ctx.id, m: '' } : null);
     if ((m = /^(?:aggiungi|inserisci|metti)\s+(?:un )?(?:nuovo )?punto\s+(.+)/i.exec(c))) {
       const t = pul(ore ? m[1].replace(ore.m, '') : m[1]); if (!ore) { out.push(ko('Il punto «' + t + '»: a che ora?')); continue; }
-      out.push(azCambio('Nuovo punto: ' + t + ', ' + oraDa(ore.da), k, detto, cosa, f => { const x = { id: newId(), da: ore.da, a: ore.a || ore.da + 30, t: t, g: null, linea: false };
-        if (f) { const w = settimanaDaScrivere(); for (let d = 0; d < 7; d++) w.sess.push(Object.assign({}, x, { id: x.id + '~' + d, tid: x.id, day: d, cat: '', nota: '', group: 'g-' + x.id })); for (const g in PV.ver) PV.gioWC.push(Object.assign({}, x, { id: x.id + '~v' + g, tid: x.id, day: +g, cat: '', nota: '' })); }
-        else { const d = diData(k); (d.agg = d.agg || []).push(x); } })); continue;
+      out.push(azCambio('Nuovo punto: ' + t + ', ' + oraDa(ore.da), k, detto, cosa, f => nuovoPunto(k, t, ore.da, ore.a || ore.da + 30, f))); continue;
     }
     if (rou && (/^(aggiungi|inserisci|metti)/i.test(c) || (rou.i === 0 && c[rou.f] === ':'))) {
-      const t = pul(c.replace(rou.m, ' ').replace(/^\s*(?::|aggiungi|inserisci|metti)\s*/i, '').replace(PERSEMPRE, ' ')); out.push(azCambio('Aggiungo «' + t + '» a ' + nomeP(k, rou.id), k, detto, cosa, f => cambiaPunto(k, rou.id, { nota: righeP(k, rou.id).concat(t).join('\n') }, f))); continue;
+      const t = pul(c.replace(rou.m, ' ').replace(/^\s*(?::|aggiungi|inserisci|metti)\s*/i, '').replace(TEMPO, ' ').replace(PERSEMPRE, ' ')); out.push(azCambio('Aggiungo «' + t + '» a ' + nomeP(k, rou.id), k, detto, cosa, f => cambiaPunto(k, rou.id, { nota: righeP(k, rou.id).concat(t).join('\n') }, f))); continue;
     }
     if (/^(aggiungi|inserisci|metti|segna|crea)|\btask\b/i.test(c) || P.length) { const e = elencoTask(c, detto ? k : P.some(p => { const t = puntoDi(k, p.id); return t && lavoro(t); }) ? k : null); if (e.length) { out.push(...e); continue; } }
     out.push(ko('Non ho capito: «' + s + '»'));

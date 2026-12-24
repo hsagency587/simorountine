@@ -97,17 +97,28 @@
     } finally { applico = false; }
   }
 
-  /* ---- la giornata pronta per il widget: oggi e i sette giorni dopo; insieme va il colore dei dettagli (t) ---- */
+  /* ---- la giornata pronta per il widget: oggi e i sette giorni dopo; insieme vanno il colore dei dettagli (t) e le schede dei workout ---- */
   function perWidget() {
-    const giorni = {};
+    const giorni = {}, schede = {};
     for (let n = 0; n < 8; n++) {
       const k = kPiu(oggiK(), n), l = routineFor(k), ch = childrenOf(k), c = dayChecks(k);
-      giorni[k] = l.map((t, i) => ({
-        i: t.id, d: t.da, a: t.linea ? 0 : fineTappa(l, i), n: visto(k, t), f: c[t.id] ? 1 : 0,
-        s: (t.nota || '').split('\n').filter(Boolean).concat(ch[i].map(e => (e.task ? e.task.nome : e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title)).filter(Boolean))
-      }));
+      giorni[k] = l.map((t, i) => {
+        const sotto = (t.nota || '').split('\n').filter(Boolean).map(x => [x, '']).concat(ch[i].map(e => (e.task ? [e.task.nome, e.task.desc || ''] : [e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title, ''])).filter(x => x[0]));
+        const p = { i: t.id, d: t.da, a: t.linea ? 0 : fineTappa(l, i), n: visto(k, t), f: c[t.id] ? 1 : 0, s: sotto.map(x => x[0]) };
+        if (sotto.some(x => x[1])) p.x = sotto.map(x => x[1]);          /* le descrizioni delle task */
+        if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = schedaPer(p.w); if (sc) schede[p.w] = sc; }
+        return p;
+      });
     }
-    return giorni;
+    return { giorni: giorni, schede: schede };
+  }
+  /* la scheda di un workout: { r: recupero, e: [[esercizio, quanto, gruppo]] }. Le liste di tutti i giorni nel piano
+     stanno sotto una sigla e non sotto il loro nome */
+  function schedaPer(nome) {
+    const w = tstore.wk || {}, sc = w.schede || {}, u = x => String(x || '').trim().toLowerCase(), n = u(nome);
+    const ev = [w].concat(w.prep || []).flatMap(p => [[p.mattina || WK.MATTINA_BASE, WK.MORNING]].concat((p.altre || []).map(a => [a.nome || 'Every day', WK.EV(a.id)]))).find(x => u(x[0]) === n && sc[x[1]]);
+    const x = sc[Object.keys(sc).find(q => u(q) === n) || (ev && ev[1])];
+    return x && (x.es || []).some(r => r[0] || r[1]) ? { r: x.rec || '', e: x.es.filter(r => r[0] || r[1]).map(r => [r[0] || '', r[1] || '', (r[2] || []).join(' · ')]) } : null;
   }
 
   /* GitHub per qualche secondo puo' ridare un file di prima: una versione gia' passata di qui non si riprende mai */
@@ -130,8 +141,8 @@
         }
         stato.dirty = JSON.stringify(gw()) !== prima; salvaStato(); segnaBase('g', d);
       }
-      const w = { t: PV.mod.tinta || '', giorni: perWidget() }, t = JSON.stringify(w);
-      if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', { v: 1, q: Date.now(), t: w.t, giorni: w.giorni }, x && x.sha); widPrima = t; forza = false; }
+      const w = Object.assign({ t: PV.mod.tinta || '' }, perWidget()), t = JSON.stringify(w);
+      if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', Object.assign({ v: 1, q: Date.now() }, w), x && x.sha); widPrima = t; forza = false; }
       fallito = false; salvatoAlle = fmtTime.format(new Date()); segna('');
     } catch (e) { fallito = true; guasto(e); }
     finally { inCorso = false; if (ancora || (stato.dirty && !errore)) { ancora = false; programma(); } }
