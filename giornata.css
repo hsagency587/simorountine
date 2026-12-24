@@ -410,3 +410,7 @@ body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 .pt.ora-qui>.pr{min-height:52px}.pt.ora-qui .pnome{font-size:18.75px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.pt.ora-qui>.pr .ptime{font-size:15px}
 .pt.ora-qui .bul li{font-size:17.5px;min-height:31px}.pt.ora-qui .bul li .ptime,.pt.ora-qui .bul li.ev b.ptime{font-size:15px}.pt.ora-qui .bul .esito{font-size:15.5px}.pt.ora-qui .rap{font-size:16px}
 @media(max-width:399px){.pt.ora-qui .pnome{font-size:17px}}
+/* la matita delle Red Lines, e le righe da cambiare: una per riga */
+.redlines{position:relative}.redlines .rmat{position:absolute;top:0;right:0;width:40px;height:36px}
+.redlines.mod .red-list{grid-template-columns:1fr;gap:0}.redlines.mod .red-list li{display:flex;align-items:center;min-height:38px;padding-right:0}.redlines.mod .red-list .en{flex:1;min-width:0}.redlines.mod .red-list .tk{height:36px;margin-right:-6px}
+.redlines .rnuova::before{visibility:hidden}

@@ -105,3 +105,11 @@
 #wlist .schcapo.conmed{display:flex;align-items:center}#wlist .schcapo.conmed .tabc:first-child{flex:1;min-width:0}
 #wlist .med{flex:0 0 auto;min-height:28px;margin:3px 8px 3px 4px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:none;font-size:14px;font-weight:700;color:var(--text-2)}
 #wlist .med:active{background:var(--surface)}#wlist .med.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+/* la tendina WORKOUTS: un riquadro per tipo, una riga per workout */
+#wlist .schlista{display:block;padding:0 10px}#wlist .schgr{margin:0 0 14px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+#wlist .schtipo{margin:0;padding:5px 11px;background:var(--surface-2,rgba(128,140,155,.16));font-size:14px;font-weight:700;color:var(--text-2)}
+#wlist .schriga{display:flex;align-items:center;width:100%;min-height:52px;padding:0 11px;border:0;border-top:1px solid var(--line);background:none;text-align:left;color:var(--text);cursor:pointer}
+#wlist .schriga::before,#wlist .schape .schcapo .tabc:first-child::before{content:"▾";flex:0 0 auto;display:inline-block;width:20px;font-size:14px;color:var(--muted)}#wlist .schriga::before{transform:rotate(-90deg);transform-origin:7px 50%}
+#wlist .schnome{flex:1;min-width:0;font-size:17.5px;font-weight:600}#wlist .schgio{flex:0 0 auto;margin-left:10px;font-size:14px;font-weight:600;color:var(--muted)}#wlist .schriga:active{background:var(--surface)}
+#wlist .schgr .schape{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:inset 3px 0 0 var(--accent)}#wlist .schape .schcapo{background:none;cursor:pointer;min-height:52px;align-items:center}
+#wlist .schape:not(:has(.schcapo .val))>.recgiu.contimer{top:8px}

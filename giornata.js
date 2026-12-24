@@ -348,7 +348,7 @@ function allineaSeconda(prima) {
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
 render = function () {
-  $('vgio').textContent = '';
+  $('vgio').textContent = ''; paintRosse();
   if (fissa) {
     _render(); if (vista === 'day') $('vgio').appendChild(PV.ver[wdDi(viewKey)] ? tastoWC(viewKey) : bt('vgb', '+ Versione', () => window.RoutineWeek.nuovaV(viewKey)));
     for (const r of rows) if (lavoro(r.t)) for (const n of r.el.querySelectorAll('.bnota,.bi')) { const v = inVista(viewKey, r.t).join('\n'); if (v) n.textContent = v; else n.remove(); }   /* le sessioni di lavoro non hanno altro li' */
@@ -388,6 +388,24 @@ const bApri = bt('apritutto', '', () => {
   salvaPV(); render();
 });
 document.querySelector('.redlines').after(bApri);
+/* le Red Lines si cambiano con la matita: stanno in PV.rosse; finche' non si toccano valgono quelle scritte nella pagina */
+const boxR = document.querySelector('.redlines'), ROSSE = [...boxR.querySelectorAll('.red-list li')].map(x => x.textContent.trim()); let modR = false;
+const rosse = () => (Array.isArray(PV.rosse) ? PV.rosse : ROSSE);
+function paintRosse(forza) {
+  if (!forza && boxR.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   /* si sta scrivendo */
+  let m = boxR.querySelector('.tk'); if (!m || !m.classList.contains('rmat')) { m = bt('tk rmat', '', () => { modR = !modR; paintRosse(true); }, 'pe', 'Modifica le Red Lines'); boxR.querySelector('.red-tit').after(m); }
+  m.classList.toggle('acceso', modR); m.setAttribute('aria-pressed', modR); boxR.classList.toggle('mod', modR);
+  const u = boxR.querySelector('.red-list'); u.textContent = ''; const metti = l => { PV.rosse = l; salvaPV(); };
+  rosse().forEach((r, i) => {
+    const li = el('li', null, modR ? '' : r); u.appendChild(li); if (!modR) return;
+    li.appendChild(campoE('en', r, 'Red line', x => metti(rosse().map((y, j) => (j === i ? x : y)))));
+    li.appendChild(bt('tk', '×', () => { const f = foto(); metti(rosse().filter((y, j) => j !== i)); paintRosse(true); annullabile('Tolta', f); }, null, 'Togli ' + r));
+  });
+  if (!modR) return;
+  const li = el('li', 'rnuova'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Nuova red line');
+  const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); metti(rosse().concat(maiu(x))); paintRosse(true); boxR.querySelector('.rnuova input').focus(); };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); li.appendChild(q); li.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); u.appendChild(li);
+}
 function paintApriTutto() { bApri.hidden = !conSotto(viewKey).length; bApri.textContent = tuttoAperto(viewKey) ? 'Chiudi tutto' : 'Apri tutto'; }
 openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, id);
   if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
@@ -1836,9 +1854,9 @@ function programmaWk(w) {
   const CORE = [['Turkish get up', '2x3 16 kg + 2x6 10 kg'], ['One arm rack hold', '60" + 30" + 15" + 15" alternando braccia']], TAB = ['Tabata 20"/10" x4'];
   const RISC = [['Hurdle swing', "2' + 2'"], ['Gait cycle x corsa', "2' + 2'"], ['Big toe press', "1' + 1'"]], KM = ['3 km corsa progressiva'];
   const nuove = {
-    "40' Roll + Cali 1": [['Roll', "40'", []]].concat(in_(['Cali 1 – H.S.'], [['Handstand libera', "5'"], ['HS push up libero', "15'"], ['Max hold', '1 tentativo buono']])),
-    "40' Roll + Cali 2": [['Roll', "40'", []]].concat(in_(['Cali 2 – Tirata'], [['Hand curl'], ['Pull up', '2x8'], ['Pull up + 16 kg', '3x5'], ['Australian + 20 kg', '3x10'], ['Pull up', '4x8']])),
-    "40' Roll + Cali 3": [['Roll', "40'", []]].concat(in_(['Cali 3 – Spinta'], [['Hand curl', "2'"], ['Dip', '2x16'], ['Dip + 16 kg', '3x12'], ['Push up + 20 kg', '3x10'], ['Dip', '4x16']])),
+    "10' Roll + Cali 1": [['Roll', "10'", []]].concat(in_(['Cali 1 – H.S.'], [['Handstand libera', "5'"], ['HS push up libero', "15'"], ['Max hold', '1 tentativo buono']])),
+    "10' Roll + Cali 2": [['Roll', "10'", []]].concat(in_(['Cali 2 – Tirata'], [['Hand curl'], ['Pull up', '2x8'], ['Pull up + 16 kg', '3x5'], ['Australian + 20 kg', '3x10'], ['Pull up', '4x8']])),
+    "10' Roll + Cali 3": [['Roll', "10'", []]].concat(in_(['Cali 3 – Spinta'], [['Hand curl', "2'"], ['Dip', '2x16'], ['Dip + 16 kg', '3x12'], ['Push up + 20 kg', '3x10'], ['Dip', '4x16']])),
     "Corsa 1h + (Core 15')": in_(['Corsa 1h'], RISC.concat([['Sprint 60 m', '3 serie, R 1\'30"'], ['Sprint graduale', '2x20", R 1\'20"'], ['400 m + full sprint 100 m'], ['Walk']])).concat(in_(["Core 15' (facoltativo)"], CORE)),
     "Corsa 30' + Core 30'": in_(["Corsa 30'"], RISC.concat([['1° km', '6:00 min/km', KM], ['2° km', '5:00 min/km', KM], ['3° km', 'meno di 5:00 min/km', KM], ['Sprint tutta finale', '20"'], ['Walk']])).concat(in_(["Core 30'"], CORE.concat([['Starfish side plank', '1 + 1', TAB], ['Glute bridge one leg', '1 + 1', TAB], ['Clamshell plank', '1 + 1', TAB]]))),
     "30' Roll + 45' Walk": [['Roll', "30'", []], ['Walk', "45'", []]],
@@ -1849,6 +1867,16 @@ function programmaWk(w) {
   const S = { 1: [N[0], N[3]], 2: [trova('Fascia 1')], 3: [N[1]], 4: [trova('Fascia 2')], 5: [N[2]], 6: [trova('Fascia 3'), N[4]], 0: [N[5], N[6]] };
   for (const g in S) { const l = (w.workout[g] || []).slice(); l[0] = S[g][0]; l[1] = S[g][1] || l[1] || trova('Wing chun'); w.workout[g] = l; w.conti[g] = 2; }
   return WK.valida(w);
+}
+/* con Cali 1, 2 e 3 il roll e' di 10', non di 40' (Simone, giovedi' 24 dicembre 2026): una volta sola cambia il nome e la riga
+   del roll dove la settimana era gia' entrata. Il resto della scheda resta com'e', anche se l'ha cambiata lui */
+function correggiRoll() {
+  if (PV.mod.roll10) return false; PV.mod.roll10 = 1; const nuovo = n => String(n).replace(/^40(' Roll \+ Cali [123])$/, '10$1'); let fatto = false;
+  const piano = w => { for (const g in w || {}) w[g] = w[g].map(n => { const q = nuovo(n); if (q !== n) fatto = true; return q; }); };
+  const schede = sc => { const o = {}; for (const n in sc || {}) { const q = nuovo(n); if (q === n) { o[n] = sc[n]; continue; } fatto = true; if (sc[q]) continue; o[q] = Object.assign({}, sc[n], { es: sc[n].es.map(r => (norma(r[0]) === 'roll' && r[1] === "40'" ? [r[0], "10'"].concat(r.slice(2)) : r)) }); } return o; };
+  const uno = w => { w = JSON.parse(JSON.stringify(w)); w.schede = schede(w.schede); piano(w.workout); for (const p of w.prep || []) { p.schede = schede(p.schede); for (const x of p.settimane) piano(x.workout); } return WK.valida(w); };
+  const a = uno(tstore.wkPub || tstore.wk), b = uno(tstore.wk); if (!fatto) { salvaPV(); return false; }
+  tstore.wkPub = a; tstore.wk = b; settimanaCambiata(); prCache = {}; touch(); salvaPV(); wkRicarica(); return true;
 }
 function mettiProgramma() {
   if (PV.mod.prog1) return false; PV.mod.prog1 = 1; const C = x => WK.valida(JSON.parse(JSON.stringify(x)));
@@ -1880,6 +1908,6 @@ if (PV.mod.sp10) {
   for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.spuntino;
   delete PV.dal.spuntino; delete PV.mod.sp10; settimanaCambiata(); saveLocal(); salvaPV();
 }
-if (window.PROVA) mettiProgramma();
+if (window.PROVA) { mettiProgramma(); correggiRoll(); }
 caricaEventi(); aperti = {}; ultimoAdesso = adesso(); if (!PV.mod.visto) { mostra.w = true; PV.mod.visto = 1; salvaPV(); }
 render(); paintDrawer(); vaiAdesso();

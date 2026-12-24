@@ -208,6 +208,7 @@
         else primaVolta();
         if (allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }
         if (mettiProgramma()) tutto();
+        if (correggiRoll()) tutto();
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
       finally { partito = null; }
