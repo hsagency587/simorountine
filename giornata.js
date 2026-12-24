@@ -128,7 +128,7 @@ function spuntaPunto(k, t, on) {
   const l = routineFor(k), i = l.findIndex(x => x.id === t.id); setCheck(k, t.id, on); if (i < 0 || allena(t) || !isEditable(k)) return;
   const d = PV.auto[k] = PV.auto[k] || {};
   if (on) {
-    const c = dayChecks(k), ch = childrenOf(k)[i], v = (t.nota || '').split('\n').filter(Boolean).map(r => chiaveNota(t.id, r)).concat(ch.filter(e => e.task).map(e => e.id)).filter(q => !c[q]), ev = ch.filter(e => !e.task && !e.mancata && !statoEv(e.evId));
+    const c = dayChecks(k), ch = childrenOf(k)[i], v = inVista(k, t).map(r => chiaveNota(t.id, r)).concat(ch.filter(e => e.task).map(e => e.id)).filter(q => !c[q]), ev = ch.filter(e => !e.task && !e.mancata && !statoEv(e.evId));
     for (const q of v) setCheck(k, q, true); for (const e of ev) PV.evst[e.evId] = { s: 'ok', min: durataEv(e) || 60 };
     const era = d[t.id] || { c: [], e: [] }; d[t.id] = { c: [...new Set(era.c.concat(v))], e: [...new Set(era.e.concat(ev.map(e => e.evId)))] };
   } else if (d[t.id]) { for (const q of d[t.id].c) setCheck(k, q, false); for (const e of d[t.id].e) if ((PV.evst[e] || {}).s === 'ok' && !PV.esiti[e]) delete PV.evst[e]; delete d[t.id]; }
@@ -632,7 +632,7 @@ function puntiDel(k) {
     t: t, i: i, ora: orario(l, i), nome: t.pasto ? nomeTappa(t) : visto(k, t), fatto: !!c[t.id], futuro: k === oggiK() && fineTappa(l, i) > ora,
     task: ch[i].filter(e => e.task || e.mancata).map(e => ({ nome: (e.task || e.mancata).nome, fatto: !!(e.task && c[e.id]) }))
       .concat((archivio[k] || []).filter(x => gwsDi(x.gws).some(g => posti[g] === i)).map(x => ({ nome: x.nome, fatto: true })))
-      .concat(lavoro(t) ? (t.nota || '').split('\n').filter(r => r && c[chiaveNota(t.id, r)]).map(r => ({ nome: r, fatto: true })) : (PV.rapporti[k] || {})[t.id] && !allena(t) ? (t.nota || '').split('\n').filter(Boolean).map(r => ({ nome: r, fatto: !!c[chiaveNota(t.id, r)] })) : [])
+      .concat(lavoro(t) ? inVista(k, t).filter(r => c[chiaveNota(t.id, r)]).map(r => ({ nome: r, fatto: true })) : (PV.rapporti[k] || {})[t.id] && !allena(t) ? (t.nota || '').split('\n').filter(Boolean).map(r => ({ nome: r, fatto: !!c[chiaveNota(t.id, r)] })) : [])
       .concat(((PV.tolte[k] || {})[t.id] || []).map(n => ({ nome: n, tolta: true }))),
     eventi: ch[i].filter(e => !e.task && !e.mancata), rap: (PV.rapporti[k] || {})[t.id]
   })).filter(p => !p.futuro || p.fatto);
@@ -881,7 +881,16 @@ function revAndata(c) {
 }
 /* ---- tutte le sotto-task di un punto, in una bolla nella parte alta dello schermo, alta quanto serve:
    una riga a testa, e la riga toccata mostra i suoi comandi ---- */
-function apriSotto(k, id, mod) { chiudiSotto(); stb = { k: k, id: id, mod: !!mod }; disSotto(); }
+/* la descrizione di una sessione di lavoro non e' una task: sta dietro un tasto in cima, chiuso ogni volta che si apre la
+   finestra. Con la matita si puo' anche scrivere */
+const descAperte = new Set();
+function rigaDescr(k, t, scrivi) {
+  const b = el('div', 'dsc'), ap = descAperte.has(k + t.id), x = righeN(t).filter(q => !inVista(k, t).includes(q)).join('\n');
+  const q = bt('dscb', 'Descrizione', () => { if (ap) descAperte.delete(k + t.id); else descAperte.add(k + t.id); tutto(); }); q.setAttribute('aria-expanded', ap); b.appendChild(q); if (!ap) return b;
+  if (!scrivi) { b.appendChild(el('p', 'dsct', x)); return b; }
+  const a = el('textarea', 'estx'); a.value = x; a.rows = 1; a.setAttribute('aria-label', 'Descrizione di ' + nomeTappa(t)); a.addEventListener('input', postoSotto); a.addEventListener('change', () => scrivi(a.value.split('\n').map(y => y.trim()).filter(Boolean))); b.appendChild(a); return b;
+}
+function apriSotto(k, id, mod) { chiudiSotto(); descAperte.clear(); stb = { k: k, id: id, mod: !!mod }; disSotto(); }
 function chiudiSotto() { Object.assign(vale, { k: '', v: 'g', n: 2 }); const f = document.activeElement; if (f && f.closest && f.closest('#stbv')) f.blur(); stb = null; const v = $('stbv'); if (v) v.remove(); }
 /* a meta' dello schermo (Simone, 24 dicembre 2026), sempre tutta dentro, anche con la tastiera aperta */
 function postoSotto() {
@@ -931,7 +940,8 @@ function disSotto() {
   const figli = inOrdine(childrenOf(k)[i], l, i), box = el('div', 'stv');
   const salva = (muto) => { touch(); saveLocal(); salvaPV(); if (muto) { render(); paintDrawer(); } else tutto(); };
   const cas = (key, nome) => { const on = !!c0[key], b = bt('scas' + (on ? ' si' : ''), '✓', () => { riconta(k, (ch, q) => q.id === t.id, () => setCheck(k, key, !on)); salva(); }, null, nome); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.disabled = !spunta; return b; };
-  for (const r of (t.nota || '').split('\n').filter(Boolean)) { const d = el('div', 'sr'); d.appendChild(cas(chiaveNota(t.id, r), r)); d.appendChild(el('span', 'sn', r)); box.appendChild(d); }
+  if (descr(k, t)) c.appendChild(rigaDescr(k, t));
+  for (const r of inVista(k, t)) { const d = el('div', 'sr'); d.appendChild(cas(chiaveNota(t.id, r), r)); d.appendChild(el('span', 'sn', r)); box.appendChild(d); }
   const mie = figli.filter(e => e.task);
   for (const e of figli) {
     const d = el('div', 'sr'); box.appendChild(d);
@@ -1045,14 +1055,15 @@ function blocco(k, i, st, rad, solo) {
   const wa = ora('Inizio', t.da), wb = ora('Fine', t.linea ? null : fineTappa(l, i)), da = wa.campo, al = wb.campo; h.appendChild(wa); h.appendChild(wb);
   if (!solo && !allena(t)) h.appendChild(bt('tk', '', () => { st.agg = st.agg === t.id ? null : t.id; tutto(); const q = document.querySelector('.agg input'); if (q) q.focus(); }, 'pi', 'Aggiungi in ' + n));
   h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + dettoP(k, q), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
-  const voci = righeP(k, t.id).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
+  if (descr(k, t)) b.appendChild(rigaDescr(k, t, r => { cambiaRighe(k, t.id, () => r, v()); salvaEd(true); }));
+  const voci = (lavoro(t) ? [] : righeP(k, t.id)).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
   for (const o of voci) {
     const d = el('div', 'er'); d._o = o; z.appendChild(d);
     if (o.ev && PV.eventi.some(y => y.id === o.ev.evId)) { rigaEv(d, o.ev.evId, k); continue; }
     if (o.ev) { d.appendChild(el('span', 'man')); d.appendChild(el('span', 'en', o.ev.title)); d.appendChild(el('span', 'sm', txtB(o.ev.txt))); continue; }
     d.appendChild(maniglia(d, rad, y => {
-      /* una task sta solo in una sessione; una riga in tutto, tranne i workout */
-      const bb = [...rad.querySelectorAll('.eb')].filter(q => o.x ? lavoro(q._t) : !allena(q._t)), c = bb.find(q => { const g = q.getBoundingClientRect(); return y >= g.top && y <= g.bottom; }) || bb.map(q => { const g = q.getBoundingClientRect(); return [Math.min(Math.abs(y - g.top), Math.abs(y - g.bottom)), q]; }).sort((p, q) => p[0] - q[0]).map(q => q[1])[0]; if (!c) return null;
+      /* una task sta solo in una sessione; una riga solo nelle routine */
+      const bb = [...rad.querySelectorAll('.eb')].filter(q => o.x ? lavoro(q._t) : !allena(q._t) && !lavoro(q._t)), c = bb.find(q => { const g = q.getBoundingClientRect(); return y >= g.top && y <= g.bottom; }) || bb.map(q => { const g = q.getBoundingClientRect(); return [Math.min(Math.abs(y - g.top), Math.abs(y - g.bottom)), q]; }).sort((p, q) => p[0] - q[0]).map(q => q[1])[0]; if (!c) return null;
       const e = c.querySelector('.elis'); return [e, dopoY([...e.querySelectorAll('.er')], y, d) || e.querySelector('.agg')];
     }, (c, qui) => {
       const t2 = c.parentElement._t, f = foto(), prima = []; for (let p = c.firstChild; p && p !== qui; p = p.nextSibling) if (p !== d && p._o) prima.push(p._o); const vv = v();
@@ -1069,14 +1080,13 @@ function blocco(k, i, st, rad, solo) {
       if (o.x) o.x.nome = x; else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
     if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank)); d.appendChild(q); }
-    if (!o.x && lavoro(t)) d.appendChild(el('span', 'sm', 'fissa'));
     d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
     if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
   }
   if (!allena(t) && (solo || st.agg === t.id)) {
-    /* in una sessione: «solo oggi» e' una task del giorno, altrimenti una riga fissa della routine */
+    /* in una sessione e' una task, una per ogni giorno scelto; altrove una riga della routine */
     const d = el('div', 'er agg'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Aggiungi in ' + n);
-    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); if (lavoro(t) && v() === 'g') tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); salvaEd(); const m = document.querySelector('.agg input'); if (m) m.focus(); };
+    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); if (lavoro(t)) for (const g of conPunto(k, t.id, v())) tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'B', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); salvaEd(); const m = document.querySelector('.agg input'); if (m) m.focus(); };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); d.appendChild(el('span', 'man')); d.appendChild(q); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); z.appendChild(d);
   }
   b.appendChild(z); return b;
@@ -1474,7 +1484,7 @@ function nomeNuovo(p, segue) {
 /* le cose previste in una sessione: task del giorno, task non fatte dei giorni chiusi, righe fisse */
 function previste(k, i) {
   const t = routineFor(k)[i], c = dayChecks(k), out = [];
-  for (const r of (t.nota || '').split('\n').filter(Boolean)) out.push({ nome: r, on: !!c[chiaveNota(t.id, r)], fissa: true, scrivi: a => setCheck(k, chiaveNota(t.id, r), a.on) });
+  for (const r of inVista(k, t)) out.push({ nome: r, on: !!c[chiaveNota(t.id, r)], fissa: true, scrivi: a => setCheck(k, chiaveNota(t.id, r), a.on) });
   for (const e of childrenOf(k)[i]) {
     if (e.task) { const x = e.task; out.push({ nome: x.nome, on: !!c[e.id], scrivi: a => {
       if (!a.via) return setCheck(k, e.id, a.on);

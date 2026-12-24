@@ -338,6 +338,9 @@ input.sn{border:0;border-bottom:1px solid var(--accent);background:none;color:va
 .srb{padding:2px 0 9px 29px;display:grid;gap:6px}.srd{display:grid;grid-template-columns:50px minmax(0,1fr) minmax(0,1.2fr);gap:6px}.srd.due{display:flex;align-items:center;gap:4px}.srd .sp{flex:1}
 .srd select,.srd input{height:32px;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px;padding:0 6px}.srd input{width:78px}.srd input::-webkit-calendar-picker-indicator{display:none}
 .srd .tk{width:30px;height:32px;font-size:16px}.srd .tk:disabled{opacity:.3}.srd .pb{min-height:32px;padding:0 9px;font-size:13px}
+/* la descrizione della sessione, dietro un tasto */
+.dscb{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;font-size:13px;font-weight:600;color:var(--text-2);text-align:left}.dscb::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}.dscb[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+.dsct{margin:0 0 9px;font-size:14px;line-height:1.45;color:var(--text-2);white-space:pre-line;overflow-wrap:break-word}.dsc .estx{margin-bottom:8px}.stc>.dsc{border-bottom:1px solid var(--line)}.edg .dsc{padding-left:16px}
 /* il pasto al posto del nome: intero, al massimo su due righe */
 .pnome.cibo{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 /* l'editor a mano: maniglia, nome, orari, × */
