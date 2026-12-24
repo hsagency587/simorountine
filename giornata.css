@@ -365,7 +365,6 @@ textarea.rap,textarea.estx{display:block;width:100%;box-sizing:border-box;field-
 .chvt em{float:right;font-style:normal;font-size:12px;color:var(--muted)}
 .gwko{display:block;width:100%;padding:7px 12px;font-size:13px;font-weight:600;text-align:left;color:var(--red,#ff6b6b);border-bottom:1px solid var(--line)}.gwko[hidden]{display:none}
 /* le versioni del giorno nella vista fissa, e la scritta breve */
-.vfis{display:flex;gap:6px;padding:6px 12px}.vfis .pb{min-height:30px;font-size:12.5px}
 .avviso.amano{font-weight:500;color:var(--text-2);font-size:13px}
 .avvisa{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:9px;background:var(--text);color:var(--bg);font-size:13.5px;font-weight:600}
 .vpc{display:none}
@@ -404,3 +403,6 @@ body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 }
 /* l'editor dei workout sul PC: elenco e scheda affiancati */
 @media(min-width:1000px){.drawer.sx.ed-largo>*{max-width:1080px}}
+/* in Routine fissa e sul PC il bottone della variante si legge intero: il posto c'e' */
+.fissa .daybar #vgio{flex:0 0 auto}.fissa .vgb{max-width:128px}
+@media(min-width:900px){.daybar #vgio{flex:0 0 auto}.daybar .vgb{max-width:150px}}

@@ -106,11 +106,17 @@
         const sotto = (t.nota || '').split('\n').filter(Boolean).map(x => [x, '']).concat(ch[i].map(e => (e.task ? [e.task.nome, e.task.desc || ''] : [e.mancata ? '' : txtB(e.txt.split('–')[0]) + ' ' + e.title, ''])).filter(x => x[0]));
         const p = { i: t.id, d: t.da, a: t.linea ? 0 : fineTappa(l, i), n: visto(k, t), f: c[t.id] ? 1 : 0, s: sotto.map(x => x[0]) };
         if (sotto.some(x => x[1])) p.x = sotto.map(x => x[1]);          /* le descrizioni delle task */
-        if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = medDi(k, t.slot) ? { r: '', e: p.w.split(' + ').map(x => [x, '', '']) } : schedaPer(p.w); if (sc) schede[p.w] = sc; }
+        if (allena(t)) { p.w = workoutQui(k, t) || nomeTappa(t); const sc = medDi(k, t.slot) ? { r: '', e: p.w.split(' + ').map(x => [x, '', '']) } : schedaPer(p.w); if (sc) schede[p.w] = sc;
+          /* oggi il MED si sceglie anche dal widget: quale workout e', cosa c'e' adesso, e come si chiama senza */
+          if (!n && t.slot != null) {
+            const m = PV.med; PV.med = {}; p.m = { s: t.slot ? 1 : 0, v: '', n: visto(k, t), w: workoutQui(k, t) || nomeTappa(t) }; PV.med = m; p.m.v = medDi(k, t.slot);
+            const so = schedaPer(p.m.w); if (so) schede[p.m.w] = so;
+          }
+        }
         return p;
       });
     }
-    return { giorni: giorni, schede: schede };
+    return { giorni: giorni, schede: schede, med: MED };
   }
   /* la scheda di un workout: { r: recupero, e: [[esercizio, quanto, gruppo]] }. Le liste di tutti i giorni nel piano
      stanno sotto una sigla e non sotto il loro nome */
@@ -154,13 +160,19 @@
     let d; try { const x = await leggi('widget-spunte.json'); if (!x || x.sha === stato.wsha) return; d = await x.apri(); stato.wsha = x.sha; salvaStato(); } catch (e) { return; }
     let cambiato = false; const sts = PV.sts = PV.sts || {};
     for (const k in d.giorni || {}) for (const id in d.giorni[k]) {
+      const md = /^med:([01])$/.exec(id);
+      if (md) {          /* un MED scelto sul widget; '' = torna il workout */
+        const [v, quando] = d.giorni[k][id];
+        if (!isEditable(k) || quando <= (sts[k + '|' + id] || 0) || !mettiMed(k, +md[1], v)) { forza = true; continue; }
+        sts[k + '|' + id] = quando; cambiato = true; continue;
+      }
       const [on, q] = d.giorni[k][id], t = isEditable(k) && puntoDi(k, id);
       if (!t || q <= (sts[k + '|' + id] || 0)) { forza = true; continue; }
       if (!!dayChecks(k)[id] !== !!on) { spuntaPunto(k, t, !!on); cambiato = true; }
       sts[k + '|' + id] = q;
     }
     const limite = kPiu(oggiK(), -8); for (const x in sts) if (x.slice(0, 10) < limite) delete sts[x];
-    salvaPV(); if (cambiato) tutto(); if (forza) programma();
+    salvaPV(); if (cambiato) { tutto(); paintW(); } if (forza) programma();
   }
 
   /* ---- la prima volta: la settimana nuova prende il posto di quella di prima ---- */

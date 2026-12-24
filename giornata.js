@@ -162,11 +162,16 @@ function striscia(k, l, i, ch) {
 const statoEv = id => PV.evst[id] || (PV.esiti[id] ? { s: 'ok' } : null);
 const durataEv = e => { const [a, b] = e.txt.split('–'); return b ? minutesOf(b) - minutesOf(a) : 0; };
 const chiaveNota = (id, r) => 'nota:' + id + ':' + norma(r);
+/* la descrizione di una sessione di lavoro (Golden Hour, G-Work Session) si legge solo aprendola; nelle routine le righe sono
+   le sotto-task e si vedono. Il report ai clienti lo mette l'app, non e' una descrizione: si vede sempre */
+const REPORT = 'Report per i clienti', righeN = t => (t.nota || '').split('\n').filter(Boolean);
+const inVista = (k, t) => (lavoro(t) ? righeN(t).filter(r => r === REPORT && reportClienti(k)) : righeN(t)), descr = (k, t) => lavoro(t) && righeN(t).length > inVista(k, t).length;
+const apertaS = (k, t) => !PV.chiusi[t.id] && (!descr(k, t) || aperti[k + t.id] === true);
 /* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
 function sotto(k, i, tutte, azioni) {
   const l = routineFor(k), t = l[i], c = dayChecks(k), ul = el('ul', 'bul' + (c[t.id] ? ' spenta' : ''));
   const riga = (cls, txt) => { const li = el('li', cls); li.appendChild(el('span', 'x', txt)); ul.appendChild(li); return li; };
-  if (tutte || lavoro(t)) for (const r of (t.nota || '').split('\n').filter(Boolean)) {
+  if (tutte || lavoro(t)) for (const r of tutte ? righeN(t) : inVista(k, t)) {
     const li = riga(c[chiaveNota(t.id, r)] ? 'barrata' : '', r);
     if (azioni && /weekly review/i.test(r)) li.appendChild(bt('apri', 'Apri ›', () => { revPasso = 0; vai('review'); }));
   }
@@ -239,13 +244,6 @@ function modificaFisso(k, sid) {
 window.RoutineWeek.modifica = modificaFisso;
 /* una scritta breve in basso, senza bottoni */
 function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); document.body.appendChild(a); setTimeout(() => a.remove(), 2600); }
-/* le versioni del giorno, da scegliere anche nella vista fissa */
-function versioniGiorno(k) {
-  const z = el('div', 'vfis'), v = window.RoutineWeek.versioneDi(k); z.id = 'vfis';
-  if (!v) { z.appendChild(bt('pb', '+ Versione', () => window.RoutineWeek.nuovaV(k))); return z; }
-  for (const [n, si] of [['Base', false], [v.nome, true]]) { const b = bt('pb' + (v.si === si ? ' si' : ''), n, () => window.RoutineWeek.scegli(k, si)); b.setAttribute('aria-pressed', v.si === si); z.appendChild(b); }
-  return z;
-}
 /* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
 const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
 function rigaAMano(k) {
@@ -346,8 +344,12 @@ function allineaSeconda(prima) {
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
 render = function () {
-  { const v = $('vfis'); if (v) v.remove(); $('vgio').textContent = ''; }
-  if (fissa) { _render(); if (vista === 'day') $('top').appendChild(versioniGiorno(viewKey)); paintNav(); return; }
+  $('vgio').textContent = '';
+  if (fissa) {
+    _render(); if (vista === 'day') $('vgio').appendChild(PV.ver[wdDi(viewKey)] ? tastoWC(viewKey) : bt('vgb', '+ Versione', () => window.RoutineWeek.nuovaV(viewKey)));
+    for (const r of rows) if (lavoro(r.t)) for (const n of r.el.querySelectorAll('.bnota,.bi')) { const v = inVista(viewKey, r.t).join('\n'); if (v) n.textContent = v; else n.remove(); }   /* le sessioni di lavoro non hanno altro li' */
+    paintNav(); return;
+  }
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
   renderedDay = t0; tidyTasks();
@@ -362,8 +364,8 @@ render = function () {
     const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
-    const b = sotto(k, i, ap, !ro), chiu = lavoro(t) && !!PV.chiusi[t.id], nn = b.querySelectorAll('li:not(.str)').length;
-    if (lavoro(t) && nn) { li.classList.add(chiu ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); q.setAttribute('aria-expanded', !chiu); }
+    const b = sotto(k, i, lavoro(t) ? aperti[k + t.id] === true : ap, !ro), chiu = lavoro(t) && !!PV.chiusi[t.id], nn = b.querySelectorAll('li:not(.str)').length;
+    if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); q.setAttribute('aria-expanded', apertaS(k, t)); }
     if (b.childNodes.length && !chiu) li.appendChild(b);
     const rap = (PV.rapporti[k] || {})[t.id];
     if (rap && !chiu && (ap || allena(t))) li.appendChild(el('p', 'rap' + (ap ? '' : ' corto'), rap));
@@ -375,7 +377,7 @@ render = function () {
 };
 /* in fondo alla giornata, un bottone solo: apre tutte le sotto-task, o le chiude tutte se sono gia' aperte */
 const conSotto = k => { const ch = childrenOf(k); return routineFor(k).filter((t, i) => t.nota || (lavoro(t) && ch[i].length)); };
-const tuttoAperto = k => conSotto(k).every(t => (lavoro(t) ? !PV.chiusi[t.id] : eAperto(k, t.id)));
+const tuttoAperto = k => conSotto(k).every(t => (lavoro(t) ? apertaS(k, t) : eAperto(k, t.id)));
 const bApri = bt('apritutto', '', () => {
   const k = viewKey, apri = !tuttoAperto(k); for (const t of conSotto(k)) { if (lavoro(t)) { if (apri) delete PV.chiusi[t.id]; else PV.chiusi[t.id] = 1; } aperti[k + t.id] = apri; }
   salvaPV(); render();
@@ -383,7 +385,7 @@ const bApri = bt('apritutto', '', () => {
 document.querySelector('.redlines').after(bApri);
 function paintApriTutto() { bApri.hidden = !conSotto(viewKey).length; bApri.textContent = tuttoAperto(viewKey) ? 'Chiudi tutto' : 'Apri tutto'; }
 openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, id);
-  if (t && lavoro(t)) { const era = PV.chiusi[id]; if (era) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = !!era; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
+  if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
   aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
 paintAdesso = () => { if (fissa) return _adesso(); const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
 vaiAdesso = () => { if (fissa) return _vai(); const n = $('list').querySelector('.ora-qui'); if (n) n.scrollIntoView({ block: 'center' }); };
@@ -804,7 +806,7 @@ function sessGiorno(k) {
     r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); r.appendChild(el('span', 'pnome', visto(k, t))); r.appendChild(el('span', 'ptime', orario(l, i)));
     if (lavoro(t)) { const z = el('span', 'tks'); z.appendChild(bt('tk', '', () => apriVoce({ tipo: 'programma', k: k, id: t.id }), 'mic', 'Detta le task di ' + nomeTappa(t))); z.appendChild(bt('tk', '', () => openPesca(t.gws, k), 'pi', 'Aggiungi una task a ' + nomeTappa(t))); r.appendChild(z); }
     d.appendChild(r); const u = el('ul', 'bul');
-    if (lavoro(t)) for (const x of (t.nota || '').split('\n').filter(Boolean)) { const li = el('li'); li.appendChild(el('span', 'x', x)); u.appendChild(li); }
+    if (lavoro(t)) for (const x of inVista(k, t)) { const li = el('li'); li.appendChild(el('span', 'x', x)); u.appendChild(li); }
     for (const e of inOrdine(ch[i], l, i)) {
       const li = el('li', e.task ? 'tt' : 'ev'), o = e.task && oraDi(e.task, l, i); if (e.task) li.appendChild(rango(e.task.rank));
       li.appendChild(el('span', 'x', e.task ? e.task.nome : e.mancata ? e.mancata.nome : e.title)); if (!e.task && !e.mancata) li.appendChild(el('b', 'ptime', txtB(e.txt.split('–')[0])));
@@ -1807,7 +1809,8 @@ const dlgM = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'med'; doc
 /* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
 const mettiMed = (k, slot, v) => {
   const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
-  if (v) g[s] = v; else delete g[s]; if (!Object.keys(g).length) delete m[k]; prCache = {}; salvaPV(); return true;
+  if (v) g[s] = v; else delete g[s]; if (!Object.keys(g).length) delete m[k]; prCache = {};
+  (PV.sts = PV.sts || {})[k + '|med:' + s] = Date.now(); salvaPV(); return true;   /* l'ora: fra app e widget vince la scelta piu' nuova */
 };
 window.medOggi = slot => medDi(oggiK(), slot);
 window.apriMed = (slot, nome) => {
