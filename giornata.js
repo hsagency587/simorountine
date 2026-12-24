@@ -1473,11 +1473,15 @@ function azSensazioni(testo, k, t) {
   const az = [{ txt: 'Salvo il resoconto di ' + visto(k, t), fai: () => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; r[t.id] = [r[t.id], testo.trim()].filter(Boolean).join('\n'); } },
     { txt: no ? 'Non fatto' : 'Fatto', fai: () => setCheck(k, t.id, !no) }]; az.diretto = true; return az;
 }
-function azRapporto(testo, ctx) {
+function azRapporto(testo, ctx, det) {
   const k = ctx.k, l = routineFor(k), i = l.findIndex(t => t.id === ctx.id), t = l[i], righe = previste(k, i), nuove = []; if (allena(t)) return azSensazioni(testo, k, t);
   const parla = (r, p) => lavoro(t) ? parlaDi(r, p) : righeDette(righe, p).indexOf(r) >= 0;
   /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
-  const s = testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
+  const s = det ? '' : testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
+  const nuovaFatta = (n, sc) => ({ nome: n, on: true, nuova: true, scambio: sc, scrivi: a => {
+    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
+    tstore.tasks.push(x); setCheck(k, chiaveTask(x, t.gws), true);
+  } });
   const pezzi = []; let no = false, ma = false, segue = false, tutte = false, prec = '';
   for (const p of s.split(/([.,;\n]|\bma\b|\bper[oò]\b|\binvece\b|\be\s+(?=non\b)|\bmentre\b|(?=\bnon\s+(?:ho|sono|abbiamo)\b)|(?<!\bnon\s+)(?=\bho\b))/i)) {
     if (!p || !p.trim()) continue;
@@ -1493,10 +1497,7 @@ function azRapporto(testo, ctx) {
     for (const q of p.split(/\s+e\s+(?:poi\s+)?|\s+poi\s+/i)) {
       if (note.some(n => simile(n, q) >= .5 || simile(q, n) >= .5)) { segue = true; continue; }
       const n = nomeNuovo(q, segue || ma); if (HOFATTO.test(q.trim())) segue = true;
-      if (n && !nuove.some(x => simile(x.nome, n) >= .8)) nuove.push({ nome: n, on: true, nuova: true, scambio: ma, scrivi: a => {
-        if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
-        tstore.tasks.push(x); setCheck(k, chiaveTask(x, t.gws), true);
-      } });
+      if (n && !nuove.some(x => simile(x.nome, n) >= .8)) nuove.push(nuovaFatta(n, ma));
     }
     ma = false;
   }
@@ -1511,6 +1512,11 @@ function azRapporto(testo, ctx) {
     if (!r.on) r.on = v.length ? !v.some(p => p.no) : tutte;
     /* tolta solo se al suo posto c'e' una cosa nuova */
     if (!r.on && !r.fissa && nuove.length && v.some(p => p.sost || (p.no && scambio))) r.via = true;
+  }
+  if (det) {
+    const c = (l, r) => l.some(n => norma(n) === norma(r.nome));
+    for (const r of righe) { if (r.ferma) continue; if (c(det.fatte, r)) { r.on = true; r.salt = false; if (r.ev) r.min = durataDetta(testo) || r.min; } else if (c(det.tolte, r)) { if (r.ev) { r.on = false; r.salt = true; } else if (!r.fissa && !r.on) r.via = true; } }
+    if (lavoro(t)) for (const n of det.nuove) { const m = maiu(String(n).trim().slice(0, 200)); if (m && !righe.concat(nuove).some(r => norma(r.nome) === norma(m))) nuove.push(nuovaFatta(m, false)); }
   }
   const tg = righe.concat(nuove).sort((a, b) => (a.via ? 2 : a.on ? 0 : 1) - (b.via ? 2 : b.on ? 0 : 1)).map(r => Object.assign(r, { txt: r.nome, tg: true, fai: () => {
     if (r.via && !r.nuova) { const z = PV.tolte[k] = PV.tolte[k] || {}; (z[ctx.id] = z[ctx.id] || []).push(r.nome); } r.scrivi(r); } }));
@@ -1699,8 +1705,11 @@ function unisci(ris) {
 }
 let orecchio = null;
 function zitto() { const s = orecchio; orecchio = null; if (s) { clearTimeout(s.t); try { s.r.stop(); } catch (e) { /* gia' fermo */ } s.stato(false); } }
+/* con la chiave di Groq si registra e scrive lui (voce.js); se no scrive il browser */
+const conGroq = () => !!window.VoceIA && VoceIA.orecchie(), pausa = v => (conGroq() ? VoceIA.ferma(v) : (zitto(), Promise.resolve(true)));
 /* Parte subito, dentro il primo clic. Se il telefono si ferma a una pausa, riparte da solo. */
 function ascolta(v) {
+  if (conGroq()) return VoceIA.ascolta(v);
   zitto();
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) return v.muto('Qui il microfono non si può usare. Apri la prova con Chrome, oppure scrivi.');
@@ -1718,8 +1727,10 @@ function ascolta(v) {
 }
 function apriVoce(ctx, testo) {
   const c = CTX[ctx.tipo], box = el('div', 'chiusura-box'), t0 = testo || leggiB(ctx);
-  const ta = el('textarea', 'commento'), st = el('p', 'vst'), m = bt('btn', 'Pausa', () => (orecchio ? zitto() : ascolta(v))), ok = bt('btn btn-ok', 'Fine', () => { zitto(); const t = ta.value.trim(); if (t || ctx.tipo === 'esito') avantiVoce(ctx, t); else dlgV.close(); });
+  const ta = el('textarea', 'commento'), st = el('p', 'vst'), m = bt('btn', 'Pausa', () => (orecchio ? pausa(v) : ascolta(v))), avanti = () => { const t = ta.value.trim(); if (t || ctx.tipo === 'esito') avantiVoce(ctx, t); else dlgV.close(); },
+    ok = bt('btn btn-ok', 'Fine', () => { if (!conGroq()) { zitto(); return avanti(); } ok.disabled = m.disabled = true; pausa(v).then(si => { ok.disabled = m.disabled = false; if (si && dlgV.open && ta.isConnected) avanti(); }); });
   const v = {
+    k: chiaveB(ctx), dice: (t, on) => { st.className = 'vst' + (on ? ' on' : ''); st.textContent = t; },
     leggi: () => ta.value.trim(), scrivi: t => { ta.value = t; ta.scrollTop = ta.scrollHeight; scriviB(ctx, t); },
     stato: on => { st.className = 'vst' + (on ? ' on' : ''); st.textContent = on ? 'Ti ascolto' : ta.value.trim() ? 'In pausa' : ''; m.textContent = on ? 'Pausa' : 'Riprendi'; },
     muto: t => { st.className = 'vst'; st.textContent = t; m.textContent = 'Riprova'; }
@@ -1728,10 +1739,10 @@ function apriVoce(ctx, testo) {
   dlgV.textContent = ''; dlgV.appendChild(box);
   const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', c[0])); const s = ctx.id && ctx.k ? nomeP(ctx.k, ctx.id) + ' · ' + quandoP(ctx.k) : ctx.nome || ''; if (s) h.appendChild(el('span', null, s)); box.appendChild(h);
   ta.placeholder = 'Parla: si scrive da solo'; ta.setAttribute('aria-label', 'Testo dettato'); box.appendChild(ta); box.appendChild(st);
-  ta.addEventListener('pointerdown', () => zitto()); ta.addEventListener('input', () => scriviB(ctx, ta.value.trim()));
-  if (t0 && !testo) box.appendChild(bt('apri', 'Ripreso da dove eri. Ricomincia da vuoto', e => { ta.value = ''; scriviB(ctx, ''); e.target.remove(); ascolta(v); }));
-  const es = c[1](ctx); if (es.length && !t0) { const u = el('div', 'ves'); u.appendChild(el('span', 'nt', 'Per esempio')); for (const x of es) u.appendChild(bt('', x, () => { zitto(); v.scrivi(x); })); box.appendChild(u); }
-  const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla', () => { const t = ta.value.trim(); zitto(); scriviB(ctx, ''); dlgV.close(); if (t && !testo) { mostraUndo('Dettato tolto', () => apriVoce(ctx, t)); $('undo').querySelector('.undob').textContent = 'Riprendi'; } }));
+  ta.addEventListener('pointerdown', () => { if (orecchio) pausa(v); }); ta.addEventListener('input', () => scriviB(ctx, ta.value.trim()));
+  if (t0 && !testo) box.appendChild(bt('apri', 'Ripreso da dove eri. Ricomincia da vuoto', e => { if (window.VoceIA) VoceIA.butta(v.k); ta.value = ''; scriviB(ctx, ''); e.target.remove(); ascolta(v); }));
+  const es = c[1](ctx); if (es.length && !t0) { const u = el('div', 'ves'); u.appendChild(el('span', 'nt', 'Per esempio')); for (const x of es) u.appendChild(bt('', x, () => { zitto(); if (window.VoceIA) VoceIA.butta(v.k); v.scrivi(x); })); box.appendChild(u); }
+  const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla', () => { const t = ta.value.trim(); if (window.VoceIA) VoceIA.butta(v.k); zitto(); scriviB(ctx, ''); dlgV.close(); if (t && !testo) { mostraUndo('Dettato tolto', () => apriVoce(ctx, t)); $('undo').querySelector('.undob').textContent = 'Riprendi'; } }));
   z.appendChild(m); z.appendChild(ok); box.appendChild(z);
   if (!dlgV.open) dlgV.showModal(); ok.focus();                         /* il fuoco non va sul testo: niente tastiera */
 }
@@ -1740,14 +1751,17 @@ function esegui(az, txt) {
   prCache = {}; settimanaCambiata(); if (az.some(a => a.wk)) { tstore.wk = WK.valida(tstore.wk); wkRicarica(); }
   saveLocal(); salvaArch(); salvaPV(); scriviB({}, ''); dlgV.close(); tutto(); annullabile(txt || 'Fatto', f);
 }
-function avantiVoce(ctx, t) {
+/* «pronte»: le azioni preparate da Claude; vuote = capiscono le regole qui sotto */
+function avantiVoce(ctx, t, pronte, nota) {
+  if (!pronte && t && window.VoceIA && VoceIA.capisce(ctx)) return VoceIA.chiedi(ctx, t);
   let az;
   if (ctx.tipo === 'storia') {
     const p = frasi(t); scriviB(ctx, ''); dlgV.close(); const s = ctx.id && PV.storie.find(x => x.id === ctx.id);
     if (s) { s.testo = [s.testo, p].filter(Boolean).join('\n'); salvaPV(); vai('storia', s.id); } else nuovaStoria(p, 'dettata'); return;
   }
   if (ctx.tipo === 'esito') return foglioEsito(ctx, t);
-  if (ctx.tipo === 'rapporto') { az = azRapporto(t, ctx); if (az.length === 1 || az.diretto) return esegui(az, 'Resoconto salvato'); }
+  if (pronte && pronte.length) { az = pronte; if (ctx.tipo === 'rapporto' && az.diretto) return esegui(az, 'Resoconto salvato'); }
+  else if (ctx.tipo === 'rapporto') { az = azRapporto(t, ctx); if (az.length === 1 || az.diretto) return esegui(az, 'Resoconto salvato'); }
   else if (ctx.tipo === 'piano') az = azPianoCl(t, ctx);
   else if (ctx.tipo === 'programma') az = elencoTask(t, ctx.k, ctx.id);
   else if (ctx.tipo === 'domani') az = elencoTask(t, kPiu(oggiK(), 1));
@@ -1759,6 +1773,7 @@ function avantiVoce(ctx, t) {
   if (!az.length) az = [ko('Non ho capito.')];
   const box = el('div', 'chiusura-box'); dlgV.textContent = ''; dlgV.appendChild(box); const ul = el('ul', 'vaz'), ok = bt('btn btn-ok', 'Conferma', () => esegui(az));
   const agg = () => { ok.disabled = az.every(a => a.ko) || az.some(a => a.scelte && a.sel == null); };
+  if (nota) box.appendChild(el('p', 'nt', nota));
   if (az.rap) foglioRapporto(az, box, agg);
   else { box.appendChild(el('h2', 'chiusura-tit', 'Ho capito così')); if (az.some(a => a.ko)) box.appendChild(el('p', 'nt vdetto', '«' + t + '»')); box.appendChild(ul); }
   if (!az.rap) for (const a of az) {
