@@ -4780,7 +4780,7 @@ async function pushTasks(opts) {
       }
       if (cur.ok) {
         const j = await cur.json();
-        if (window.unisciOnline) await window.unisciOnline();
+        if (window.unisciOnline) await window.unisciOnline(j.sha);
         rememberSha(j.sha);
         let data = null;
         try { data = JSON.parse(await decifra(b64dec(j.content))); } catch (e) { /* si riprova comunque */ }

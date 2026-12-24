@@ -31,6 +31,7 @@ function annullabile(t, f) { mostraUndo(t, () => rimetti(f)); $('undo').querySel
 /* mentre si trascina una riga non si ridisegna: si aspetta che finisca */
 let tirando = false, rimandato = false;
 function tutto() { if (tirando || (document.activeElement && document.activeElement.closest('.chv'))) { rimandato = true; return; } render(); paintDrawer(); if ($('wdrawer').classList.contains('open')) paintW(); if (pagina) PAGINE[pagina.n](pagina.a); if (stb) disSotto(); }
+const suPC = matchMedia('(min-width:1000px)');   /* sul PC: giornata a sinistra, pannello accanto */
 const oggiK = () => dayKey(today());
 const kPiu = (k, n) => dayKey(shift(new Date(k + 'T00:00:00'), n));
 const fG = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -80,7 +81,8 @@ const conRap = t => lavoro(t) || allena(t) || !!t.nota;
 /* Il workout di quel punto. Senza Wing Chun, il giovedi' non prende il nome «Wing chun» dal piano. */
 function workoutQui(k, t) {
   const n = t.slot != null ? workoutDi(k, t.slot) || '' : '';
-  return /wing\s*chun/i.test(n) && t.id !== 'wc' ? '' : n;
+  /* un nome scritto da lui nell'editor vale piu' di quello del piano */
+  return (/wing\s*chun/i.test(n) && t.id !== 'wc') || !/^((primo|secondo|terzo|first|second)\s+)?(workout|allenamento)( \d)?$/i.test(nomeTappa(t).trim()) ? '' : n;
 }
 /* Con la spunta accesa («Nome del workout nella giornata») il punto si chiama come il workout. */
 /* Lo stesso con la dieta («Mostra nella giornata»): al posto di «Pranzo» si legge cosa si mangia. */
@@ -223,7 +225,6 @@ function modoFissa(on, v) {
   fissa = on; vista = on && v === 'week' ? 'week' : 'day'; document.body.classList.toggle('fissa', on); chiudiTutto();
   $('list').style.height = ''; render(); paintVista(); window.scrollTo(0, 0); if (vista === 'day') vaiAdesso();
 }
-const suPC = matchMedia('(min-width:1000px)');   /* sul PC la barra sta a sinistra, non in fondo */
 misuraSett = () => { const f = $('settFrame'); if (f) f.style.height = Math.max(240, innerHeight - $('top').offsetHeight - (suPC.matches ? 0 : $('pnav').offsetHeight)) + 'px'; };
 /* dalla vista fissa si apre l'editor su quel blocco, nella versione di quel giorno */
 let vedeDopo = null;
@@ -233,6 +234,37 @@ function modificaFisso(k, sid) {
   vedeDopo = due ? { [wd]: true } : null; apriRoutine({ day: x.day, sid: sid });
 }
 window.RoutineWeek.modifica = modificaFisso;
+/* una scritta breve in basso, senza bottoni */
+function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); document.body.appendChild(a); setTimeout(() => a.remove(), 2600); }
+/* le versioni del giorno, da scegliere anche nella vista fissa */
+function versioniGiorno(k) {
+  const z = el('div', 'vfis'), v = window.RoutineWeek.versioneDi(k); z.id = 'vfis';
+  if (!v) { z.appendChild(bt('pb', '+ Versione', () => window.RoutineWeek.nuovaV(k))); return z; }
+  for (const [n, si] of [['Base', false], [v.nome, true]]) { const b = bt('pb' + (v.si === si ? ' si' : ''), n, () => window.RoutineWeek.scegli(k, si)); b.setAttribute('aria-pressed', v.si === si); z.appendChild(b); }
+  return z;
+}
+/* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
+const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
+function rigaAMano(k) {
+  const a = el('li', 'avviso amano'); a.appendChild(el('span', null, 'Cambiata a mano'));
+  a.appendChild(bt('pb', 'Torna alla base', () => { const f = JSON.stringify(PV.date[k]); for (const n of ['cam', 'via', 'agg']) delete PV.date[k][n]; salvaPV(); prCache = {}; tutto(); mostraUndo('Tornata alla base', () => { PV.date[k] = JSON.parse(f); salvaPV(); prCache = {}; tutto(); }); $('undo').querySelector('.undob').textContent = 'Annulla'; }));
+  return a;
+}
+/* una volta sola: i cambi fatti alla settimana quando l'editor non toccava ancora la seconda versione del giovedi' passano
+   anche li', dove il punto era rimasto com'era all'inizio */
+function allineaSeconda(prima) {
+  if (PV.mod.allineata || !prima) return false; PV.mod.allineata = 1; const w = settimana(), base = w.sess.filter(x => x.day === 4), o = prima.week.sess.filter(x => x.day === 4), B = PV.gioWC, copia = x => JSON.parse(JSON.stringify(x));
+  if (!PV.ver[4]) return true;
+  for (const x of o) {
+    const id = idS(x), ora = base.find(y => idS(y) === id), b = B.find(y => y.day === 4 && idS(y) === id); if (!b) continue; const pari = b.da === x.da && b.a === x.a;
+    if (!ora) { if (pari) PV.gioWC = PV.gioWC.filter(y => y !== b); continue; }
+    if (pari) { b.da = ora.da; b.a = ora.a; } for (const n of ['t', 'nota', 'cat', 'pasto']) if ((b[n] || '') === (x[n] || '') && (ora[n] || '') !== (x[n] || '')) b[n] = ora[n];
+  }
+  const note = new Set(prima.week.sess.concat(prima.gioWC).map(idS));
+  for (const x of base) if (!note.has(idS(x)) && !B.some(y => y.day === 4 && idS(y) === idS(x)) && w.sess.some(y => y.day !== 4 && (idS(y) === idS(x) || (x.group && y.group === x.group)))
+    && (x.linea || !PV.gioWC.some(y => y.day === 4 && !y.linea && y.da < x.a && x.da < y.a))) PV.gioWC.push(Object.assign(copia(x), { id: 'v' + x.id, tid: idS(x) }));
+  prCache = {}; return true;
+}
 /* L'editor e' la settimana base: la checklist la segue dove non e' stata toccata a mano (PV.date resta com'e').
    Un giorno puo' avere due versioni; `vede` dice quale si sta guardando. Un cambio fatto su piu' giorni collegati passa
    anche alla seconda versione, dove era uguale; quello che si cambia guardando la seconda versione resta li'. */
@@ -241,7 +273,14 @@ window.RoutineWeek.modifica = modificaFisso;
   const vista7 = () => { const w = copia(settimana()); w.sess = w.sess.filter(x => !inB(x)).concat(copia(PV.gioWC.filter(inB))); return w; };
   const leg = (x, y) => idS(x) === idS(y) || (!!x.group && x.group === y.group), conta = (l, o) => new Set(l.filter(x => leg(x, o)).map(x => x.day)).size;
   const fatto = () => { prCache = {}; salvaPV(); touch(); tutto(); };
-  RW.inizio = () => { vede = vedeDopo || {}; vedeDopo = null; };
+  /* si apre sulla versione che vale davvero: quella del giorno che si guarda, o del prossimo con quel nome. Se no si
+     cambiava la Base mentre la checklist mostrava l'altra */
+  const prossimo = d => { if (wdDi(viewKey) === d && viewKey >= oggiK()) return viewKey; let k = oggiK(); while (wdDi(k) !== d) k = kPiu(k, 1); return k; };
+  RW.inizio = () => { vede = {}; for (const d in PV.ver) vede[d] = haWC(prossimo(+d)); Object.assign(vede, vedeDopo || {}); vedeDopo = null; };
+  RW.salva = () => { RW.chiudi(); if (window.salvaOra) salvaOra().then(() => avvisa(gwStato() || 'Salvato')); else avvisa('Salvato'); };
+  RW.versioneDi = k => PV.ver[wdDi(k)] ? { nome: PV.ver[wdDi(k)].nome, si: haWC(k) } : null;
+  RW.scegli = (k, si) => { giovediWC(k, si); saveLocal(); salvaPV(); tutto(); };
+  RW.nuovaV = k => { RW.creaV(wdDi(k)); vedeDopo = { [wdDi(k)]: true }; apriRoutine({ day: wdDi(k), sid: null }); };
   RW.get = () => { const w = vista7(); for (const x of w.sess) if (inB(x)) x.group = ''; return w; };   /* nella seconda versione niente e' collegato agli altri giorni */
   RW.versioni = () => { const o = {}; for (const d in PV.ver) o[d] = { nome: PV.ver[d].nome, vede: !!vede[d] }; return o; };
   RW.guarda = (d, b) => { vede[d] = b; };
@@ -293,7 +332,8 @@ window.RoutineWeek.modifica = modificaFisso;
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
 render = function () {
-  if (fissa) { _render(); paintNav(); return; }
+  { const v = $('vfis'); if (v) v.remove(); }
+  if (fissa) { _render(); if (vista === 'day') $('top').appendChild(versioniGiorno(viewKey)); paintNav(); return; }
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
   renderedDay = t0; tidyTasks();
@@ -302,6 +342,7 @@ render = function () {
   const wd = new Date(k + 'T00:00:00').getDay();
   if (reportClienti(k)) { const a = el('li', 'avviso'); a.appendChild(el('span', null, 'Giorno del report ai clienti')); list.appendChild(a); }
   if (PV.ver[wd]) list.appendChild(chiediWC(k, 'li'));
+  if (!ro && aMano(k)) list.appendChild(rigaAMano(k));
   l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
     const r = el('div', 'pr'); r.appendChild(casella(k, t, ro)); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t) ? ' cibo' : ''), visto(k, t))); pn.appendChild(el('span', 'ptime', orario(l, i))); r.appendChild(pn);
@@ -463,6 +504,10 @@ if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; p
 (() => {
   const d = document.querySelector('.daybar');
   const n = el('span', 'pconta'); n.id = 'pconta'; d.insertBefore(n, $('next'));
+  /* sul PC le viste stanno in riga, senza passare dai tre puntini */
+  const z = el('div', 'vpc'); z.id = 'vpc';
+  for (const [m, t, f] of [['lista', 'Checklist', () => modoFissa(false)], ['day', 'Giorno', () => modoFissa(true, 'day')], ['week', 'Settimana', () => modoFissa(true, 'week')], ['ed', 'Editor', () => apriRoutine(null)]]) { const b = bt('', t, f); b.dataset.m = m; z.appendChild(b); }
+  d.appendChild(z);
   d.appendChild(bt('menu', '⋯', apriMenu, null, 'Altro'));
   $('prev').setAttribute('aria-label', 'Giorno prima'); $('next').setAttribute('aria-label', 'Giorno dopo');
 
@@ -480,9 +525,16 @@ if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; p
 })();
 const cambia = n => { const era = pagina && pagina.n === n; chiudiTutto(); if (!era) vai(n); };
 function paintNav() {
-  const q = $('drawer').classList.contains('open') ? 'ta' : $('wdrawer').classList.contains('open') ? 'wo' : pagina ? pagina.n : '';
+  const q = pagina ? pagina.n : $('wdrawer').classList.contains('open') ? 'wo' : $('drawer').classList.contains('open') ? 'ta' : '';
   for (const b of document.querySelectorAll('#pnav [data-v]')) b.classList.toggle('on', b.dataset.v === q);
+  const m = $('vpc'); if (m) for (const b of m.children) b.setAttribute('aria-pressed', b.dataset.m === (!fissa ? 'lista' : vista));
+  document.body.classList.toggle('pan', !!q);
+  if (!q) riempi();
 }
+/* sul PC accanto alla giornata c'e' sempre qualcosa: se non si e' scelto altro, le task */
+let riempiT = 0;
+function riempi() { clearTimeout(riempiT); if (!suPC.matches) return; riempiT = setTimeout(() => { if (suPC.matches && !(fissa && vista === 'week') && !pagina && !$('drawer').classList.contains('open') && !$('wdrawer').classList.contains('open')) openMenu(true); }); }
+suPC.addEventListener('change', () => { chiudiTutto(); render(); });
 { const a = openMenu, b = openW; openMenu = on => { a(on); paintNav(); }; openW = on => { b(on); paintNav(); }; }
 function chiudiTutto() { chiudiSotto(); openMenu(false); openW(false); $('velo').hidden = true; chiudiPagina(); }
 function apriMenu() {

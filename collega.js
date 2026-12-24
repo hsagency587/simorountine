@@ -56,8 +56,9 @@
   const segnaBase = (n, d) => { base[n] = copia(d); if (n === 't') base.wk = copia(tstore.wkPub); try { localStorage.setItem(BASE_KEY, JSON.stringify(base)); } catch (e) { /* solo in memoria */ } };
   const T = ['tasks', 'dieta', 'limiti', 'schede', 'routine', 'clienti'], soloT = d => { const o = {}; for (const k of T) if (d[k] != null) o[k] = d[k]; return copia(o); };
   let mando = null;                /* quello che parte: diventa la versione in comune se arriva */
-  async function unisciTask() {
-    const x = await leggi('tasks.json'); if (!x || x.sha === tstore.sha) return;
+  async function unisciTask(attesa) {
+    let x = await leggi('tasks.json'); for (let i = 1; attesa && x && x.sha !== attesa && tstore.known.includes(x.sha) && i < 5; i++) { await new Promise(ok => setTimeout(ok, 600 * i)); x = await leggi('tasks.json'); }
+    if (!x || x.sha === tstore.sha || tstore.known.includes(x.sha)) return;
     const d = await x.apri(), u = unisci(base.t || {}, soloT(tstore), soloT({ tasks: (d.tasks || []).map(validTask).filter(Boolean), dieta: validDieta(d.dieta), limiti: validLimiti(d.limiti), schede: schedeDieta(d), routine: validRoutine(d.routine), clienti: validClienti(d.clienti) }));
     const wl = WK.valida(wkDi(d)); if (!ug(wl, tstore.wkPub) && (!base.wk || ug(tstore.wkPub, base.wk))) { if (!wkDaPubblicare()) tstore.wk = copia(wl); tstore.wkPub = wl; }
     Object.assign(tstore, u); if (u.clienti) applicaClienti(u.clienti); rememberSha(x.sha); settimanaCambiata(); prCache = {}; saveLocal(); tutto(); mando = soloT(tstore);
@@ -83,6 +84,7 @@
   /* quando e' stata messa o tolta ogni spunta: serve a decidere fra app e widget */
   const _spunta = setCheck;
   setCheck = (k, id, on) => { _spunta(k, id, on); if (!applico && isEditable(k)) { (PV.sts = PV.sts || {})[k + '|' + id] = Date.now(); writeStore(PVK, PV); } };
+  window.salvaOra = async () => { clearTimeout(orologio); while (inCorso) await new Promise(ok => setTimeout(ok, 150)); await salva(); };
   function programma() { clearTimeout(orologio); orologio = setTimeout(salva, 2500); }
 
   const gw = () => ({ v: 1, pv: PV, checks: checks, archivio: archivio, mancate: mancate });
@@ -108,6 +110,9 @@
     return giorni;
   }
 
+  /* GitHub per qualche secondo puo' ridare un file di prima: una versione gia' passata di qui non si riprende mai */
+  const passata = sha => sha !== stato.sha && (stato.visti || []).includes(sha);
+  const segnaSha = sha => { stato.sha = sha; stato.visti = (stato.visti || []).filter(x => x !== sha).concat(sha).slice(-40); };
   async function salva() {
     if (!pronto) return;
     if (inCorso) { ancora = true; return; }
@@ -118,9 +123,9 @@
       if (stato.dirty) {
         let d, prima;
         for (let giro = 0; ; giro++) {
-          const x = await leggi('gw.json'); if (x && x.sha !== stato.sha) { applica(unisci(base.g || {}, copia(gw()), await x.apri())); stato.sha = x.sha; tutto(); }
+          const x = await leggi('gw.json'); if (x && x.sha !== stato.sha && !passata(x.sha)) { applica(unisci(base.g || {}, copia(gw()), await x.apri())); segnaSha(x.sha); tutto(); }
           d = copia(gw()); prima = JSON.stringify(d);
-          try { stato.sha = await scrivi('gw.json', d, stato.sha); break; }
+          try { segnaSha(await scrivi('gw.json', d, stato.sha)); break; }
           catch (e) { if ((e.stato !== 409 && e.stato !== 422) || giro > 2) throw e; await new Promise(ok => setTimeout(ok, 500 * (giro + 1))); }
         }
         stato.dirty = JSON.stringify(gw()) !== prima; salvaStato(); segnaBase('g', d);
@@ -171,9 +176,14 @@
         const x = await leggi('gw.json');
         /* si apre sempre: cosi' una chiave sbagliata si scopre prima di scrivere */
         const d = await (x || await leggi('tasks.json')).apri();
-        if (x) { if (x.sha !== stato.sha && (!stato.dirty || !stato.sha)) { applica(d); stato.dirty = false; tutto(); } stato.sha = x.sha; salvaStato(); PV.mod.vera = 1; }
+        if (x && passata(x.sha)) PV.mod.vera = 1;
+        else if (x) {
+          /* con cose non ancora salvate non si segna come vista: la unisce il salvataggio */
+          if (x.sha !== stato.sha && (!stato.dirty || !stato.sha)) { applica(d); stato.dirty = false; tutto(); }
+          if (!stato.dirty) { segnaSha(x.sha); segnaBase('g', d); } salvaStato(); PV.mod.vera = 1;
+        }
         else primaVolta();
-        if (x && !stato.dirty) segnaBase('g', d);
+        if (allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
       finally { partito = null; }

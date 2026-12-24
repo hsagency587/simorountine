@@ -356,19 +356,41 @@ textarea.rap,textarea.estx{display:block;width:100%;box-sizing:border-box;field-
 .piupasto{display:block;margin:6px 0 12px auto;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;font-weight:600;color:var(--text-2)}
 .tab-d-mod:has(.pnn) .tabr{grid-template-columns:128px 44px minmax(0,1fr)}
 .tab-d-mod .wcampo.pno{padding:4px 0;text-align:center}.tab-d-mod .wcampo.pnn{padding:4px 6px}.tab-d-mod .pvia{height:auto}
-/* sul PC: barra a sinistra, e ogni pagina nella stessa colonna */
+/* le versioni del giorno nella vista fissa, e la scritta breve */
+.vfis{display:flex;gap:6px;padding:6px 12px}.vfis .pb{min-height:30px;font-size:12.5px}
+.avviso.amano{font-weight:500;color:var(--text-2);font-size:13px}
+.avvisa{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:9px;background:var(--text);color:var(--bg);font-size:13.5px;font-weight:600}
+.vpc{display:none}
+/* sul PC: la giornata a sinistra e accanto, sempre aperto, il pannello (task, workout, storico, storie). Tutto sta
+   dentro una larghezza massima al centro: anche a tutto schermo i tasti restano vicini a quello che toccano */
 @media(min-width:1000px){
-:root{--nav:0px;--lato:84px;--col:860px;--marg:max(12px,calc((100vw - var(--lato) - var(--col))/2))}
-body{padding-left:var(--lato)}
-.pnav{right:auto;top:0;width:var(--lato);height:auto;padding:12px 0;display:flex;flex-direction:column;gap:6px;border-top:0;border-right:1px solid var(--line)}
-.pnav button{height:60px;font-size:12px;cursor:pointer}.pnav button:hover{background:var(--surface)}.pnav button.on{box-shadow:inset 2px 0 0 var(--text)}
-.pnav .grande{order:-1;height:66px}
-main,.top>*,.pagc,.pagt,.drawer>*{max-width:var(--col);width:100%;margin-left:auto;margin-right:auto}
-.pag{left:var(--lato)}
-.drawer,.drawer.sx{left:var(--lato);right:0;width:auto}.drawer.sx.ed-largo{left:0;width:100vw}.drawer.sx.ed-largo>*{max-width:none}
-.pmenu{right:var(--marg)}.drawer>.switches,.bolla{right:var(--marg);bottom:14px}
-.drawer>.switches{width:auto;margin:0}
-body.settimana main,body.settimana .top>*{max-width:none}body.settimana .pmenu{right:12px}
+html{--nav:0px}
+body{--tot:min(1400px,calc(100vw - 48px));--lato:calc((100vw - var(--tot))/2);--gio:clamp(470px,calc(var(--tot)*.45),620px);--px:calc(var(--lato) + var(--gio) + 24px)}
+body{padding:0 0 84px}body.menu-open{overflow:auto}.velo{display:none}
+.top{border-bottom:0;padding:10px 0 0}.top>*,main{width:var(--gio);max-width:none;margin-left:var(--lato);margin-right:0}
+.daybar{display:flex;align-items:center;gap:2px;height:44px;padding:0;border-bottom:1px solid var(--line)}
+.daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar .pconta{order:3}.daybar .menu{order:4}
+.vpc{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vpc button{height:30px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer}.vpc button+button{border-left:1px solid var(--line)}.vpc button[aria-pressed=true]{background:var(--surface-2);color:var(--text)}
+.pnav{left:var(--px);right:var(--lato);top:10px;bottom:auto;height:44px;padding:0;display:flex;gap:4px;background:none;border-top:0;border-bottom:1px solid var(--line)}
+.pnav button{flex-direction:row;gap:7px;padding:0 14px;font-size:13.5px;cursor:pointer}.pnav svg{width:17px;height:17px}.pnav button.on{box-shadow:inset 0 -2px 0 var(--accent)}
+.pnav .grande{position:fixed;left:calc(var(--lato) + var(--gio)/2 - 25px);bottom:max(18px,calc(100vh - 960px));width:50px;height:50px;padding:0;border-radius:50%;background:var(--bg);box-shadow:0 4px 18px rgba(0,0,0,.45)}.pnav .grande i{width:50px;height:50px}.pnav .grande svg{width:21px;height:21px}
+.pag,.drawer,.drawer.sx{left:var(--px);right:var(--lato);top:54px;bottom:0;width:auto;padding:0;border:0;transition:none;background:var(--bg)}
+.drawer .chiudi{display:none}
+.drawer.sx.ed-largo{left:var(--lato);right:var(--lato);width:auto;top:0}
+.pmenu{right:auto;left:calc(var(--lato) + var(--gio) - 236px);top:56px}
+.undo,.avvisa{left:calc(var(--lato) + var(--gio)/2);right:auto;bottom:84px;transform:translateX(-50%);width:max-content;max-width:var(--gio)}
+.gwko{margin-left:var(--lato)!important;width:var(--gio)}
+/* sugli schermi alti i tasti in basso restano vicini alla lista, non in fondo */
+.drawer>.switches,.bolla{bottom:max(8px,calc(100vh - 960px))}.undo,.avvisa{bottom:max(84px,calc(100vh - 890px))}
+body.trascina .drawer{opacity:1}
+.stb{max-width:var(--gio)}
+/* la settimana usa tutta la larghezza; il pannello si apre sopra, a destra, solo se lo si chiede */
+body.settimana{--tot:min(1760px,calc(100vw - 32px));--gio:var(--tot);--px:calc(100vw - var(--lato) - 640px);padding:0}
+body.settimana .daybar{display:flex;border:0;justify-content:flex-start;gap:8px}body.settimana .daybar .nav,body.settimana .daybar .pconta,body.settimana #dateBtn{display:none}body.settimana .daybar .vpc{margin:0}
+body.settimana .pnav{border:0;left:auto;width:auto}body.settimana .pnav .grande{display:none}
+body.settimana .pag,body.settimana .drawer.open{border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);bottom:14px;overflow:hidden}body.settimana .drawer .chiudi{display:grid}
+body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 #editor{margin:auto;border-radius:14px;border-bottom:1px solid var(--line)}#editor .chiusura-box::before{content:none}
-.pr:hover,.tk:hover,.pmenu button:hover{background:var(--surface)}
+.pr:hover,.tk:hover,.pmenu button:hover,.pnav button:hover,.vpc button:hover{background:var(--surface)}
 }
