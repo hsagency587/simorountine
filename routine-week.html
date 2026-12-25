@@ -402,6 +402,24 @@ body:not(.guarda) #week-wrap{display:none!important}
   .field-row{grid-template-columns:1fr 1fr}
   .field-row .field:first-child{grid-column:1 / -1}
 }
+/* L'editor sui giorni veri: stesso disegno, col colore dell'app; in alto solo quello che serve */
+.d-nav{display:none}
+body.date{--accent-soft:color-mix(in srgb,var(--accent) 18%,var(--surface));--today:color-mix(in srgb,var(--accent) 7%,var(--surface));--accent-fg:var(--bg);padding-inline:max(8px,env(safe-area-inset-left,0px))}
+body.date .top>:not(.modo):not(.d-nav){display:none!important}
+body.date .top{gap:4px;padding-block:4px;position:relative;z-index:8}
+body.date .modo button{padding:0 11px;height:36px;font-size:13px}
+body.date .d-nav{display:flex;align-items:center;flex:1;min-width:0}
+.d-nav b{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.d-nav>button{border:0;background:none;width:36px;height:40px;font-size:22px;line-height:1;border-radius:8px;cursor:pointer;color:var(--fg)}.d-nav>button:disabled{opacity:.25}.d-nav>button:hover:not(:disabled){background:var(--line-soft)}#d-piu,#d-chiudi{width:42px}
+.d-menu{position:absolute;right:42px;top:44px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}.d-menu button{display:block;width:100%;min-height:44px;padding:0 18px;border:0;background:none;text-align:left;font-size:14.5px;font-weight:600;cursor:pointer}.d-menu button+button{border-top:1px solid var(--line)}.d-menu button:hover{background:var(--line-soft)}
+body.date .daytabs button{min-height:44px;font-size:11px;font-weight:600;line-height:1.2;color:var(--muted)}body.date .daytabs button b{display:block;font-size:15px;color:var(--fg)}body.date .daytabs button.is-today b,body.date .daytabs button.is-today{color:var(--accent)}body.date .daytabs button[aria-pressed="true"],body.date .daytabs button[aria-pressed="true"] b{color:var(--accent-fg)}
+body.date .daytabs button.passato:not([aria-pressed="true"]){opacity:.5}
+body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32px}body.date .board.single .vers button{height:30px}
+.col.passato{background-color:var(--bg);cursor:default}.col.passato>*,.dayhead.passato .dname{opacity:.5}.col.passato .task,.col.passato .mark{cursor:pointer}.col.passato .resize{display:none}body.date .board:not(.single) .resize::after{content:none}
+.t-todos.cose{gap:0;overflow:hidden;flex-shrink:1!important}.t-todos.cose li{font-size:12px;font-weight:600;line-height:1.4;gap:6px}.t-todos.cose li::before{content:"•";width:auto;height:auto}.board:not(.single) .t-todos.cose li{font-size:11px}
+.task.compact .t-todos.cose{display:none}
+.task.qui,.mark.qui .mark-label{animation:qui 2.4s ease-out}@keyframes qui{0%,50%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
+@media (min-width:1000px){body.date .modo button{padding:0 14px}body.date .d-nav{flex:0 1 auto}body.date .d-nav .spacer{flex:0 0 18px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -411,6 +429,11 @@ body:not(.guarda) #week-wrap{display:none!important}
   <div class="modo" id="modo" role="group" aria-label="Vista">
     <button type="button" data-vista="giorno">Giorno</button>
     <button type="button" data-vista="settimana">Settimana</button>
+  </div>
+  <div class="d-nav" id="d-nav">
+    <button type="button" id="d-prima" aria-label="Settimana prima">‹</button><b id="d-sett"></b><button type="button" id="d-dopo" aria-label="Settimana dopo">›</button>
+    <span class="spacer"></span><button type="button" id="d-piu" aria-label="Aggiungi">+</button><button type="button" id="d-chiudi" aria-label="Chiudi">×</button>
+    <div class="d-menu" id="d-menu" hidden><button type="button" data-cosa="punto">Nuovo punto</button><button type="button" data-cosa="linea">Nuova linea</button><button type="button" data-cosa="ev">Nuovo appuntamento</button></div>
   </div>
   <h1 id="titolo">Routine settimanale</h1>
   <span class="sub" id="sub">Trascina su un giorno per creare un'attività</span>
@@ -617,7 +640,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (!h) return r + " min";
     return r ? h + " h " + r : h + " h";
   }
-  function todayIdx(){ return (new Date().getDay() + 6) % 7; }
+  function todayIdx(){ if (D) { for (var i = 0; i < 7; i++) if (D.giorni[i].oggi) return i; return -1; } return (new Date().getDay() + 6) % 7; }
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
   function titleOf(t){ return t.title || "Nuova attività"; }
 
@@ -678,8 +701,14 @@ body:not(.guarda) #week-wrap{display:none!important}
 
   /* ---------- Stato e salvataggio: la settimana sta nell'app che ospita questa pagina ---------- */
   var P = null;
-  try { P = window.parent && window.parent !== window ? window.parent.RoutineWeek : null; } catch (e) { P = null; }
-  try { document.documentElement.setAttribute("data-theme", P && P.tema() === "light" ? "light" : "dark"); } catch (e) {}
+  /* DATE: gli stessi comandi sui giorni veri (?date=1). Un cambio vale solo per quel giorno e lo scrive l'app;
+     senza, e' l'editor della settimana di base. */
+  var DATE = /[?&]date=1/.test(location.search), D = null;
+  try { P = window.parent && window.parent !== window ? window.parent[DATE ? "RoutineDate" : "RoutineWeek"] : null; } catch (e) { P = null; }
+  function vesti(){
+    try { document.documentElement.setAttribute("data-theme", P && P.tema() === "light" ? "light" : "dark"); if (DATE && P) document.documentElement.style.setProperty("--accent", P.tinta()); } catch (e) {}
+  }
+  vesti(); if (DATE) document.body.classList.add("date");
 
   /* I giorni: qui 0 e' lunedi', nell'app 0 e' domenica. */
   function daApp(x){
@@ -695,9 +724,18 @@ body:not(.guarda) #week-wrap{display:none!important}
     return o;
   }
 
+  /* i giorni veri: ogni punto ha per nome «data|punto» */
+  function leggiDate(){
+    D = P.get();
+    state.settings = normalize({ settings:D.settings }).settings; state.cats = [];
+    state.tasks = [].concat.apply([], D.giorni.map(function(g, d){ return g.sess.map(function(x){
+      return { id:g.k + "|" + x.id, day:d, start:x.da, end:x.linea ? x.da : Math.max(x.a, x.da + 5), title:x.t, cat:"", col:x.col, group:"", kind:x.linea ? "line" : "", notes:"", checklist:[], cose:x.cose };
+    }); }));
+  }
   var state = freshState();
   try {
-    if (P) {
+    if (P && DATE) leggiDate();
+    else if (P) {
       if (P.inizio) P.inizio();
       var w = P.get();
       state = normalize({ v:2, cats:w.cats, tasks:(w.sess || []).map(daApp), todos:[], settings:w.settings || {} });
@@ -707,7 +745,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   var readOnly = false, lastCat = "";
 
   function catById(id){ for (var i = 0; i < state.cats.length; i++) if (state.cats[i].id === id) return state.cats[i]; return null; }
-  function colorOf(t){ var c = catById(t.cat); return c ? c.color : 0; }
+  function colorOf(t){ if (t.col != null) return t.col; var c = catById(t.cat); return c ? c.color : 0; }
   function catName(c){ return c.name || "Senza nome"; }
   function addCat(name){
     name = String(name || "").trim().slice(0, 30); if (!name) return null;
@@ -722,13 +760,15 @@ body:not(.guarda) #week-wrap{display:none!important}
 
   function setStatus(text, kind){ var s = $("status"); s.textContent = text; s.className = "status" + (kind ? " " + kind : ""); }
 
+  var mio = false, vista0 = "";
+  function come(){ try { return P ? JSON.stringify([P.get(), P.versioni ? P.versioni() : 0]) : ""; } catch (e) { return ""; } }
   /* Ogni modifica passa di qui: si ridisegna e la settimana torna all'app, che
      la tiene nel telefono e accende Save. */
   function commit(){
     render();
     if (!P) { setStatus("Aperta da sola: niente si salva", "err"); return; }
     try {
-      P.set({ cats:clone(state.cats), sess:state.tasks.map(versoApp), settings:clone(state.settings) });
+      mio = true; try { P.set({ cats:clone(state.cats), sess:state.tasks.map(versoApp), settings:clone(state.settings) }); } finally { mio = false; } vista0 = come();
       setStatus("Salvato nell'app", "ok");
     } catch (e) { setStatus("Non salvato: riapri l'editor", "err"); }
   }
@@ -746,6 +786,8 @@ body:not(.guarda) #week-wrap{display:none!important}
   if (vistaEd !== "giorno" && vistaEd !== "settimana") vistaEd = window.innerWidth < 560 ? "giorno" : "settimana";
   var single = vistaEd === "giorno", activeDay = todayIdx(), rng = { s:6, e:23 };
   var ptr = null, editingId = null;
+  if (D) D.giorni.forEach(function(g, i){ if (g.k === D.k) activeDay = i; });
+  function puo(d){ return !D || D.giorni[d].puo; }
 
   function range(){
     var s = state.settings.startHour, e = state.settings.endHour;
@@ -798,6 +840,11 @@ body:not(.guarda) #week-wrap{display:none!important}
         b.append(tl);
       }
     }
+    if (t.cose && t.cose.length) {
+      var ce = el("ul", "t-todos cose");
+      t.cose.forEach(function(x){ var li = el("li", (x.fatta ? "done" : "") + (x.ev ? " ev" : "")), sp = el("span"); sp.textContent = x.t; li.append(sp); ce.append(li); });
+      b.append(ce);
+    }
     var note = t.notes.trim();
     if (dur >= 60 && note) { var n = el("span", "t-notes"); n.textContent = note.split("\n")[0]; b.append(n); }
     if (dur >= 45 && t.checklist.length) {
@@ -834,8 +881,8 @@ body:not(.guarda) #week-wrap{display:none!important}
 
     head.replaceChildren(el("div", "corner"));
     for (var d = 0; d < 7; d++) {
-      var h = el("div", "dayhead" + (d === today ? " is-today" : "") + (d === activeDay ? " active" : ""));
-      var nm = el("span", "dname"); nm.textContent = (single || !stretto() ? DAYS : SHORT)[d];
+      var h = el("div", "dayhead" + (d === today ? " is-today" : "") + (d === activeDay ? " active" : "") + (puo(d) ? "" : " passato"));
+      var nm = el("span", "dname"); nm.textContent = (single || !stretto() ? DAYS : SHORT)[d] + (D ? " " + D.giorni[d].num + (single ? " " + D.giorni[d].mese : "") : "");
       var sm = el("span", "dsum"); sm.textContent = perDay[d] ? fmtDur(perDay[d]) : "libero";
       h.append(nm); versioniEl(d, h); h.append(sm); head.append(h);
     }
@@ -848,7 +895,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     }
     body.replaceChildren(gut);
     for (var dd = 0; dd < 7; dd++) {
-      var col = el("div", "col" + (dd === today ? " is-today" : "") + (dd === activeDay ? " active" : ""));
+      var col = el("div", "col" + (dd === today ? " is-today" : "") + (dd === activeDay ? " active" : "") + (puo(dd) ? "" : " passato"));
       col.dataset.day = dd;
       var dayTasks = state.tasks.filter(function(t){ return t.day === dd && t.kind !== "line"; });
       var lay = layoutDay(dayTasks);
@@ -859,14 +906,29 @@ body:not(.guarda) #week-wrap{display:none!important}
         .forEach(function(t){ col.append(markEl(t)); });
       body.append(col);
     }
-    renderNow(); renderSummary(); renderTabs();
+    renderNow(); renderTabs(); if (D) renderDate(); else renderSummary();
   }
 
   /* le due versioni di un giorno: in vista Giorno tutte e due e il nome da scrivere, in Settimana un tasto solo che le alterna */
   function wdApp(d){ return (d + 1) % 7; }
-  function rileggi(){ hideToast(); state.tasks = normalize({ v:2, cats:state.cats, tasks:P.get().sess.map(daApp), todos:[], settings:state.settings }).tasks; render(); renderWeek(); }
+  /* in alto, coi giorni veri: ‹ settimana › */
+  function renderDate(){
+    var a = D.giorni[0], z = D.giorni[6];
+    $("d-sett").textContent = a.num + (a.mese === z.mese ? "" : " " + a.mese) + "–" + z.num + " " + z.mese;
+    $("d-prima").disabled = !D.prima; $("d-dopo").disabled = !D.dopo;
+  }
+  function versioniDate(d, h){
+    var g = D.giorni[d], v = g.ver, box = el("span", "vers"); if (!g.puo) return;
+    function tasto(txt, on, fn, aria){ var b = el("button", on ? "on" : ""); b.type = "button"; b.textContent = txt; b.setAttribute("aria-label", aria || txt); b.addEventListener("click", function(e){ e.stopPropagation(); fn(); }); box.append(b); }
+    if (g.mano && single) tasto("Torna alla base", false, function(){ P.base(g.k); });
+    if (v && single) { tasto("Base", !v.si, function(){ if (v.si) P.versione(g.k, false); }); tasto(v.nome, v.si, function(){ if (!v.si) P.versione(g.k, true); }); }
+    else if (v) tasto(v.si ? v.nome : "Base", v.si, function(){ P.versione(g.k, !v.si); }, DAYS[d] + ": cambia versione");
+    if (box.firstChild) h.append(box);
+  }
+  function rileggi(){ hideToast(); vista0 = come(); state.tasks = normalize({ v:2, cats:state.cats, tasks:P.get().sess.map(daApp), todos:[], settings:state.settings }).tasks; render(); renderWeek(); }
   function versione(d, b){ closeDrawers(); P.guarda(wdApp(d), b); rileggi(); }
   function versioniEl(d, h){
+    if (D) return versioniDate(d, h);
     if (!P || !P.versioni) return;
     var v = P.versioni()[wdApp(d)], box = el("span", "vers");
     function tasto(txt, cls, fn, aria){ var b = el("button", cls || ""); b.type = "button"; b.textContent = txt; if (aria) { b.title = aria; b.setAttribute("aria-label", aria); } b.addEventListener("click", function(e){ e.stopPropagation(); fn(); }); box.append(b); return b; }
@@ -916,14 +978,15 @@ body:not(.guarda) #week-wrap{display:none!important}
     var today = todayIdx();
     for (var d = 0; d < 7; d++) {
       var b = el("button", d === today ? "is-today" : ""); b.type = "button";
-      b.textContent = SHORT[d]; b.dataset.day = d; b.setAttribute("aria-pressed", d === activeDay ? "true" : "false");
+      b.textContent = SHORT[d]; if (D) { var nu = el("b"); nu.textContent = D.giorni[d].num; b.append(nu); if (!puo(d)) b.classList.add("passato"); }
+      b.dataset.day = d; b.setAttribute("aria-pressed", d === activeDay ? "true" : "false");
       b.setAttribute("aria-label", DAYS[d]);
       nav.append(b);
     }
   }
   $("daytabs").addEventListener("click", function(e){
     var b = e.target.closest("button"); if (!b) return;
-    activeDay = +b.dataset.day; render();
+    activeDay = +b.dataset.day; if (D) P.giorno(D.giorni[activeDay].k); render();
   });
   /* sette colonne strette (Fold aperto): i nomi dei giorni corti */
   function stretto(){ return window.innerWidth < 1000; }
@@ -949,7 +1012,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   function showHover(e){
     if (e.pointerType === "touch") return hideHover();
     var col = e.target.closest(".col");
-    if (!col || e.target.closest(".task, .mark")) return hideHover();
+    if (!col || e.target.closest(".task, .mark") || !puo(+col.dataset.day)) return hideHover();
     var b = block(minuteAt(e.clientY, col));
     if (!hoverEl || hoverEl.parentNode !== col) { hideHover(); hoverEl = el("div", "hover-slot"); col.append(hoverEl); }
     hoverEl.style.top = ((b - rng.s * 60) / 60 * HOUR) + "px";
@@ -972,6 +1035,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     if (readOnly) { var vb = e.target.closest(".task, .mark"); if (vb) openEditor(vb.dataset.id, false); return; }
     var col = e.target.closest(".col"); if (!col) return;
     var blk = e.target.closest(".task, .mark"), handle = e.target.closest(".resize");
+    if (!puo(+col.dataset.day)) { ptr = null; return; }      /* i giorni passati si guardano e basta: un tocco li apre (sotto, «click») */
     var canDrag = e.pointerType !== "touch";
     var m = minuteAt(e.clientY, col);
     if (e.shiftKey) {                         // Shift + clic: linea veloce, anche sopra una sessione
@@ -1045,7 +1109,8 @@ body:not(.guarda) #week-wrap{display:none!important}
       var col = colAtX(cx) || colOf(t.day);
       var st = snap(minuteAt(cy, col) - ptr.offset);
       st = Math.max(0, Math.min(DAY_END - Math.max(dur, SNAP), st));
-      t.day = +col.dataset.day; t.start = st; t.end = st + dur;
+      if (puo(+col.dataset.day)) t.day = +col.dataset.day;
+      t.start = st; t.end = st + dur;
     } else {
       var en = snap(minuteAt(cy, colOf(t.day)) - ptr.offset + ptr.orig.end - ptr.orig.start);
       t.end = Math.max(t.start + SNAP, Math.min(DAY_END, en));
@@ -1071,7 +1136,12 @@ body:not(.guarda) #week-wrap{display:none!important}
       var t = byId(p.id); if (t && p.moved) { t.day = p.orig.day; t.start = p.orig.start; t.end = p.orig.end; }
       render(); return;
     }
-    if (p.moved) {
+    if (p.moved && D) {
+      var dt = byId(p.id), o = p.orig;
+      if (dt.day === o.day && dt.start === o.start && dt.end === o.end) return render();
+      P.sposta(p.id, D.giorni[dt.day].k, dt.start, dt.kind === "line" ? dt.start : dt.end);
+    }
+    else if (p.moved) {
       var mt = byId(p.id), alone = p.alt && linkedOthers(mt).length > 0;
       if (alone) mt.group = "";               // Alt + trascina: cambia solo questa, scollegata
       else syncFrom(mt, p.orig);
@@ -1139,6 +1209,7 @@ body:not(.guarda) #week-wrap{display:none!important}
     e.preventDefault();
     var t = byId(b.dataset.id); if (!t) return;
     ptr = null; hideHover();
+    if (D) return P.togli(t.id);
     if (editingId === t.id) { copyDays = new Set(); editingId = null; closeDrawers(); }
     var others = linkedOthers(t).map(function(x){ return x.id; });
     var removed = removeTasks([t.id]);
@@ -1156,6 +1227,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   var copyDays = new Set(), delArmed = false, editingIsNew = false;
 
   function createTask(day, start, end, kind){
+    if (D) return P.crea(D.giorni[day].k, start, kind === "line" ? start : end);
     var t = { id:uid(), day:day, start:start, end:end, title:"", cat:lastCat, notes:"", checklist:[], group:"", kind:kind === "line" ? "line" : "" };
     if (t.kind === "line") t.end = t.start;
     state.tasks.push(t);
@@ -1330,6 +1402,7 @@ body:not(.guarda) #week-wrap{display:none!important}
   }
   function openEditor(id, isNew){
     var t = byId(id); if (!t) return;
+    if (D) return P.apri(id);
     editingId = id; base = clone(t); editingIsNew = isNew; copyDays = new Set(); delArmed = false;
     $("ed-heading").textContent = isNew ? (t.kind === "line" ? "Nuova linea" : "Nuova attività") : "Dettagli attività";
     $("f-title").value = t.title;
@@ -1700,7 +1773,8 @@ body:not(.guarda) #week-wrap{display:none!important}
   $("f-todos-open").addEventListener("click", function(){ closeDrawers(); openTodos(); });
 
   document.addEventListener("keydown", function(e){
-    if (e.key === "Escape" && !$("backdrop").hidden) closeDrawers();
+    if (e.key !== "Escape") return;
+    if (!$("backdrop").hidden) closeDrawers(); else if (P && P.chiudi && !SOLO) { closeDrawers(); P.chiudi(); }
   });
 
   /* ---------- Settimana: i prossimi 7 giorni veri, da guardare e riempire di task ----------
@@ -1855,18 +1929,39 @@ body:not(.guarda) #week-wrap{display:none!important}
     window.addEventListener("pagehide", function(){ try { P.ascolta(ascolto, false); } catch (e) {} });
   }
 
+  if (DATE && P) {
+    /* qualcosa e' cambiato nell'app: si rileggono i giorni; mentre si trascina si aspetta */
+    var aspetta = false;
+    var nuovi = function(){ if (ptr) { aspetta = true; return; } aspetta = false; vesti(); leggiDate(); D.giorni.forEach(function(g, i){ if (g.k === D.k) activeDay = i; }); render(); };
+    P.ascolta(nuovi); window.addEventListener("pagehide", function(){ try { P.ascolta(nuovi, false); } catch (e) {} });
+    ["pointerup", "pointercancel"].forEach(function(n){ body.addEventListener(n, function(){ if (aspetta) nuovi(); }); });
+    $("d-prima").addEventListener("click", function(){ P.settimana(-1); nuovi(); }); $("d-dopo").addEventListener("click", function(){ P.settimana(1); nuovi(); });
+    $("d-chiudi").addEventListener("click", function(){ P.chiudi(); });
+    $("d-piu").addEventListener("click", function(e){ e.stopPropagation(); $("d-menu").hidden = !$("d-menu").hidden; });
+    document.addEventListener("click", function(){ $("d-menu").hidden = true; });
+    $("d-menu").addEventListener("click", function(e){ var b = e.target.closest("button"); if (b) P.nuovo(D.giorni[single ? activeDay : Math.max(0, todayIdx())].k, b.dataset.cosa); });
+    body.addEventListener("click", function(e){ var b = e.target.closest(".col.passato .task, .col.passato .mark"); if (b) P.apri(b.dataset.id); });
+  } else if (P && P.ascolta && !SOLO) {
+    /* la base cambiata da fuori, per esempio dal campo in basso */
+    var fuoriB = function(){ if (mio || ptr) return; var q = come(); if (!q || q === vista0) return; vesti(); if (editingId) { editingId = null; copyDays = new Set(); $("backdrop").hidden = true; $("editor").hidden = true; } rileggi(); };
+    P.ascolta(fuoriB); window.addEventListener("pagehide", function(){ try { P.ascolta(fuoriB, false); } catch (e) {} }); vista0 = come();
+  }
+
   /* ---------- Avvio ---------- */
   render();
   (function scrollToStart(){
     var first = null;
     state.tasks.forEach(function(t){ if (first === null || t.start < first) first = t.start; });
     var target = first !== null ? first : 7 * 60;
+    /* aperto da un orario: quel punto sta in vista, e si accende un attimo */
+    var q = D && D.id && byId(D.k + "|" + D.id); if (q) { target = Math.max(rng.s * 60, q.start - 90); var bq = body.querySelector('[data-id="' + q.id + '"]'); if (bq) bq.classList.add("qui"); }
+    else if (D && todayIdx() === activeDay) { var ad = new Date(); target = Math.max(target, ad.getHours() * 60 - 60); }
     wrap.scrollTop = Math.max(0, (target - rng.s * 60) / 60 * HOUR - 16);
   })();
   setInterval(renderNow, 60000);
   setStatus(P ? "Collegata all'app" : "Aperta da sola: niente si salva", P ? "ok" : "err");
   try {
-    var f = P && P.fuoco();
+    var f = P && P.fuoco && P.fuoco();
     if (f) {
       activeDay = (f.day + 6) % 7;
       render();

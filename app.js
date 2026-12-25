@@ -618,7 +618,7 @@ const fraQuanti = k =>
    quello che arriva. */
 function windowKeys() {
   const t = today();
-  return [-1, 0, 1, 2, 3, 4, 5, 6, 7].map(n => dayKey(shift(t, n)));
+  return Array.from({ length: 16 }, (_, n) => dayKey(shift(t, n - 1)));
 }
 
 /* Unica regola per le spunte e per il registro: dentro la finestra si scrive,

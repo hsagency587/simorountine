@@ -1,9 +1,10 @@
 /* Versione prova: la giornata a checklist. Neutro, un solo colore (il verde gia' in uso), leggibile in grigio. */
-:root{--nav:54px}
+/* in basso, dal fondo: le quattro schede (--tab) e il campo (--cmp). --cmh e' l'altezza vera del campo, che cresce col testo */
+body{--tab:54px;--cmp:47px;--cmh:47px;--nav:calc(var(--tab) + var(--cmp))}body.tasti{--tab:0px}
 .bar,.stats,.siren,.foot,.salva,#sviluppo,.drawer-foot,#streak{display:none!important}
 .top{padding-bottom:0}
 .top.has-siren .bar{padding:0}
-.daybar{grid-template-columns:34px 1fr auto auto 34px 38px;gap:2px}
+.daybar{grid-template-columns:44px 1fr auto auto 44px 44px;gap:0}@media(max-width:999px){.daybar>#prev,.daybar>#next,.daybar>.menu{width:100%;height:44px;display:grid;place-items:center}.daybar>.date{min-height:44px;display:flex;align-items:center}.daybar>#prev,.daybar>#next{padding-bottom:5px}}
 #vgio{display:flex;align-items:center;min-width:0}
 .vgb{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap;max-width:112px;overflow:hidden;text-overflow:ellipsis;position:relative}
 .vgb.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
@@ -47,19 +48,18 @@ body:not(.fissa) .list.cal{height:auto!important;position:static;padding:0}
 .pb.si{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .pb.pieno{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .pb:disabled{opacity:.4}
-.mic{flex:0 0 auto;width:34px;height:34px;display:inline-grid;place-items:center;color:var(--text-2);border-radius:6px}
-.mic svg,.pb svg,.btn svg{width:17px;height:17px}
+.pb svg,.btn svg{width:17px;height:17px}
 svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .redlines{margin:10px 8px}
 /* barra in basso */
-.pnav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line)}
+.pnav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--tab) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line)}
 .pnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--muted)}
 .pnav svg{width:21px;height:21px}
 .pnav button.on{color:var(--text);font-weight:700;box-shadow:inset 0 2px 0 var(--text)}
-.pnav .grande i{width:42px;height:42px;border-radius:50%;border:2px solid var(--accent);color:var(--text);display:grid;place-items:center}
+body.tasti .pnav{display:none}
 .drawer{bottom:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:0}
 .drawer.sx.ed-largo{bottom:0;z-index:31}
-.undo{bottom:calc(var(--nav) + 12px + env(safe-area-inset-bottom))}
+.undo{bottom:calc(var(--tab) + var(--cmh) + 10px + env(safe-area-inset-bottom))}.undot.tocca{cursor:pointer;padding:6px 0}.undob{min-height:40px;min-width:64px}
 /* pagine */
 .pag{position:fixed;inset:0 0 calc(var(--nav) + env(safe-area-inset-bottom)) 0;z-index:15;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .pagt{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-bottom:1px solid var(--line)}
@@ -85,12 +85,39 @@ svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;strok
 .azs .pb{justify-content:center;padding:0 4px}
 .storia{display:block;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
 .storia b{font-size:15px}.storia p{margin:2px 0 0;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pagc textarea.commento{width:100%;min-height:44vh}
+.pagc textarea.commento{width:100%;min-height:44vh}.stost:not(:empty){display:flex;margin-top:8px}
 .pagc img{max-width:100%;border-radius:6px;margin:6px 0}
-/* voce */
-.voce textarea{width:100%;min-height:84px;font-size:16px}
-.vst{font-size:12.5px;color:var(--muted);min-height:18px;margin:4px 0}
-.vst.on{color:var(--text);font-weight:700}
+/* l'editor: una pagina intera con la cornice; il campo resta sotto */
+.pag.edi{padding-top:env(safe-area-inset-top)}.pag.edi .rtframe{flex:1;min-height:0;width:100%;height:auto;border:0;background:var(--bg)}
+/* l'orario di un punto e' un tasto: apre l'editor su quel giorno. L'area del dito e' piu' grande della scritta */
+button.ptime{position:relative;min-height:42px;cursor:pointer}button.ptime::after{content:"";position:absolute;inset:-1px 0 -1px -20px}
+/* gli orari stanno in una colonna sola, anche dove non c'e' il +; ogni tasto prende il dito per almeno 44 × 44 */
+#list .pt>.pr{min-height:44px}#list .pt>.pr>.tks{min-width:35px}.pt:has(>.pr>.tks) .bul li .ptime{margin-right:33px}
+.pt>.pr .cas,.pt>.pr>.tks .tk{position:relative}.pt>.pr .cas::after{content:"";position:absolute;inset:-3px -4px -3px 0}.pt>.pr>.tks .tk::after{content:"";position:absolute;inset:-1px -4px -1px -6px}
+@media(max-width:399px){#list .pt>.pr>.tks{min-width:31px}.pt:has(>.pr>.tks) .bul li .ptime{margin-right:29px}.pt>.pr>.tks .tk::after{inset:-1px -4px -1px -10px}}
+.undoa{margin-right:-4px}.altrig .rie-t .ptime{font-size:14px}.altg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:4px 0 8px}.altg .chip{min-height:46px;justify-content:center;text-align:center;padding:0 4px;font-size:14px;line-height:1.2;white-space:normal}.altg .on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+/* il campo unico: fisso in basso, sopra le schede */
+.cmp{position:fixed;left:0;right:0;bottom:calc(var(--tab) + env(safe-area-inset-bottom));z-index:30;transform:translateY(calc(var(--su,0px)*-1));padding:5px 10px;background:var(--bg);border-top:1px solid var(--line)}.cmp[hidden]{display:none}body.tasti .cmp{bottom:0}
+.cmr{display:flex;align-items:flex-end;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.cmr:focus-within{border-color:var(--accent)}
+.cmr textarea{flex:1;min-width:0;box-sizing:border-box;field-sizing:content;min-height:34px;max-height:34vh;resize:none;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:16px;line-height:20px;padding:7px 12px}.cmr textarea::placeholder{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmi{position:relative;flex:0 0 38px;height:34px;display:grid;place-items:center;opacity:.3;transition:opacity .12s}.cmi::before{content:"";grid-area:1/1;width:26px;height:26px;border-radius:7px;background:var(--accent)}.cmi::after{content:"";position:absolute;inset:-5px -6px -5px 0}.cmi svg{grid-area:1/1;z-index:1;width:15px;height:15px;color:var(--bg);stroke-width:2.4}.pieno .cmi{opacity:1}.cmr.va{opacity:.55;pointer-events:none}
+.cmc:not(:empty){display:flex;margin:-2px 0 6px}.cmc button{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 12px;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-size:14px;font-weight:600}.cmc i{font-style:normal;font-size:17px}
+.cmt{display:flex;align-items:center;gap:8px;margin:0;font-size:13.5px;line-height:1.35;color:var(--text-2)}.cmt:empty{display:none}.cmp>.cmt{margin:-2px 2px 6px}.cmt span{flex:1;min-width:0}.cmt.male{color:var(--danger)}.cmt button{flex:0 0 auto;min-height:36px;padding:0 10px;font-size:13.5px;font-weight:700;color:var(--accent)}
+.cmt.va::before{content:"";flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:batte 1.1s infinite}@keyframes batte{50%{opacity:.25}}
+.cms:not(:empty){margin:-2px 0 8px}.cmsh{display:flex;align-items:center;justify-content:space-between;min-height:34px;font-size:12.5px;font-weight:600;color:var(--muted)}.cmsh button{min-height:34px;padding:0 4px;font-size:12.5px;font-weight:600;color:var(--text-2)}
+.cms>button{display:flex;align-items:center;gap:11px;width:100%;min-height:46px;border-top:1px solid var(--line);text-align:left;font-size:15px}.cms>button span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cms i{font-style:normal;font-size:20px;color:var(--accent);padding:0 6px}
+body:has(#stbv) .cmp{z-index:51}
+/* quello che e' appena cambiato si illumina e si spegne */
+.nuova-luce{animation:luce 2.5s ease-out}@keyframes luce{0%,45%{background:color-mix(in srgb,var(--accent) 24%,transparent);box-shadow:inset 3px 0 0 var(--accent)}100%{background:transparent;box-shadow:inset 3px 0 0 transparent}}
+/* il riepilogo */
+.rie{display:flex;flex-direction:column;max-height:min(86vh,760px);outline:0}.rie-t{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}.rie-t h2{flex:1;min-width:0;margin:0;font-size:18px}.rie-t span{font-size:13px;color:var(--muted)}
+.rie-l{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:10px}.rie-l h3{margin:14px 0 0;padding-bottom:3px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text-2)}.rie-l h3:first-child{margin-top:4px}
+.rie-p,.rie-s{display:flex;align-items:center;gap:8px}.rie-p{min-height:38px;font-size:15.5px}.rie-p>.rie-s{flex:1;min-width:0}.rie-p>b{flex:1;min-width:0}.rie-r{padding-left:12px;font-size:15px}.rie-p.ap,.rie-r.ap{display:block}
+.rie-n{flex:1;min-width:0;min-height:38px;padding:6px 0;text-align:left;line-height:1.3;overflow-wrap:break-word;white-space:pre-line;font-size:inherit;color:var(--text);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}.rie-n small{font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rie s{font-size:13.5px;color:var(--muted);white-space:nowrap}.rie .ptime{white-space:nowrap}.rie-p>.ptime{margin-right:46px}.rie-s .tk{flex:0 0 38px;width:38px;height:40px;font-size:18px;color:var(--muted)}.rie .tolta .rie-n span,.rie .tolta .rie-n b{color:var(--muted);text-decoration:line-through}.rie .tolta .ptime{color:var(--muted)}
+.rie-c{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 12px;border-bottom:1px solid var(--line);margin-bottom:4px}.rie-c>div{min-width:0;display:flex;align-items:center;gap:8px}.rie-c>div>span{flex:0 0 78px;font-size:13px;color:var(--muted)}.rie-c>div>div{flex:1;min-width:0;display:flex;align-items:center;gap:6px}.rie-c i{font-style:normal}
+.rie-c input,.rie-c select{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:16px;padding:0 9px}.rie-c input[type=time]{flex:0 1 112px;padding:0 6px}.rie-c input[type=time]::-webkit-calendar-picker-indicator{display:none}.rie .chip{min-height:40px;min-width:44px;padding:0 13px;font-size:14px}
+.rie-d{padding:10px 0 4px}.rie-d p{margin:0 0 7px;font-size:14.5px;line-height:1.35;color:var(--danger)}.rie-l>.rie-d:first-child{padding-top:2px}.rie>.cmt{margin:0 2px 6px}.rie .cmr textarea{max-height:22vh}.rie .chiusura-btn{margin-top:10px}.rie .chiusura-btn .btn{min-height:46px}
 .vaz{list-style:none;margin:6px 0;padding:0;max-height:46vh;overflow-y:auto}
 .vaz li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .vaz li.ko{color:var(--danger)}
@@ -148,7 +175,6 @@ body[data-ora=sotto] .pn{flex-direction:column;align-items:flex-start}body[data-
 .tks{flex:0 0 auto;display:flex}
 .tk{flex:0 0 auto;width:35px;height:42px;display:inline-grid;place-items:center;color:var(--muted);border-radius:6px;font-size:20px}
 .tk svg{width:20px;height:20px}.tk:active{background:var(--surface-2)}
-.tk.grandino{width:42px;height:42px;color:var(--text)}.tk.grandino svg{width:21px;height:21px}
 .ora-qui .tk{color:var(--text-2)}.bul .tk{height:34px}
 .bul li.ev b.ptime{font-size:12px}
 .bul li.tt{cursor:pointer;min-height:30px}.bul li.tt::before,.bul li.tt .rank+*::before{content:none}
@@ -194,13 +220,9 @@ body.settimana #dateBtn{pointer-events:none}body.settimana #dateBtn>*{display:no
 /* titolo della storia */
 .titolo{display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:6px}.titolo .campo{flex:1;border:0;background:none;font-size:18px;font-weight:700;padding:0}.titolo .tk{width:40px;color:var(--ora)}.titolo .tk svg{width:20px;height:20px}
 .spunti:not(:empty){margin:0 0 8px}.spunti .nt{width:100%;margin:0}
-/* foglio voce */
+/* i fogli in mezzo allo schermo */
 .voce{width:min(520px,100vw)}
 .vtit{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.vtit span{font-size:13px;color:var(--muted)}
-.voce textarea{min-height:120px;max-height:44vh;line-height:1.4}
-.vst.on::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--danger);margin-right:7px;animation:batte 1.1s infinite}
-@keyframes batte{50%{opacity:.25}}
-.vdetto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .voce .chiusura-btn .btn{flex:1}
 /* storico */
 .viste{display:grid;grid-template-columns:repeat(3,1fr);margin:-8px -10px 6px;border-bottom:1px solid var(--line)}
@@ -367,14 +389,13 @@ textarea.rap,textarea.estx{display:block;width:100%;box-sizing:border-box;field-
 .gwko{display:block;width:100%;padding:7px 12px;font-size:13px;font-weight:600;text-align:left;color:var(--red,#ff6b6b);border-bottom:1px solid var(--line)}.gwko[hidden]{display:none}
 /* le versioni del giorno nella vista fissa, e la scritta breve */
 .avviso.amano{font-weight:500;color:var(--text-2);font-size:13px}
-.avvisa{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:9px;background:var(--text);color:var(--bg);font-size:13.5px;font-weight:600}
+.avvisa{position:fixed;left:50%;bottom:calc(var(--tab) + var(--cmh) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:9px;background:var(--text);color:var(--bg);font-size:13.5px;font-weight:600}
 .vpc{display:none}
 /* sul PC: la giornata a sinistra e accanto, sempre aperto, il pannello (task, workout, storico, storie). Tutto sta
    dentro una larghezza massima al centro: anche a tutto schermo i tasti restano vicini a quello che toccano */
 @media(min-width:1000px){
-html{--nav:0px}
-body{--tot:min(1400px,calc(100vw - 48px));--lato:calc((100vw - var(--tot))/2);--gio:clamp(470px,calc(var(--tot)*.45),620px);--px:calc(var(--lato) + var(--gio) + 24px)}
-body{padding:0 0 84px}body.menu-open{overflow:auto}.velo{display:none}
+body{--tab:0px;--nav:0px;--tot:min(1400px,calc(100vw - 48px));--lato:calc((100vw - var(--tot))/2);--gio:clamp(470px,calc(var(--tot)*.45),620px);--px:calc(var(--lato) + var(--gio) + 24px)}
+body{padding:0 0 calc(var(--cmh) + 20px)}body.menu-open{overflow:auto}.velo{display:none}
 .top{border-bottom:0;padding:10px 0 0}.top>*,main{width:var(--gio);max-width:none;margin-left:var(--lato);margin-right:0}
 .daybar{display:flex;align-items:center;gap:2px;height:44px;padding:0;border-bottom:1px solid var(--line)}
 .daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar #vgio{order:3}.daybar .pconta{order:3}.daybar .menu{order:4}
@@ -382,23 +403,26 @@ body{padding:0 0 84px}body.menu-open{overflow:auto}.velo{display:none}
 .vpc button{height:30px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer}.vpc button+button{border-left:1px solid var(--line)}.vpc button[aria-pressed=true]{background:var(--surface-2);color:var(--text)}
 .pnav{left:var(--px);right:var(--lato);top:10px;bottom:auto;height:44px;padding:0;display:flex;gap:4px;background:none;border-top:0;border-bottom:1px solid var(--line)}
 .pnav button{flex-direction:row;gap:7px;padding:0 14px;font-size:13.5px;cursor:pointer}.pnav svg{width:17px;height:17px}.pnav button.on{box-shadow:inset 0 -2px 0 var(--accent)}
-.pnav .grande{position:fixed;left:calc(var(--lato) + var(--gio)/2 - 25px);bottom:max(18px,calc(100vh - 960px));width:50px;height:50px;padding:0;border-radius:50%;background:var(--bg);box-shadow:0 4px 18px rgba(0,0,0,.45)}.pnav .grande i{width:50px;height:50px}.pnav .grande svg{width:21px;height:21px}
+/* sul PC il campo sta in fondo alla colonna della giornata, sotto l'ultima riga */
+.cmp{left:var(--lato);right:auto;width:var(--gio);box-sizing:border-box;bottom:max(0px,calc(100vh - 960px));border-top:0;padding:6px 0 10px}.cmr{box-shadow:0 4px 18px rgba(0,0,0,.35)}.cmr textarea{max-height:44vh}
 .pag,.drawer,.drawer.sx{left:var(--px);right:var(--lato);top:54px;bottom:0;width:auto;padding:0;border:0;transition:none;background:var(--bg)}
 .drawer .chiudi{display:none}
 .drawer.sx.ed-largo{left:var(--lato);right:var(--lato);width:auto;top:0}
 .pmenu{right:auto;left:calc(var(--lato) + var(--gio) - 236px);top:56px}
-.undo,.avvisa{left:calc(var(--lato) + var(--gio)/2);right:auto;bottom:84px;transform:translateX(-50%);width:max-content;max-width:var(--gio)}
+.undo,.avvisa{left:calc(var(--lato) + var(--gio)/2);right:auto;transform:translateX(-50%);width:max-content;max-width:var(--gio)}
 .gwko{margin-left:var(--lato)!important;width:var(--gio)}
 /* sugli schermi alti i tasti in basso restano vicini alla lista, non in fondo */
-.drawer>.switches,.bolla{bottom:max(8px,calc(100vh - 960px))}.undo,.avvisa{bottom:max(84px,calc(100vh - 890px))}
+.drawer>.switches,.bolla{bottom:max(8px,calc(100vh - 960px))}.undo,.avvisa{bottom:calc(max(0px,calc(100vh - 960px)) + var(--cmh) + 4px)}
 body.trascina .drawer{opacity:1}
 .stb{max-width:var(--gio)}
 /* la settimana usa tutta la larghezza; il pannello si apre sopra, a destra, solo se lo si chiede */
 body.settimana{--tot:min(1760px,calc(100vw - 32px));--gio:var(--tot);--px:calc(100vw - var(--lato) - 640px);padding:0}
 body.settimana .daybar{display:flex;border:0;justify-content:flex-start;gap:8px}body.settimana .daybar .nav,body.settimana .daybar .pconta,body.settimana #dateBtn{display:none}body.settimana .daybar .vpc{margin:0}
-body.settimana .pnav{border:0;left:auto;width:auto}body.settimana .pnav .grande{display:none}
+body.settimana .pnav{border:0;left:auto;width:auto}body.settimana .cmp{left:50%;width:min(620px,calc(100vw - 48px));margin-left:max(-310px,calc(24px - 50vw));bottom:0;padding:6px 0}body.settimana .undo,body.settimana .avvisa{left:50%;bottom:calc(var(--cmh) + 4px)}
 body.settimana .pag,body.settimana .drawer.open{border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);bottom:14px;overflow:hidden}body.settimana .drawer .chiudi{display:grid}
 body.settimana .pmenu{left:calc(var(--lato) + 330px)}
+/* sul PC l'editor prende tutta la larghezza, col campo in mezzo, sotto */
+body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-index:31;border:0;border-radius:0;box-shadow:none}body.edi .cmp{left:50%;width:min(620px,calc(100vw - 48px));margin-left:max(-310px,calc(24px - 50vw));bottom:0;padding:6px 0;z-index:32}body.edi .undo,body.edi .avvisa{left:50%;bottom:calc(var(--cmh) + 8px);z-index:33}
 #editor{margin:auto;border-radius:14px;border-bottom:1px solid var(--line)}#editor .chiusura-box::before{content:none}
 .pr:hover,.tk:hover,.pmenu button:hover,.pnav button:hover,.vpc button:hover{background:var(--surface)}
 }
@@ -418,3 +442,13 @@ body.settimana .pmenu{left:calc(var(--lato) + 330px)}
 /* la dieta: tutti i giorni o il giorno diverso, nella testata dei pasti */
 #wlist .congio{display:flex;align-items:center}#wlist .congio>.tabc:first-child{flex:1;min-width:0}.dgio{display:flex;flex:0 0 auto;margin-right:6px;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .dgio button{min-height:28px;padding:0 9px;font-size:12px;font-weight:600;color:var(--text-2)}.dgio button.on{background:var(--surface-2);color:var(--accent)}
+/* in fondo: la matita e «Apri tutto», alti uguali; il tocco della matita e' piu' largo di quello che si vede */
+.fondo{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:10px 10px 12px}.fondo .apritutto{margin:0}.fissa .fondo{display:none}
+.mat{position:relative;flex:0 0 auto;width:36px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;color:var(--text-2)}.mat[hidden]{display:none}.mat::after{content:"";position:absolute;inset:-9px -4px -9px -8px}.mat svg{width:15px;height:15px}
+.mat.si{width:auto;padding:0 14px;border-color:var(--accent);background:var(--accent);color:var(--bg);font-size:13px;font-weight:700}
+/* mentre si modifica «Fatto» resta li' anche scorrendo; con la tastiera aperta lascia il posto */
+.fondo.si{position:sticky;bottom:calc(var(--tab) + var(--cmh) + env(safe-area-inset-bottom));z-index:5;margin:10px 0 0;padding:5px 10px;background:var(--bg);border-top:1px solid var(--line)}body.tasti .fondo.si{position:static}
+/* la checklist in modifica (matita in fondo): ogni punto e' un blocco, coi tasti grandi per il dito */
+.edl .edv{position:sticky;top:var(--sopra,44px);z-index:4;padding:3px 10px 4px;background:var(--bg);border-bottom:1px solid var(--line)}.edl .vale button{height:36px}
+.edl .edp{padding:2px 6px 4px 12px;border-bottom:1px solid var(--line);background:var(--bg)}.edl .eh{min-height:44px;gap:5px}.edl .er{min-height:40px}.edl .eh .en{height:40px;font-size:15.5px}.edl .er .en{height:38px}.edl .edn{margin:-7px 0 3px;font-size:13px;color:var(--text-2)}
+.edl .eo{flex-basis:48px;height:36px;line-height:34px}.edl .eo b{font-size:13px}.edl .eh .tk,.edl .er .tk,.edl .rk{flex-basis:36px;width:36px;height:40px}.edl .man{height:40px}.edl .nuovo .en::placeholder,.edl .agg .en::placeholder{color:var(--muted);font-weight:500}
