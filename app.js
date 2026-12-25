@@ -5295,7 +5295,7 @@ $('drawerList').addEventListener('mousedown', ev => {
 
 
 /* la riga dell'ora cammina da sola */
-setInterval(paintAdesso, 60000);
+setInterval(() => paintAdesso(), 60000);
 
 /* ---------------------------------------------------------- avviamento --- */
 
