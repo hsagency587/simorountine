@@ -521,9 +521,9 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     <label class="field"><span>Dettagli</span>
       <textarea id="f-notes" rows="5" placeholder="Cosa fai, dove, con chi, cosa ti serve…"></textarea>
     </label>
-    <div class="field" id="f-diet-field"><span class="field-label">Diet</span>
+    <div class="field" id="f-diet-field"><span class="field-label">Dieta</span>
       <div class="seg" id="f-diet"></div>
-      <p class="field-help" id="f-diet-help">The diet meal shown on this line or session. Snacks connect to lines, other meals to sessions. One line or session per meal.</p>
+      <p class="field-help" id="f-diet-help">Il pasto della dieta che si vede qui.</p>
     </div>
     <div class="field" hidden><span class="field-label">Passi</span>
       <ul class="checklist" id="f-check"></ul>
@@ -1348,7 +1348,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     var cur = t.pasto || auto || "none";
     if (!meals.some(function(m){ return m.pasto === cur; })) cur = "none";
     box.replaceChildren();
-    [{ id:"none", name:"None" }].concat(meals.map(function(m){ return { id:m.pasto, name:m.nome || m.pasto }; })).forEach(function(o){
+    [{ id:"none", name:"Nessuno" }].concat(meals.map(function(m){ return { id:m.pasto, name:m.nome || m.pasto }; })).forEach(function(o){
       var b = el("button"); b.type = "button"; b.dataset.pasto = o.id; b.textContent = o.name;
       b.setAttribute("aria-pressed", o.id === cur ? "true" : "false");
       box.append(b);

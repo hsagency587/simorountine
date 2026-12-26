@@ -346,7 +346,7 @@ function applicaRoutine(l, ov) {
      prendono il loro posto in ordine d'orario */
   const nuove = Object.keys(ov)
     .filter(id => ov[id].nuova && Number.isInteger(ov[id].da) && !l.some(t => t.id === id))
-    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'New session', nuova: true }));
+    .map(id => ({ id, da: ov[id].da, t: ov[id].nome || 'Nuova sessione', nuova: true }));
   let spostata = nuove.length > 0;
   const out = l.concat(nuove).map(t => {
     const o = ov[t.id];
@@ -605,7 +605,11 @@ function today() {
   return d;
 }
 
-const fmtDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtDate = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+const STATI_IT = [['token rejected', 'chiave GitHub rifiutata'], ['token without permission', 'chiave GitHub senza permesso'], ['token missing', 'manca la chiave GitHub'], ['no token', 'manca la chiave GitHub'], ['no network', 'senza rete'], ['task branch missing', 'manca il ramo delle task'],
+  ['calendar encrypted: key missing or wrong', 'calendario: chiave mancante o sbagliata'], ['tasks encrypted: key missing or wrong', 'task: chiave mancante o sbagliata'], ['encryption failed: check the key', 'controlla la chiave Crittografia'], ['encryption failed', 'controlla la chiave Crittografia'], ['key missing', 'manca la chiave'], ['no file online yet', 'online non c\'è ancora niente'],
+  ['a different version is online: saving overwrites it', 'online c\'è una versione diversa'], ['in sync at ', 'aggiornato alle '], ['in sync', 'aggiornato'], ['saved at ', 'salvato alle '], ['token: error ', 'GitHub: errore '], ['error ', 'errore ']];
+const statoIt = t => { t = String(t || ''); for (const [a, b] of STATI_IT) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
 const fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /* Quanti giorni mancano da oggi a una data: serve alle scritte "in N days". */
@@ -710,7 +714,7 @@ function prepEvent(ev, k) {
 
   return {
     id:     String(ev.id || (start + '|' + ev.title)),
-    title:  String(ev.title || '(no title)'),
+    title:  String(ev.title || '(senza titolo)'),
     desc:   String(ev.description || '').trim(),
     txt:    sTxt + '–' + eTxt,
     alarm:  protetteOf(k).some(w => sMin < w[1] && span > w[0]),
@@ -899,7 +903,7 @@ const MESI = ['January', 'February', 'March', 'April', 'May', 'June',
 const monthKey  = k => k.slice(0, 7);
 const monthName = m => MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
 
-const fmtLong = new Intl.DateTimeFormat('en-GB',
+const fmtLong = new Intl.DateTimeFormat('it-IT',
   { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /* Un giorno entra nello storico se ha lasciato una traccia: almeno una spunta,
@@ -949,10 +953,10 @@ function monthMarkdown(m) {
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const out = ['# G Work history — ' + monthName(m), ''];
 
-  out.push('Days with activity: ' + days.length
-    + ' · days closed: ' + chiuse.length
-    + (chiuse.length ? ' · average score: ' + (voti / chiuse.length).toFixed(1) : '')
-    + (days.length   ? ' · average completion: ' + Math.round(pct / days.length) + '%' : ''));
+  out.push('Giorni con attività: ' + days.length
+    + ' · giornate chiuse: ' + chiuse.length
+    + (chiuse.length ? ' · voto medio: ' + (voti / chiuse.length).toFixed(1) : '')
+    + (days.length   ? ' · completate in media: ' + Math.round(pct / days.length) + '%' : ''));
 
   for (const k of days) {
     const r = records[k] || { fatte: 0, totale: 0, percentuale: 0 };
@@ -961,20 +965,20 @@ function monthMarkdown(m) {
     out.push('', '---', '');
     out.push('## ' + cap(fmtLong.format(new Date(k + 'T00:00:00'))));
     out.push('');
-    out.push((d ? 'Score ' + d.voto.toFixed(1) : 'Day not closed')
+    out.push((d ? 'Voto ' + d.voto.toFixed(1) : 'Giornata non chiusa')
       + ' · ' + r.percentuale + '% (' + r.fatte + ' of ' + r.totale + ')'
-      + ' · streak ' + streakAt(k));
+      + ' · di fila '  + streakAt(k));
 
     const c = d && String(d.commento || '').trim();
     if (c) out.push('', c);
 
     const fatte = doneTasks(k);
     if (fatte.length) {
-      out.push('', 'Tasks done: ' + fatte.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
+      out.push('', 'Task fatte: ' + fatte.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
     }
     const lasciate = (mancate[k] || []).slice().sort(byRank);
     if (lasciate.length) {
-      out.push('', 'Tasks left behind: ' + lasciate.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
+      out.push('', 'Task non fatte: ' + lasciate.map(x => '[' + x.rank + '] ' + x.nome).join(' · '));
     }
   }
 
@@ -1043,7 +1047,7 @@ function eventNode(e, on) {
     b.type = 'button';
     b.dataset.role = 'desc';
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', 'Show the description');
+    b.setAttribute('aria-label', 'Mostra la descrizione');
     bar.appendChild(b);
   }
 
@@ -1095,7 +1099,7 @@ function taskNode(x, on, key) {
     b.type = 'button';
     b.dataset.role = 'desc';
     b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', 'Show the description');
+    b.setAttribute('aria-label', 'Mostra la descrizione');
     bar.appendChild(b);
   }
 
@@ -1105,7 +1109,7 @@ function taskNode(x, on, key) {
   /* la sessione da cui si sta guardando la task: serve a toglierla di qui
      senza toccare le altre sessioni su cui sta */
   m.dataset.gws = String(key).split('@').pop();
-  m.setAttribute('aria-label', 'Task options');
+  m.setAttribute('aria-label', 'Opzioni della task');
   bar.appendChild(m);
 
   li.appendChild(bar);
@@ -1130,7 +1134,7 @@ function ghostNode(x, id) {
   const bar = el('div', 'evrow');
   const l = el('div', 'row');
   l.appendChild(el('span', 'ttl', x.nome));
-  l.appendChild(el('span', 'twhen', 'in the pool'));
+  l.appendChild(el('span', 'twhen', 'nella pool'));
   bar.appendChild(l);
   li.appendChild(bar);
   return li;
@@ -1277,7 +1281,7 @@ function render() {
       const piu = el('button', 'bpiu', '+');
       piu.type = 'button';
       piu.dataset.gws = x.gws;
-      piu.setAttribute('aria-label', 'Add a task to ' + nomeTappa(x));
+      piu.setAttribute('aria-label', 'Aggiungi una task a ' + nomeTappa(x));
       row.appendChild(piu);
     }
     /* in un blocco da mezz'ora sotto il nome non c'e' posto: quello che si
@@ -1360,11 +1364,11 @@ function paintDate() {
   const rel = $('dateRel');
   const readOnly = !isEditable(viewKey);
   rel.classList.toggle('ro', readOnly);
-  rel.textContent = readOnly                     ? 'read only'
-            : viewKey === dayKey(t0)             ? 'today'
-            : viewKey === dayKey(shift(t0, -1))  ? 'yesterday'
-            : viewKey === dayKey(shift(t0,  1))  ? 'tomorrow'
-            :                                      'in ' + fraQuanti(viewKey) + ' days';
+  rel.textContent = readOnly                     ? 'solo lettura'
+            : viewKey === dayKey(t0)             ? 'oggi'
+            : viewKey === dayKey(shift(t0, -1))  ? 'ieri'
+            : viewKey === dayKey(shift(t0,  1))  ? 'domani'
+            :                                      'fra ' + fraQuanti(viewKey) + ' giorni';
 }
 
 /* La sirena gira finche' resta almeno un evento in finestra protetta da spuntare.
@@ -1411,14 +1415,14 @@ function syncDerived() {
   const pct = total ? Math.round(done / total * 100) : 0;
   $('pct').textContent = pct + '%';
   $('progFill').style.width = pct + '%';
-  $('act').textContent = active ? oraDa(active.t.da) + ' | ' + nomeVisto(active.t) : 'day complete';
+  $('act').textContent = active ? oraDa(active.t.da) + ' | ' + nomeVisto(active.t) : 'giornata completa';
 
   refreshRecords();
   paintMesi();
 
   const n = streak();
   const s = $('streak');
-  s.textContent = 'streak ' + n;
+  s.textContent = 'di fila ' + n;
   s.classList.toggle('hot', n > 0);
 }
 
@@ -1440,7 +1444,7 @@ function paintMesi() {
     o.value = m;
     sel.appendChild(o);
   }
-  if (!ms.length) sel.appendChild(el('option', null, 'no history'));
+  if (!ms.length) sel.appendChild(el('option', null, 'nessuno storico'));
   if (ms.indexOf(cur) >= 0) sel.value = cur;   /* il mese scelto non salta via */
 
   sel.disabled = !ms.length;
@@ -1518,13 +1522,13 @@ function paintFresh() {
   const f = $('fresh');
   f.classList.remove('stale', 'down', 'muto');
   const now = Date.now() + beatSkew;
-  const eta = cal && calAt ? ' \u00b7 events from ' + durata(Math.max(0, Date.now() - calAt)) + ' ago' : '';
+  const eta = cal && calAt ? ' \u00b7 impegni di ' + durata(Math.max(0, Date.now() - calAt)) + ' fa' : '';
 
   /* Senza rete non e' rotto niente: si aspetta, e si dice quanto sono vecchi
      gli eventi che si stanno guardando. */
   if (navigator.onLine === false) {
     f.classList.add('muto');
-    f.textContent = 'You are offline' + eta;
+    f.textContent = 'Sei senza rete' + eta;
     return;
   }
 
@@ -1538,7 +1542,7 @@ function paintFresh() {
   /* la rete c'e' ma GitHub non risponde: si tiene l'ultima copia buona */
   if (loaded && calErr) {
     f.classList.add('stale');
-    f.textContent = 'GitHub not responding' + eta;
+    f.textContent = 'GitHub non risponde' + eta;
     return;
   }
 
@@ -1550,7 +1554,7 @@ function paintFresh() {
 
   if (!beatOk || !beat) {
     f.classList.add('muto');
-    f.textContent = 'Heartbeat not verifiable';
+    f.textContent = 'Aggiornamento non verificabile';
     return;
   }
 
@@ -1569,12 +1573,12 @@ function paintFresh() {
   f.classList.add(!ok || now - ok > DOWN_MS ? 'down' : 'stale');
 
   if (!ok) {
-    f.textContent = 'No successful run among the last checked';
+    f.textContent = 'Nessun aggiornamento riuscito fra gli ultimi';
   } else if (sveglia) {
-    f.textContent = 'Runs are failing — last good one at '
+    f.textContent = 'Gli aggiornamenti non riescono, l\'ultimo buono è delle '
       + fmtTime.format(new Date(ok)) + ' (' + durata(now - ok) + ' ago)';
   } else {
-    f.textContent = 'STOPPED — no run for ' + durata(now - (beat.partito || ok));
+    f.textContent = 'FERMO, nessun aggiornamento da ' + durata(now - (beat.partito || ok));
   }
 }
 
@@ -1624,8 +1628,8 @@ $('list').addEventListener('change', ev => {
 /* Le due strade, con il pannello di scelta che l'app usa gia'. */
 function chiediSerie(altri) {
   apriPicker('Event', [
-    { k: 'solo',  lab: 'Only this one' },
-    { k: 'tutti', lab: 'Tick the other ' + altri.length + (altri.length > 1 ? ' parts' : ' part') }
+    { k: 'solo',  lab: 'Solo questa' },
+    { k: 'tutti', lab: altri.length > 1 ? 'Spunta anche le altre ' + altri.length : 'Spunta anche l\'altra' }
   ], 'solo', v => {
     if (v !== 'tutti') return;
     for (const o of altri) {
@@ -1645,12 +1649,12 @@ function menuTask(id, g, bottone) {
   const x = findTask(id);
   if (!x) return;
   const voci = [];
-  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Remove from this session' });
-  voci.push({ k: 'modifica', lab: 'Edit' });
-  voci.push({ k: 'elimina', lab: 'Delete', rosso: true });
+  if (x.giorno && isEditable(x.giorno)) voci.push({ k: 'togli', lab: 'Togli da questa sessione' });
+  voci.push({ k: 'modifica', lab: 'Modifica' });
+  voci.push({ k: 'elimina', lab: 'Elimina', rosso: true });
   /* la task non ha piu' la casella nella giornata: si chiude da qui */
   const fatta = !!(x.giorno && taskFatta(x, dayChecks(x.giorno)));
-  if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Not done' : 'Done' });
+  if (x.giorno && isEditable(x.giorno)) voci.unshift({ k: 'fatta', lab: fatta ? 'Da fare' : 'Fatta' });
   apriTendina(bottone, voci, v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'togli') togliDaSessione(id, g);
@@ -1687,7 +1691,7 @@ function clickFigli(ev) {
   if (!b) return;
   const open = b.getAttribute('aria-expanded') === 'true';
   b.setAttribute('aria-expanded', open ? 'false' : 'true');
-  b.setAttribute('aria-label', open ? 'Show the description' : 'Hide the description');
+  b.setAttribute('aria-label', open ? 'Mostra la descrizione' : 'Nascondi la descrizione');
   b.closest('.ev').querySelector('.desc').hidden = open;
 }
 
@@ -2257,7 +2261,7 @@ function tidyTasks() {
       changed = true;
       return false;
     }
-    if (x.giorno < t0) {
+    if (x.giorno < t0 && !(window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave)) {
       /* Finito il giorno, una task non spuntata torna nel serbatoio senza
          giorno e senza sessione: la si rimette in calendario a mano, se serve.
          Il giorno passato la ricorda con la riga grigia, non spuntabile. */
@@ -2340,10 +2344,10 @@ function openMenu(on) {
 
 function whenText(x) {
   const t0 = today();
-  const lab = x.giorno === dayKey(t0)            ? 'today'
-            : x.giorno === dayKey(shift(t0, 1))  ? 'tomorrow'
-            : x.giorno === dayKey(shift(t0, -1)) ? 'yesterday'
-            : fraQuanti(x.giorno) > 0            ? 'in ' + fraQuanti(x.giorno) + ' days'
+  const lab = x.giorno === dayKey(t0)            ? 'oggi'
+            : x.giorno === dayKey(shift(t0, 1))  ? 'domani'
+            : x.giorno === dayKey(shift(t0, -1)) ? 'ieri'
+            : fraQuanti(x.giorno) > 0            ? 'fra ' + fraQuanti(x.giorno) + ' giorni'
             : fmtDate.format(new Date(x.giorno + 'T00:00:00'));
   return lab + ' · ' + (x.evento ? x.ora
                                  : gwsDi(x.gws).map(g => nomeSessione(x.giorno, g)).join(' + '));
@@ -2370,7 +2374,7 @@ function trowNode(x, pick) {
     i.checked = fattaMenu(x) || !!(x.giorno && (x.evento ? chiaviEvento(x).every(kk => dayChecks(x.giorno)[kk])
                                          : taskFatta(x, dayChecks(x.giorno))));
     i.disabled = !!(x.giorno && !isEditable(x.giorno));
-    i.setAttribute('aria-label', 'Mark done');
+    i.setAttribute('aria-label', 'Segna come fatta');
     riga.appendChild(i);
   }
   riga.appendChild(el('span', 'rank r' + x.rank, x.rank));
@@ -2380,7 +2384,7 @@ function trowNode(x, pick) {
     const b = el('button', 'more', '⋯');
     b.type = 'button';
     b.dataset.task = x.id;
-    b.setAttribute('aria-label', 'Edit the task');
+    b.setAttribute('aria-label', 'Modifica la task');
     riga.appendChild(b);
   }
   return li;
@@ -2570,7 +2574,7 @@ function paintLista(box, opt) {
       box.appendChild(h);
       if (!open) continue;
       if (!o.tasks.length) {
-        box.appendChild(el('p', 'vuoto vuotocli', 'No tasks'));
+        box.appendChild(el('p', 'vuoto vuotocli', 'Nessuna task'));
         continue;
       }
       const ul = el('ul', 'trows');
@@ -2606,7 +2610,7 @@ function paintLista(box, opt) {
 
   /* la scritta di vuoto vale per quello che si vede: con la tendina delle
      schedulate piena, vuoto non lo e' */
-  if (!tutto.length && !prima.length) box.appendChild(el('p', 'vuoto', vedeSched ? 'No tasks' : 'Pool empty'));
+  if (!tutto.length && !prima.length) box.appendChild(el('p', 'vuoto', vedeSched ? 'Nessuna task' : 'La pool è vuota'));
 }
 
 function paintDrawer() {
@@ -2729,7 +2733,7 @@ function paintSwitch() {
   $('wMostra').checked = wTab === 'w' ? mostra.w : mostra.d;
   const b = $('wMod');
   const on = wTab === 'd' && modifica();
-  b.textContent = wTab === 'w' ? 'editor' : on ? 'done' : 'edit';
+  b.textContent = wTab === 'w' ? 'editor' : on ? 'fatto' : 'modifica';
   b.classList.toggle('on', on);
 }
 
@@ -2951,7 +2955,7 @@ Pila.prototype.vai = function (g) {
     if (this.modifica) {
       t.type = 'button';
       t.dataset.gvia = JSON.stringify(g);
-      t.setAttribute('aria-label', 'Edit group ' + testo);
+      t.setAttribute('aria-label', 'Modifica il gruppo ' + testo);
     }
     primo.appendChild(t);
   }
@@ -2965,7 +2969,7 @@ Pila.prototype.vai = function (g) {
    integratori, e "how much" va bene per tutti e due. Senza, restano quelle dei
    workout. */
 function campiScheda(nome, sc, tab, senzaRec, voci) {
-  voci = voci || { es: 'exercise', qta: 'how much', piu: '+  Add an exercise' };
+  voci = voci || { es: 'esercizio', qta: 'quanto', piu: '+  Aggiungi un esercizio' };
   const cassa = el('div', 'schapri');
   /* quanto spazio lasciare a destra alle barre dei gruppi: quattro pixel per
      ogni scatola annidata, piu' due. Lo lasciano tutte le righe, cosi' i campi
@@ -2985,7 +2989,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
     rin.maxLength = 60;
     rin.dataset.rec = nome;
     rin.value = sc.rec || '';
-    rin.placeholder = 'recovery';
+    rin.placeholder = 'recupero';
     rrow.appendChild(rin);
     cassa.appendChild(rrow);
   }
@@ -3001,7 +3005,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
     sel.type = 'checkbox';
     sel.checked = scelti.indexOf(i) >= 0;
     sel.dataset.sel = i;
-    sel.setAttribute('aria-label', 'Pick this exercise');
+    sel.setAttribute('aria-label', 'Scegli questo esercizio');
     row.appendChild(sel);
     for (const j of [0, 1]) {
       const inp = el('input', 'wcampo');
@@ -3018,7 +3022,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
     const dsc = el('button', 'schbtn schdesc' + (sc.es[i][3] ? ' piena' : ''), '\u25be');
     dsc.type = 'button';
     dsc.dataset.desmod = nome + '|' + i;
-    dsc.setAttribute('aria-label', 'Description of this exercise');
+    dsc.setAttribute('aria-label', 'Descrizione di questa riga');
     row.appendChild(dsc);
     const x = el('button', 'schx', '\u00d7');
     x.type = 'button';
@@ -3032,12 +3036,12 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
      "ungroup" compare solo se fra le scelte c'e' gia' una riga in un gruppo. */
   if (scelti.length) {
     const row = el('div', 'wrow wgrp');
-    const b = el('button', 'schbtn', 'group');
+    const b = el('button', 'schbtn', 'raggruppa');
     b.type = 'button';
     b.dataset.raggruppa = nome;
     row.appendChild(b);
     if (scelti.some(i => ((sc.es[i] || [])[2] || []).length)) {
-      const u = el('button', 'schbtn', 'ungroup');
+      const u = el('button', 'schbtn', 'separa');
       u.type = 'button';
       u.dataset.sgruppa = nome;
       row.appendChild(u);
@@ -3047,7 +3051,7 @@ function campiScheda(nome, sc, tab, senzaRec, voci) {
       const m = el('button', 'schbtn schfrec', f[1]);
       m.type = 'button';
       m.dataset[f[0]] = nome;
-      m.setAttribute('aria-label', f[0] === 'su' ? 'Move up' : 'Move down');
+      m.setAttribute('aria-label', f[0] === 'su' ? 'Sposta su' : 'Sposta giù');
       row.appendChild(m);
     }
     cassa.appendChild(row);
@@ -3147,15 +3151,15 @@ function piuInfo(box, testo, campo) {
    recupero, e tutto il resto — righe, gruppi, il pannello Groups — arriva dai
    pezzi che i workout usano gia'. */
 const INTEGRATORI = 'Supplements';
-const VOCI_INT = { es: 'supplement', qta: 'how much', piu: '+  Add a supplement' };
+const VOCI_INT = { es: 'integratore', qta: 'quanto', piu: '+  Aggiungi un integratore' };
 
 function paintInt(box) {
   const sc = tstore.schede[INTEGRATORI] || { es: [], rec: '' };
   const aperta = scheda === INTEGRATORI;
-  const b = el('button', 'schbtn', aperta ? 'done' : 'edit');
+  const b = el('button', 'schbtn', aperta ? 'fatto' : 'modifica');
   b.type = 'button';
   b.dataset.scheda = INTEGRATORI;
-  const tab = tabScheda(INTEGRATORI, sc, b);
+  const tab = tabScheda('Integratori', sc, b);
   box.appendChild(aperta ? campiScheda(INTEGRATORI, sc, tab, true, VOCI_INT)
                          : righeScheda(tab, { es: sc.es, rec: '' }, true, INTEGRATORI));
 }
@@ -3172,7 +3176,7 @@ function paintD() {
   /* o la tabella dei pasti, o i campi per riempirla */
   if (!modifica()) {
     const tab = el('div', 'tab tab-d');
-    tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
+    tab.appendChild(tabRiga([{ t: 'Pasto' }, { t: 'Ora', cls: 'ora' }, { t: 'Cosa' }], 'capo'));
     for (const t of tuttiPasti()) {
       const i = r.findIndex(v => v.pasto === t.pasto);
       const ora = (i >= 0 ? r[i] : t).t.split('|')[0].trim();
@@ -3187,7 +3191,7 @@ function paintD() {
   } else {
     /* in modifica la stessa tabella: la colonna "What" e' la casella */
     const tab = el('div', 'tab tab-d tab-d-mod');
-    tab.appendChild(tabRiga([{ t: 'Meal' }, { t: 'Time', cls: 'ora' }, { t: 'What' }], 'capo'));
+    tab.appendChild(tabRiga([{ t: 'Pasto' }, { t: 'Ora', cls: 'ora' }, { t: 'Cosa' }], 'capo'));
     for (const t of tuttiPasti()) {
       const i = r.findIndex(v => v.pasto === t.pasto);
       const tappa = i >= 0 ? r[i] : t;
@@ -3202,8 +3206,8 @@ function paintD() {
       inp.maxLength = 120;
       inp.dataset.pasto = t.id;
       inp.value = tstore.dieta[t.id] || '';
-      inp.placeholder = 'What you eat';
-      inp.setAttribute('aria-label', (t.nome || t.pasto) + ': what you eat');
+      inp.placeholder = 'Cosa mangi';
+      inp.setAttribute('aria-label', (t.nome || t.pasto) + ': cosa mangi');
       c.appendChild(inp);
       riga.appendChild(c);
       tab.appendChild(riga);
@@ -3224,13 +3228,13 @@ function paintD() {
 /* Le info sono una scheda come gli integratori: stesso editor, stessi gruppi,
    niente recupero. Il nome e la migrazione stanno piu' su, vicino al resto del
    caricamento. */
-const VOCI_INFO = { es: 'what', qta: 'value', piu: '+  Add info' };
+const VOCI_INFO = { es: 'cosa', qta: 'valore', piu: '+  Aggiungi un\'info' };
 
 /* La scheda delle info: sempre visibile, anche vuota, col suo bottone. */
 function paintInfo(box) {
   const sc = tstore.schede[INFO] || { es: [], rec: '' };
   const aperta = scheda === INFO;
-  const b = el('button', 'schbtn', aperta ? 'done' : 'edit');
+  const b = el('button', 'schbtn', aperta ? 'fatto' : 'modifica');
   b.type = 'button';
   b.dataset.scheda = INFO;
   const tab = tabScheda(INFO, sc, b);
@@ -3365,11 +3369,11 @@ let lim = null;                   /* il limite che si sta scrivendo, o null */
 function apriLimite(id) {
   const x = id ? tstore.limiti.find(v => v.id === id) : null;
   lim = x ? { id: x.id } : { id: null };
-  $('limiteTit').textContent = x ? 'Info' : 'New info';
+  $('limiteTit').textContent = x ? 'Info' : 'Nuova info';
   $('lCosa').value = x ? x.cosa : '';
   $('lVal').value = x ? x.valore : '';
   $('lElimina').hidden = !x;
-  $('lElimina').textContent = 'Delete';
+  $('lElimina').textContent = 'Elimina';
   dlgLim.showModal();
   dlgLim.focus();                 /* niente tastiera addosso appena si apre */
 }
@@ -3468,12 +3472,12 @@ function disegnaGruppi() {
   chips.textContent = '';
   for (const v of vie) {
     const c = el('button', 'chip chipw' + (grp.via && stessaVia(v, grp.via) ? ' sel' : ''),
-                 v.join(' › ') || '(no name)');
+                 v.join(' › ') || '(senza nome)');
     c.type = 'button';
     c.dataset.gapri = JSON.stringify(v);
     chips.appendChild(c);
   }
-  const piu = el('button', 'chip chipw chipnuovo', '+ new');
+  const piu = el('button', 'chip chipw chipnuovo', '+ nuovo');
   piu.type = 'button';
   piu.dataset.gnuovo = '1';
   chips.appendChild(piu);
@@ -3489,13 +3493,13 @@ function disegnaGruppi() {
      uno che gli sta dentro */
   const sel = $('gDentro');
   sel.textContent = '';
-  const nessuno = el('option', null, 'top level');
+  const nessuno = el('option', null, 'nessun gruppo');
   nessuno.value = '';
   sel.appendChild(nessuno);
   for (const v of vie) {
     if (dentroVia(v, via)) continue;
     if (v.length >= 4) continue;                /* al massimo quattro livelli */
-    const o = el('option', null, 'in ' + v.join(' › '));
+    const o = el('option', null, 'dentro ' + v.join(' › '));
     o.value = JSON.stringify(v);
     sel.appendChild(o);
   }
@@ -3816,9 +3820,9 @@ function menuDalMenu(id, bottone) {
   if (!x) return;
   if (x.evento) { openEditor(id); return; }   /* un evento ha solo il cliente */
   apriTendina(bottone, [
-    { k: 'modifica', lab: 'Edit' },
-    { k: 'sposta',   lab: 'Move to a session' },
-    { k: 'elimina',  lab: 'Delete', rosso: true }
+    { k: 'modifica', lab: 'Modifica' },
+    { k: 'sposta',   lab: 'Sposta in una sessione' },
+    { k: 'elimina',  lab: 'Elimina', rosso: true }
   ], v => {
     if (v === 'modifica') openEditor(id);
     else if (v === 'sposta') apriSessioni(id, bottone);
@@ -3859,13 +3863,13 @@ let ed = null;                   /* { id, rank, cliente, giorno, gws }: lo stato
    nel campo Day, questi sono quelli che restano. */
 function giorniOltre() {
   const t0 = today();
-  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: 'In ' + n + ' days' }));
+  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: 'Fra ' + n + ' giorni' }));
 }
 
 function dayChoices(current) {
   const t0 = today();
-  const out = [{ k: '', lab: 'Not scheduled' }];
-  [['Today', 0], ['Tomorrow', 1], ['In 2 days', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[0] }));
+  const out = [{ k: '', lab: 'Senza data' }];
+  [['Oggi', 0], ['Domani', 1], ['Fra 2 giorni', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[0] }));
   /* e i cinque giorni lontani, di seguito agli altri: la finestra arriva a sette */
   for (const o of giorniOltre()) out.push(o);
   if (current && !out.some(o => o.k === current)) {
@@ -3894,7 +3898,7 @@ const dlgTend = (() => {
   if (!d) {
     d = el('dialog', 'tendmenu');
     d.id = 'tendMenu';
-    d.setAttribute('aria-label', 'Task options');
+    d.setAttribute('aria-label', 'Opzioni della task');
     const ul = el('ul', 'tendlist');
     ul.id = 'tendList';
     d.appendChild(ul);
@@ -3992,7 +3996,7 @@ dlgPick.addEventListener('cancel', () => { pickCb = null; });
 /* I clienti divisi come nel menu': prima le mie attivita', poi i clienti, ognuno
    sotto la sua intestazione. Una parte vuota non ha intestazione. */
 const vociCliente = () => {
-  const out = [{ k: '', lab: 'None' }];
+  const out = [{ k: '', lab: 'Nessuno' }];
   for (const rad of RADICI) {
     const l = CLIENTI.filter(c => !!c.mia === rad.mie);
     if (!l.length) continue;
@@ -4081,14 +4085,14 @@ function openEvento(eid) {
    titolo, la riga con giorno e ora, e la tendina del cliente. */
 function apriEditor(nuova) {
   const ev = !!ed.evento;
-  $('editorTit').textContent = ev ? ed.nome : nuova ? 'New task' : 'Edit task';
+  $('editorTit').textContent = ev ? ed.nome : nuova ? 'Nuova task' : 'Modifica la task';
   $('tEvento').hidden = !ev;
   $('tEvento').textContent = ev ? whenText(ed) : '';
   $('tCampiTask').hidden = ev;
   $('tCampiGiorno').hidden = ev;
   $('tNome').disabled = ev;       /* e' required: nascosto, non deve bloccare il form */
   $('tElimina').hidden = ev || nuova;
-  $('tElimina').textContent = 'Delete';
+  $('tElimina').textContent = 'Elimina';
   paintEditor();
   dlgEd.showModal();
   /* Il fuoco resta sul dialogo. Senza questa riga showModal lo mette sul primo
@@ -4108,7 +4112,7 @@ $('editorForm').addEventListener('click', ev => {
 
 $('tCliente').addEventListener('click', () => {
   if (!ed) return;
-  apriPicker('Client', vociCliente(), ed.cliente || '', v => {
+  apriPicker('Cliente', vociCliente(), ed.cliente || '', v => {
     ed.cliente = v || null;
     paintEditor();
   });
@@ -4129,7 +4133,7 @@ function scegliGiorno() {
 }
 
 function scegliSessione(k, ses) {
-  const voci = [{ k: '‹', lab: '‹ Day', back: true }, { tit: etichetta(dayChoices(k), k).toUpperCase() }]
+  const voci = [{ k: '‹', lab: '‹ Giorno', back: true }, { tit: etichetta(dayChoices(k), k).toUpperCase() }]
     .concat(ses.map(o => ({ k: String(o.g), lab: o.nome })));
   const sel = ed.giorno === k && ed.gws.length ? String(ed.gws[0]) : '';
   apriPicker(fmtDate.format(new Date(k + 'T00:00:00')), voci, sel, v => {
@@ -4206,8 +4210,8 @@ dlgEd.addEventListener('cancel', () => { ed = null; });
 /* L'editor e' un foglio che sale dal basso, con le righe strette: il nome e la
    descrizione senza etichetta, poi rank, cliente, giorno e sessione uno per
    riga. Si chiude anche toccando fuori, o tirandolo giu' col dito. */
-$('tNome').placeholder = 'Task name';
-$('tDesc').placeholder = 'Description (optional)';
+$('tNome').placeholder = 'Nome della task';
+$('tDesc').placeholder = 'Descrizione, se serve';
 $('tDesc').rows = 2;
 dlgEd.addEventListener('click', ev => {
   if (ev.target === dlgEd) { ed = null; dlgEd.close(); }
@@ -4243,7 +4247,7 @@ function mostraUndo(testo, torna) {
     b = el('div', 'undo');
     b.id = 'undo';
     b.appendChild(el('span', 'undot'));
-    const u = el('button', 'undob', 'Undo');
+    const u = el('button', 'undob', 'Annulla');
     u.type = 'button';
     u.addEventListener('click', () => { const f = undoTorna; nascondiUndo(); if (f) f(); });
     b.appendChild(u);
@@ -4363,7 +4367,7 @@ dlgPesca.addEventListener('click', ev => { if (ev.target === dlgPesca) dlgPesca.
     y0 = null;
   }, { passive: true });
 })();
-$('pescaNuova').textContent = '+ New task';
+$('pescaNuova').textContent = '+ Nuova task';
 
 /* ------------------------------------------------------ impostazioni ---- */
 
@@ -4371,18 +4375,18 @@ const dlgImp = $('impostazioni');
 
 function openImpostazioni() {
   $('sviluppo').open = false;        /* si riapre sempre chiusa */
-  $('tokenCopia').textContent = 'Copy';
-  $('chiaveCopia').textContent = 'Copy';
+  $('tokenCopia').textContent = 'Copia';
+  $('chiaveCopia').textContent = 'Copia';
   $('tokenInput').value = token;
   $('chiaveInput').value = chiave;
   const s = $('tokenStato');
   s.className = 'nota';
-  s.textContent = token ? 'Token set.' : 'No token: tasks can be read but not saved.';
+  s.textContent = token ? 'Chiave messa.' : 'Manca la chiave: si legge ma non si salva.';
   const c = $('chiaveStato');
   c.className = 'nota';
-  c.textContent = chiaveKo ? 'The last file would not open: key missing or wrong.'
-                : chiave   ? 'Key set.'
-                :            'No key: calendar and tasks travel in the clear.';
+  c.textContent = chiaveKo ? 'L\'ultimo file non si apre: chiave mancante o sbagliata.'
+                : chiave   ? 'Chiave messa.'
+                :            'Manca la chiave.';
   dlgImp.showModal();
 }
 
@@ -4418,10 +4422,10 @@ function copiaCampo(idInput, idBtn) {
     const inp = $(idInput);
     const b = $(idBtn);
     const v = inp.value.trim();
-    if (!v) { b.textContent = 'Empty'; return; }
+    if (!v) { b.textContent = 'Vuota'; return; }
     try {
       await navigator.clipboard.writeText(v);
-      b.textContent = 'Copied';
+      b.textContent = 'Copiata';
     } catch (e) {
       /* la via vecchia: il testo selezionato e il comando copia */
       inp.type = 'text';
@@ -4429,9 +4433,9 @@ function copiaCampo(idInput, idBtn) {
       inp.select();
       let ok = false;
       try { ok = document.execCommand('copy'); } catch (e2) { /* niente */ }
-      b.textContent = ok ? 'Copied' : 'Select & copy';
+      b.textContent = ok ? 'Copiata' : 'Copia a mano';
     }
-    setTimeout(() => { if (b.isConnected) b.textContent = 'Copy'; }, 2500);
+    setTimeout(() => { if (b.isConnected) b.textContent = 'Copia'; }, 2500);
   });
 }
 copiaCampo('tokenInput', 'tokenCopia');
@@ -4582,7 +4586,7 @@ function paintSalva() {
     b.hidden = !tstore.dirty;
     b.disabled = salvando;
     b.classList.toggle('err', !!salvaErr);
-    b.textContent = salvando ? 'Saving…' : salvaErr ? 'Save — ' + salvaErr : 'Save';
+    b.textContent = salvando ? 'Salvo…' : salvaErr ? 'Salva: ' + statoIt(salvaErr) : 'Salva';
   }
   /* e il Save dell'editor dei workout, se e' aperto */
   const a = wkApp();
@@ -4592,7 +4596,7 @@ function paintSalva() {
 function paintSync(msg, err) {
   if (msg !== undefined) { syncMsg = msg; syncErr = !!err; }
   const s = $('sync');
-  s.textContent = syncErr ? syncMsg : tstore.dirty ? 'unsaved changes' : syncMsg;
+  s.textContent = syncErr ? statoIt(syncMsg) : tstore.dirty ? 'cambi da salvare' : statoIt(syncMsg);
   s.classList.toggle('err', syncErr);
 }
 
@@ -4857,7 +4861,7 @@ const dlgSes = (() => {
   tt.appendChild(nodo('h2', 'chiusura-tit', 'sesTit'));
   tt.appendChild(nodo('p', 'chiusura-day', 'sesQuando'));
   head.appendChild(tt);
-  const f = nodo('button', 'chip sesfatto', 'sesFatto', 'Mark done');
+  const f = nodo('button', 'chip sesfatto', 'sesFatto', 'Segna come fatta');
   f.type = 'button';
   head.appendChild(f);
   box.appendChild(head);
@@ -4865,14 +4869,14 @@ const dlgSes = (() => {
   box.appendChild(nodo('p', 'sesinfo', 'sesInfo'));
 
   /* prima le task, ben visibili; la descrizione sta sotto, piccola */
-  box.appendChild(nodo('p', 'campo-lab seslab sestasks', 'sesFigliLab', 'Tasks'));
+  box.appendChild(nodo('p', 'campo-lab seslab sestasks', 'sesFigliLab', 'Task'));
   box.appendChild(nodo('ul', 'evs seslista', 'sesLista'));
-  box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Nothing here yet.'));
+  box.appendChild(nodo('p', 'nota', 'sesVuoto', 'Ancora niente.'));
 
   const az = nodo('div', 'sesaz', 'sesaz');
   const piu = nodo('button', 'btn', 'sesPiu', '+ Task');
   piu.type = 'button';
-  const sch = nodo('button', 'btn', 'sesScheda', 'Open the workout');
+  const sch = nodo('button', 'btn', 'sesScheda', 'Apri il workout');
   sch.type = 'button';
   az.appendChild(piu);
   az.appendChild(sch);
@@ -4880,8 +4884,8 @@ const dlgSes = (() => {
 
   /* la descrizione: testo fisso, piccolo. Si scrive solo col tasto Edit. */
   const nh = el('div', 'sesnota-head');
-  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Notes'));
-  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Edit');
+  nh.appendChild(nodo('span', 'sesnota-lab', 'sesNotaLab', 'Note'));
+  const ne = nodo('button', 'sesnota-edit', 'sesNotaEdit', 'Modifica');
   ne.type = 'button';
   nh.appendChild(ne);
   box.appendChild(nh);
@@ -4890,11 +4894,11 @@ const dlgSes = (() => {
   ta.rows = 4;
   ta.maxLength = 4000;
   ta.hidden = true;
-  ta.placeholder = 'What you do here, what you need. It shows in the day when there is room.';
+  ta.placeholder = 'Cosa fai qui, cosa ti serve';
   box.appendChild(ta);
 
   const btn = el('div', 'chiusura-btn');
-  const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Close');
+  const ok = nodo('button', 'btn btn-ok', 'sesChiudi', 'Chiudi');
   ok.type = 'button';
   btn.appendChild(ok);
   box.appendChild(btn);
@@ -4903,7 +4907,7 @@ const dlgSes = (() => {
   return d;
 })();
 let sesId = null;                 /* la sessione aperta */
-const NOMI_GIORNO = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const NOMI_GIORNO = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
 
 function logRoutine(testo) {
   const r = tstore.routine;
@@ -4924,7 +4928,7 @@ function paintSessione() {
 
   const fatto = !!c[t.id];
   const b = $('sesFatto');
-  b.textContent = fatto ? '\u2713 Done' : 'Mark done';
+  b.textContent = fatto ? '\u2713 Fatto' : 'Segna come fatta';
   b.classList.toggle('sel', fatto);
   b.disabled = ro;
 
@@ -4935,7 +4939,7 @@ function paintSessione() {
   /* la nota non si riscrive mentre la si sta scrivendo */
   if (document.activeElement !== $('sesNota')) $('sesNota').value = t.nota || '';
   const nt = $('sesNotaTesto');
-  nt.textContent = t.nota || 'No notes.';
+  nt.textContent = t.nota || 'Nessuna nota.';
   nt.classList.toggle('vuota', !t.nota);
   $('sesNotaEdit').hidden = ro;
   if (ro) paintNotaModo(false);
@@ -4950,7 +4954,7 @@ function paintSessione() {
   ul.hidden = !evs.length;
   const puo = t.gws != null && canSchedule(viewKey);
   $('sesVuoto').hidden = evs.length > 0;
-  $('sesVuoto').textContent = t.gws != null ? 'No tasks or events here yet.' : 'No events here.';
+  $('sesVuoto').textContent = t.gws != null ? 'Ancora niente task o impegni.' : 'Nessun impegno.';
   $('sesPiu').hidden = !puo;
   $('sesScheda').hidden = t.slot == null;
   /* senza "+ Task" e senza workout la fila dei bottoni resta vuota: si toglie */
@@ -4962,7 +4966,7 @@ function paintSessione() {
 function paintNotaModo(scrivi) {
   $('sesNota').hidden = !scrivi;
   $('sesNotaTesto').hidden = scrivi;
-  $('sesNotaEdit').textContent = scrivi ? 'Save' : 'Edit';
+  $('sesNotaEdit').textContent = scrivi ? 'Save' : 'Modifica';
 }
 $('sesNotaEdit').addEventListener('click', () => {
   if ($('sesNota').hidden) {
@@ -5116,7 +5120,7 @@ function paintVista() {
       f = document.createElement('iframe');
       f.id = 'settFrame';
       f.className = 'settframe';
-      f.title = 'Week';
+      f.title = 'Settimana';
       f.src = 'routine-week.html?solo=settimana';
       $('list').after(f);
     }
@@ -5170,7 +5174,7 @@ function dragInizia() {
   document.body.appendChild(g);
   drag.ghost = g;
   /* in fondo allo schermo: lasciata li', la task si elimina */
-  const c = el('div', 'cestino', 'Drop here to delete');
+  const c = el('div', 'cestino', 'Lascia qui per eliminare');
   document.body.appendChild(c);
   drag.cestino = c;
   if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* niente vibrazione */ } }

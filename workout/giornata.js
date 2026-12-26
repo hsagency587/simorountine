@@ -39,8 +39,8 @@ window.vaiWorkout = function (nome) {
   paintSchede = function (box, pi) {
     const nomi = allenamentiDi(pi).filter(n => pi.schede[n] && (pi.schede[n].es.length || pi.schede[n].rec)), solo = n => { mostra.solo = n; salvaMostra(); paintW(); };
     const apri = el('button', 'wkbar' + (mostra.sch ? ' open' : '')); apri.type = 'button'; apri.dataset.schroot = '1'; apri.setAttribute('aria-expanded', !!mostra.sch);
-    apri.appendChild(el('span', 'wkbar-nome', 'WORKOUTS')); apri.appendChild(el('span', 'wkbar-frec', '▾')); box.appendChild(apri); if (!mostra.sch) return;
-    if (!nomi.length) { box.appendChild(el('p', 'vuoto', 'The plan is still empty.')); return; }
+    apri.appendChild(el('span', 'wkbar-nome', 'WORKOUT')); apri.appendChild(el('span', 'wkbar-frec', '▾')); box.appendChild(apri); if (!mostra.sch) return;
+    if (!nomi.length) { box.appendChild(el('p', 'vuoto', 'Il piano è ancora vuoto.')); return; }
     const lista = el('div', 'schlista'), giorni = n => SETTIMANA.filter(g => workoutDelGiorno(pi, g).includes(n)).map(g => GIORNI2_IT[g]).join(' · '), tipo = n => TIPI.findIndex(t => t[1].test(n)); box.appendChild(lista);
     TIPI.forEach(([titolo], i) => {
       const l = nomi.filter(n => tipo(n) === i).sort((a, b) => a.localeCompare(b, 'it', { numeric: true })); if (!l.length) return;

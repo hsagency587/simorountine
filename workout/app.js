@@ -249,12 +249,12 @@ function disegnaW() {
     if (p.nomeFine && p.nome && kOggi === p.al && !pAnt) {
       /* il giorno dell'evento: TODAY e il nome, in grande */
       b.classList.add('evento');
-      b.appendChild(el('p', 'prepbanda-eti', 'TODAY'));
+      b.appendChild(el('p', 'prepbanda-eti', 'OGGI'));
       b.appendChild(el('p', 'prepbanda-evento', p.nome));
     } else {
-      b.appendChild(el('p', 'prepbanda-eti', 'PREPARATION' + (p.nome ? ' · ' + p.nome : '')));
+      b.appendChild(el('p', 'prepbanda-eti', 'PREPARAZIONE' + (p.nome ? ' · ' + p.nome : '')));
       b.appendChild(el('p', 'prepbanda-date', dataIt(p.dal) + ' → ' + dataIt(p.al) +
-        (pAnt ? '' : ' · ' + (manca === 0 ? 'last day' : manca === 1 ? '1 day left' : manca + ' days left'))));
+        (pAnt ? '' : ' · ' + (manca === 0 ? 'ultimo giorno' : manca === 1 ? 'manca 1 giorno' : 'mancano ' + manca + ' giorni'))));
     }
     pagina.appendChild(b);
   }
@@ -264,11 +264,11 @@ function disegnaW() {
   /* in anteprima: la barra per tornare indietro */
   if (pAnt) {
     const bar = el('div', 'antbar');
-    const ind = el('button', 'schbtn antindietro', '‹ Back');
+    const ind = el('button', 'schbtn antindietro', '‹ Indietro');
     ind.type = 'button';
     ind.dataset.antindietro = '1';
     bar.appendChild(ind);
-    bar.appendChild(el('span', 'antbar-eti', 'PREVIEW'));
+    bar.appendChild(el('span', 'antbar-eti', 'ANTEPRIMA'));
     box.appendChild(bar);
   }
 
@@ -279,9 +279,9 @@ function disegnaW() {
     if (pross) {
       const fra = giorniFra(kVero, pross.dal);
       const b = el('div', 'prossima');
-      const quando = fra === 1 ? 'Tomorrow' : 'On ' + GIORNI_IT[daChiave(pross.dal).getDay()];
-      const testo = el('p', 'prossima-testo', quando + ' starts ');
-      testo.appendChild(el('b', null, pross.nome || 'the preparation'));
+      const quando = fra === 1 ? 'Domani' : maiuIt(GIORNI_IT[daChiave(pross.dal).getDay()]);
+      const testo = el('p', 'prossima-testo', quando + ' comincia ');
+      testo.appendChild(el('b', null, pross.nome || 'la preparazione'));
       b.appendChild(testo);
       const ap = el('button', 'prossima-btn', 'Preview');
       ap.type = 'button';
@@ -323,7 +323,7 @@ function disegnaW() {
   box.appendChild(tab);
 
   paintMorning(box, oggi, kOggi);
-  paintOggi(box, oggi, kOggi, t0.getDay(), pAnt ? GIORNI_IT[t0.getDay()].toUpperCase() + ' ' + t0.getDate() + ' WORKOUTS' : 'TODAY WORKOUTS');
+  paintOggi(box, oggi, kOggi, t0.getDay(), pAnt ? 'WORKOUT DI ' + GIORNI_IT[t0.getDay()].toUpperCase() + ' ' + t0.getDate() : 'WORKOUT DI OGGI');
   paintSchede(dx, oggi);
 }
 
@@ -558,7 +558,7 @@ function paintOggi(box, pi, k, g, titolo) {
     if (eLista(nome)) {
       const scm = pi.schede[nome];
       if (!scm || !scm.es.length || listeDelGiorno(pi, k).some(l => l.chiave === nome)) continue;
-      if (!capo) { box.appendChild(el('p', 'grp', titolo || 'TODAY WORKOUTS')); capo = true; }
+      if (!capo) { box.appendChild(el('p', 'grp', titolo || 'WORKOUT DI OGGI')); capo = true; }
       const tm = tabScheda(nomeLista(pi, nome) || 'Every day', scm);
       tm.classList.add('tab-oggi');
       box.appendChild(righeScheda(tm, { es: scm.es, rec: '', tipi: scm.tipi }, pi.src, nome));
@@ -566,7 +566,7 @@ function paintOggi(box, pi, k, g, titolo) {
     }
     const sc = pi.schede[nome];
     if (!sc || (!sc.es.length && !sc.rec)) continue;
-    if (!capo) { box.appendChild(el('p', 'grp', titolo || 'TODAY WORKOUTS')); capo = true; }
+    if (!capo) { box.appendChild(el('p', 'grp', titolo || 'WORKOUT DI OGGI')); capo = true; }
     const t = tabScheda(nome, sc);
     t.classList.add('tab-oggi');
     box.appendChild(righeScheda(t, sc, pi.src, nome));
@@ -588,14 +588,14 @@ function paintSchede(box, pi) {
   if (!mostra.sch) return;
 
   if (!nomi.length) {
-    box.appendChild(el('p', 'vuoto', 'The plan is still empty.'));
+    box.appendChild(el('p', 'vuoto', 'Il piano è ancora vuoto.'));
     return;
   }
 
   const riga = el('div', 'chiprow');
   const sx = el('button', 'chipfrec', '‹');
   sx.type = 'button'; sx.dataset.chipscorri = '-1';
-  sx.setAttribute('aria-label', 'Scroll the workouts left');
+  sx.setAttribute('aria-label', 'Workout prima');
   const chips = el('div', 'chips chipsch');
   for (const nome of nomi) {
     const acceso = mostra.solo === nome;
@@ -607,7 +607,7 @@ function paintSchede(box, pi) {
   }
   const dx = el('button', 'chipfrec', '›');
   dx.type = 'button'; dx.dataset.chipscorri = '1';
-  dx.setAttribute('aria-label', 'Scroll the workouts right');
+  dx.setAttribute('aria-label', 'Workout dopo');
   riga.appendChild(sx); riga.appendChild(chips); riga.appendChild(dx);
   box.appendChild(riga);
   chips.scrollLeft = chipX;
@@ -769,7 +769,7 @@ function videoNodo(link) {
     w.appendChild(f);
     return w;
   }
-  const a = el('a', 'deslink', '▶  Open the video');
+  const a = el('a', 'deslink', '▶  Apri il video');
   a.href = v.src;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -812,7 +812,7 @@ function apriDesc(src, nome, i) {
   /* se i tempi sono tempi veri, accanto c'e' il tasto del timer */
   tPiano = pianoTimer(sc, sc.es[i]);
   $('tAvvia').hidden = !tPiano;
-  if (tPiano) $('tAvviaTxt').textContent = tPiano.sequenza ? 'Start sequence' : 'Start';
+  if (tPiano) $('tAvviaTxt').textContent = tPiano.sequenza ? 'Avvia la sequenza' : 'Avvia';
   $('descQtaRiga').hidden = !quanto.length && !tPiano;
   /* i link video scritti nel testo salgono nello slot, dopo i video caricati */
   testoDesc($('descTesto'), r[3], true);
@@ -828,7 +828,7 @@ function apriDesc(src, nome, i) {
   paintVNav();
   /* con piu' video, un avviso leggero sopra il primo: sparisce al tocco */
   $('vAvviso').hidden = vLista.length < 2;
-  $('vAvviso').textContent = vLista.length + ' videos: the arrows are below';
+  $('vAvviso').textContent = vLista.length + ' video: le frecce sono sotto';
   mostraElemento(vLista[0] || null);
 }
 
@@ -879,7 +879,7 @@ function mostraElemento(x) {
     slot.appendChild(f);
     return;
   }
-  const a = el('a', 'vlink', '▶  Open the video');
+  const a = el('a', 'vlink', '▶  Apri il video');
   try { a.appendChild(el('span', 'vlink-host', new URL(x.src).hostname.replace(/^www\./, ''))); } catch (e) {}
   a.href = x.src; a.target = '_blank'; a.rel = 'noopener noreferrer';
   slot.appendChild(a);
@@ -947,12 +947,13 @@ const T_SOLI = new RegExp('^\\s*' + T_UNO + '(?:\\s*\\+\\s*' + T_UNO + ')*\\s*$'
 const T_PAUSA_PIU = 10;
 const secondiDi = m => m[1] ? +m[1] : +m[2] * 60 + (+m[3] || 0);
 const tempiIn = t => [...String(t || '').matchAll(T_RE)].map(secondiDi).filter(x => x > 0);
+const maiuIt = t => t.charAt(0).toUpperCase() + t.slice(1);
 const giriIn = t => { const m = String(t).match(/(?:^|\s)[x×]\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:giri|round|rounds)\b/i); return m ? +(m[1] || m[2]) : 0; };
 
 /* Il tipo di un gruppo detto per il Sifu, sotto il nome dell'esercizio. */
 const detto = t => t.t === 'tabata'
-  ? 'Tabata ' + t.l + '" work / ' + t.r + '" rest · ' + (t.g ? t.g + (t.g === 1 ? ' round' : ' rounds') : 'open rounds')
-  : 'EMOM · ' + (t.m ? t.m + ' minutes' : 'open minutes');
+  ? 'Tabata ' + t.l + '" lavoro / ' + t.r + '" recupero · ' + (t.g ? t.g + (t.g === 1 ? ' giro' : ' giri') : 'giri liberi')
+  : 'EMOM · ' + (t.m ? t.m + ' minuti' : 'minuti liberi');
 
 /* Il piano del timer per una riga della scheda, o null se non ci sono tempi.
    `fase(i)` dice la fase numero i: { pausa, sec, nome, info }, o null alla fine.
@@ -1004,8 +1005,8 @@ function pianoTimer(sc, r) {
     if (!turno.length) return null;
     return { sequenza: es.length > 1, fase: i => {
       if (min && i >= min) return null;
-      const poi = es.length > 1 && !(min && i + 1 >= min) ? '  ·  next: ' + turno[(i + 1) % turno.length] : '';
-      return { sec: 60, nome: turno[i % turno.length], info: 'Minute ' + (i + 1) + (min ? ' of ' + min : '') + poi };
+      const poi = es.length > 1 && !(min && i + 1 >= min) ? '  ·  poi: ' + turno[(i + 1) % turno.length] : '';
+      return { sec: 60, nome: turno[i % turno.length], info: 'Minuto ' + (i + 1) + (min ? ' di ' + min : '') + poi };
     } };
   }
 
@@ -1138,7 +1139,7 @@ function tmrDisegna() {
   const ms = tmr.fermo ? tmr.resto : tmr.fine - Date.now();
   box.classList.toggle('pausa', !!f.pausa);
   box.classList.toggle('fermo', tmr.fermo);
-  $('tmrFase').textContent = f.fine ? 'Done' : tmr.fermo ? 'Paused' : f.pausa ? 'Rest' : 'Go';
+  $('tmrFase').textContent = f.fine ? 'Finito' : tmr.fermo ? 'In pausa' : f.pausa ? 'Recupero' : 'Via';
   $('tmrNome').textContent = f.nome || '';
   $('tmrTempo').textContent = mmss(Math.max(0, Math.ceil(ms / 1000)));
   $('tmrInfo').textContent = f.info || '';
@@ -1177,9 +1178,9 @@ function tmrAvvia(piano) {
   if (!v.paused) v.pause();
   tmr.piano = piano;
   tmr.fermo = false;
-  $('tmrPausa').textContent = 'Pause';
+  $('tmrPausa').textContent = 'Pausa';
   $('tmrPausa').hidden = false;
-  tmrStopBtn('Stop', true);
+  tmrStopBtn('Ferma', true);
   $('tmr').hidden = false;
   tmrEntra(0, Date.now());
   tmr.tic = setInterval(tmrTic, 200);
@@ -1191,7 +1192,7 @@ function tmrFine() {
   tmr.f = { fine: true, sec: 0, nome: tmr.f ? tmr.f.nome : '', info: '' };
   tmr.fermo = true; tmr.resto = 0;
   $('tmrPausa').hidden = true;
-  tmrStopBtn('Close', false);
+  tmrStopBtn('Chiudi', false);
   tmrDisegna();
   $('tmr').classList.remove('fermo');
   if (tmr.lock) tmr.lock.release().catch(() => {});
@@ -1221,13 +1222,13 @@ $('tmrStop').addEventListener('click', () => {
   b.dataset.sicuro = '1';
   b.textContent = 'Really stop?';
   b.classList.add('sicuro');
-  setTimeout(() => { if (b.dataset.sicuro && !$('tmr').hidden) tmrStopBtn('Stop', true); }, 4000);
+  setTimeout(() => { if (b.dataset.sicuro && !$('tmr').hidden) tmrStopBtn('Ferma', true); }, 4000);
 });
 function tmrPausa() {
   if (!tmr.f || tmr.f.fine) return;
   if (tmr.fermo) { tmr.fine = Date.now() + tmr.resto; tmr.fermo = false; }
   else { tmr.resto = Math.max(0, tmr.fine - Date.now()); tmr.fermo = true; }
-  $('tmrPausa').textContent = tmr.fermo ? 'Resume' : 'Pause';
+  $('tmrPausa').textContent = tmr.fermo ? 'Riprendi' : 'Pausa';
   tmrDisegna();
 }
 $('tmrPausa').addEventListener('click', () => {
@@ -1518,17 +1519,17 @@ async function mostraVideo(nome, scrivibile) {
   /* senza video lo slot non si vede */
   slot.hidden = !nome;
   v.hidden = true;
-  if (!nome) { st.textContent = 'No video'; return; }
-  st.textContent = 'Loading the video…';
+  if (!nome) { st.textContent = 'Nessun video'; return; }
+  st.textContent = 'Carico il video…';
   let blob = await vGet(nome);
   if (!blob && vMostrato === nome) {
-    st.textContent = 'Downloading the video…';
+    st.textContent = 'Scarico il video…';
     blob = await prendiVideo(nome);
   }
   if (vMostrato !== nome) return;            /* nel frattempo si e' chiuso o cambiato */
   if (!blob) {
-    st.textContent = navigator.onLine ? 'The video is not online yet: try again in a few minutes'
-                                      : 'The video is not on this phone yet: it needs internet once';
+    st.textContent = navigator.onLine ? 'Il video non è ancora online: riprova fra qualche minuto'
+                                      : 'Il video non è ancora su questo telefono: serve internet una volta';
     return;
   }
   vURL = URL.createObjectURL(blob);

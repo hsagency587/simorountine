@@ -72,6 +72,9 @@
     mano.set('arrivato' + n, { n: n, fai: () => { Object.assign(tstore, unisci(era.t, soloT(tstore), ora.t)); if (ug(tstore.wk, era.wk)) tstore.wk = copia(ora.wk); if (ug(tstore.wkPub, era.wp)) tstore.wkPub = copia(ora.wp); } });
     const v = [...mano.keys()].filter(x => /^arrivato\d/.test(x)); if (v.length > 8) mano.delete(v[0]);
   }
+  /* le spunte online lette oggi: prima, una task di ieri non si puo' dire saltata (l'avrai spuntata sull'altro apparecchio) */
+  let letteIl = ''; window.spunteDaLeggere = () => !manca() && letteIl !== oggiK();
+  const lette = () => { if (letteIl === oggiK()) return; letteIl = oggiK(); tutto(); };
   let mando = null;                /* quello che parte: diventa la versione in comune se arriva */
   async function unisciTask(attesa) {
     let x = await leggi('tasks.json'); for (let i = 1; attesa && x && x.sha !== attesa && tstore.known.includes(x.sha) && i < 5; i++) { await new Promise(ok => setTimeout(ok, 600 * i)); x = await leggi('tasks.json'); }
@@ -161,7 +164,7 @@
           const x = await leggi('gw.json'); if (x && x.sha !== stato.sha && !passata(x.sha)) {
             /* prima si apre quello online, poi si guarda cosa c'e' qui: le lettere scritte in quell'attimo non si perdono */
             const l = await x.apri(); applica(unisci(conPiani(copia(base.g) || {}), conPiani(copia(gw())), conPiani(l))); segnaSha(x.sha); tutto(); }
-          d = copia(gw()); prima = JSON.stringify(d);
+          lette(); d = copia(gw()); prima = JSON.stringify(d);
           try { segnaSha(await scrivi('gw.json', d, stato.sha)); break; }
           catch (e) { if ((e.stato !== 409 && e.stato !== 422) || giro > 2) throw e; await new Promise(ok => setTimeout(ok, 500 * (giro + 1))); }
         }
@@ -230,6 +233,7 @@
         if (mettiProgramma()) tutto();
         if (correggiRoll()) tutto();
         if (mettiDieta()) tutto();
+        if (!stato.dirty || (x && x.sha === stato.sha)) lette();      /* con cose da salvare le legge il salvataggio, che unisce le due */
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
       finally { partito = null; }
