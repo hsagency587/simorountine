@@ -2245,7 +2245,7 @@ function tidyTasks() {
       if (fattaDaPoco(x)) return true;
       const k = dayKey(new Date(x.fatta));
       if (!archivio[k]) archivio[k] = [];
-      archivio[k].push({ nome: x.nome, rank: x.rank, gws: null });
+      archivio[k].push(Object.assign({ id: x.id, nome: x.nome, rank: x.rank, gws: null }, x.cliente ? { cliente: x.cliente } : {}));
       changed = true;
       return false;
     }
@@ -2253,7 +2253,7 @@ function tidyTasks() {
     if (taskFatta(x, dayChecks(x.giorno))) {
       if (win.indexOf(x.giorno) >= 0) return true;
       if (!archivio[x.giorno]) archivio[x.giorno] = [];
-      archivio[x.giorno].push({ nome: x.nome, rank: x.rank, gws: x.gws });
+      archivio[x.giorno].push(Object.assign({ id: x.id, nome: x.nome, rank: x.rank, gws: x.gws }, x.cliente ? { cliente: x.cliente } : {}));
       changed = true;
       return false;
     }

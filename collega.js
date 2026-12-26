@@ -40,12 +40,19 @@
 
   /* ---- telefono e PC insieme ----
      Se online c'e' una versione che qui non si e' ancora vista, si uniscono le due: vale chi ha cambiato quella cosa
-     rispetto all'ultima versione in comune; se l'hanno cambiata tutti e due, vale questo apparecchio. */
+     rispetto all'ultima versione in comune; se l'hanno cambiata tutti e due, vale questo apparecchio. I testi scritti a mano nella
+     Weekly Review (TESTI) invece restano tutti e due, uno sotto l'altro: quello che ho scritto non si perde. */
   const BASE_KEY = 'gwork-base-v1', base = readStore(BASE_KEY), copia = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const ug = (a, b) => JSON.stringify(a) === JSON.stringify(b), ogg = x => !!x && typeof x === 'object' && !Array.isArray(x), conId = l => Array.isArray(l) && l.every(x => x && typeof x.id === 'string');
-  function unisci(b, io, loro) {
+  const TESTI = new Set(['pareri', 'pareriS', 'visT', 'probT', 'proc']);
+  function insieme(b, io, loro) {
+    if (io.includes(loro)) return io; if (loro.includes(io)) return loro; b = b || '';
+    return io + '\n' + (b && io.startsWith(b) && loro.startsWith(b) ? loro.slice(b.length) : loro).trim();
+  }
+  function unisci(b, io, loro, testo) {
     if (ug(io, loro) || ug(loro, b)) return io; if (ug(io, b)) return loro;
-    if (ogg(io) && ogg(loro)) { const o = {}; for (const k of new Set(Object.keys(io).concat(Object.keys(loro)))) { const v = unisci(ogg(b) ? b[k] : undefined, io[k], loro[k]); if (v !== undefined) o[k] = v; } return o; }
+    if (testo && !ogg(io) && !ogg(loro)) return io && loro ? insieme(b, io, loro) : io || loro;
+    if (ogg(io) && ogg(loro)) { const o = {}; for (const k of new Set(Object.keys(io).concat(Object.keys(loro)))) { const v = unisci(ogg(b) ? b[k] : undefined, io[k], loro[k], testo || TESTI.has(k)); if (v !== undefined) o[k] = v; } return o; }
     if (conId(io) && conId(loro) && io.length + loro.length) {
       const m = l => new Map((conId(l) ? l : []).map(x => [x.id, x])), B = m(b), I = m(io), L = m(loro), out = [];
       for (const id of new Set([...I.keys(), ...L.keys()])) { const v = unisci(B.get(id), I.get(id), L.get(id)); if (v !== undefined) out.push(v); }
@@ -53,15 +60,25 @@
     }
     return io;
   }
+  /* il piano di un cliente si riconosce dal report in cui finisce: cosi' le task scritte sul PC e la visibilita' scritta sul telefono
+     finiscono nello stesso piano, e non ne vince uno solo. I piani fatti prima della r127 non hanno ancora l'id */
+  const conPiani = d => { for (const l of Object.values((d && d.pv && d.pv.piani) || {})) { const visti = new Set(l.map(p => p.id).filter(Boolean)); for (const p of l) if (!p.id) { let id = 'p' + finePiano(p.dal); while (visti.has(id)) id += 'b'; visti.add(id); p.id = id; } } return d; };
   const segnaBase = (n, d) => { base[n] = copia(d); if (n === 't') base.wk = copia(tstore.wkPub); try { localStorage.setItem(BASE_KEY, JSON.stringify(base)); } catch (e) { /* solo in memoria */ } };
   const T = ['tasks', 'dieta', 'limiti', 'schede', 'routine', 'clienti'], soloT = d => { const o = {}; for (const k of T) if (d[k] != null) o[k] = d[k]; return copia(o); };
+  /* quello che arriva dall'altro apparecchio resta, anche se poi qui si annulla una cosa fatta prima che arrivasse */
+  const statoT = () => ({ t: soloT(tstore), wk: copia(tstore.wk), wp: copia(tstore.wkPub) });
+  function arrivato(era) {
+    const ora = statoT(), n = ++manoN; if (ug(era, ora)) return;
+    mano.set('arrivato' + n, { n: n, fai: () => { Object.assign(tstore, unisci(era.t, soloT(tstore), ora.t)); if (ug(tstore.wk, era.wk)) tstore.wk = copia(ora.wk); if (ug(tstore.wkPub, era.wp)) tstore.wkPub = copia(ora.wp); } });
+    const v = [...mano.keys()].filter(x => /^arrivato\d/.test(x)); if (v.length > 8) mano.delete(v[0]);
+  }
   let mando = null;                /* quello che parte: diventa la versione in comune se arriva */
   async function unisciTask(attesa) {
     let x = await leggi('tasks.json'); for (let i = 1; attesa && x && x.sha !== attesa && tstore.known.includes(x.sha) && i < 5; i++) { await new Promise(ok => setTimeout(ok, 600 * i)); x = await leggi('tasks.json'); }
     if (!x || x.sha === tstore.sha || tstore.known.includes(x.sha)) return;
     const d = await x.apri(), u = unisci(base.t || {}, soloT(tstore), soloT({ tasks: (d.tasks || []).map(validTask).filter(Boolean), dieta: validDieta(d.dieta), limiti: validLimiti(d.limiti), schede: schedeDieta(d), routine: validRoutine(d.routine), clienti: validClienti(d.clienti) }));
-    const wl = WK.valida(wkDi(d)); if (!ug(wl, tstore.wkPub) && (!base.wk || ug(tstore.wkPub, base.wk))) { if (!wkDaPubblicare()) tstore.wk = copia(wl); tstore.wkPub = wl; }
-    Object.assign(tstore, u); if (u.clienti) applicaClienti(u.clienti); rememberSha(x.sha); settimanaCambiata(); prCache = {}; saveLocal(); tutto(); mando = soloT(tstore);
+    const era = statoT(), wl = WK.valida(wkDi(d)); if (!ug(wl, tstore.wkPub) && (!base.wk || ug(tstore.wkPub, base.wk))) { if (!wkDaPubblicare()) tstore.wk = copia(wl); tstore.wkPub = wl; }
+    Object.assign(tstore, u); if (u.clienti) applicaClienti(u.clienti); rememberSha(x.sha); arrivato(era); settimanaCambiata(); prCache = {}; saveLocal(); tutto(); mando = soloT(tstore);
   }
   window.unisciOnline = unisciTask;   /* la chiama pushTasks, se nel frattempo ha scritto l'altro apparecchio */
 
@@ -141,7 +158,9 @@
       if (stato.dirty) {
         let d, prima;
         for (let giro = 0; ; giro++) {
-          const x = await leggi('gw.json'); if (x && x.sha !== stato.sha && !passata(x.sha)) { applica(unisci(base.g || {}, copia(gw()), await x.apri())); segnaSha(x.sha); tutto(); }
+          const x = await leggi('gw.json'); if (x && x.sha !== stato.sha && !passata(x.sha)) {
+            /* prima si apre quello online, poi si guarda cosa c'e' qui: le lettere scritte in quell'attimo non si perdono */
+            const l = await x.apri(); applica(unisci(conPiani(copia(base.g) || {}), conPiani(copia(gw())), conPiani(l))); segnaSha(x.sha); tutto(); }
           d = copia(gw()); prima = JSON.stringify(d);
           try { segnaSha(await scrivi('gw.json', d, stato.sha)); break; }
           catch (e) { if ((e.stato !== 409 && e.stato !== 422) || giro > 2) throw e; await new Promise(ok => setTimeout(ok, 500 * (giro + 1))); }
@@ -194,7 +213,7 @@
     if (manca()) { segna(manca()); return; }
     return (partito = (async () => {
       try {
-        lettoOnline = false; await pullTasks();
+        lettoOnline = false; const era = statoT(); await pullTasks(); if (lettoOnline && !tstore.dirty) arrivato(era);
         if (lettoOnline && !tstore.dirty) segnaBase('t', soloT(tstore));
         if (!lettoOnline) { if (chiaveKo) throw new DOMException('', 'OperationError'); if (syncErr) throw Object.assign(new Error('x'), { stato: 401 }); return; }
         const x = await leggi('gw.json');

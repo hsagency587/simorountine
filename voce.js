@@ -56,7 +56,7 @@ Azioni
 - storia: un racconto da salvare. nome = titolo breve, testo = tutto quello che ha detto, senza riassumere.
 - dieta: nome fra colazione, pranzo, cena, snack-mattina, snack-pomeriggio, e testo = cosa mangia. giorno solo se lo dice.
 - workout: cambi alle schede, ai giorni di allenamento o alle preparazioni. In testo un comando solo, scritto in uno di questi modi: "Cambia Towel curl in 5' nella Fascia 1", "Aggiungi Plank 3x1' alla Fascia 2", "Togli Squat dalla Fascia 1", "Crea un workout Gambe con squat 3x10 e affondi 3x12", "Elimina il workout Gambe", "Rinomina il workout Gambe in Forza", "Lunedì e giovedì metti Gambe come primo workout", "Crea una preparazione gara dal 10 gennaio al 20 febbraio", "Crea una preparazione gara per 6 settimane", "Elimina la preparazione gara". Più comandi, più azioni.
-- cliente_nuovo: nome. cliente_togli: id. cliente_piano: id, in testo l'obiettivo se lo dice, e una task_nuova per ogni cosa da fare nelle prossime due settimane, con lo stesso cliente: l'app la mette nel suo programma. In elenco le cose da fare solo se non hanno né giorno né importanza: diventano task nella pool. cliente_cambia: id e quello che cambia: nome, oppure testo "attivo", "non attivo", "report fatto" o "problema: …".
+- cliente_nuovo: nome. cliente_togli: id. cliente_piano: id, in testo l'obiettivo se lo dice, e una task_nuova per ogni cosa da fare nelle prossime due settimane, con lo stesso cliente: l'app la mette nel suo programma. In elenco le cose da fare solo se non hanno né giorno né importanza: diventano task nella pool. Se "posto" ha "solo_task", la FRASE è l'elenco delle cose da fare per quel cliente: una task_nuova per ognuna, con quel cliente, e nient'altro, anche se comincia con un verbo come "cambia" o "sposta"; se va a capo, ogni riga è una task. cliente_cambia: id e quello che cambia: nome, oppure testo "attivo", "non attivo", "check visibilità fatto", "visibilità: …" con la situazione della visibilità che racconta, o "problema: …".
 - task_pool: la task torna nella pool, senza giorno. task_riapri: una task fatta torna da fare. task_fatta vale anche per una task della pool.
 - spunta e spunta_togli: giorno e punto; per una riga sola di quel punto, la riga in nome.
 - red_line_nuova: testo. red_line_cambia: quella di adesso in nome, la nuova in testo. red_line_togli: quella di adesso in nome.
@@ -77,7 +77,7 @@ Azioni
   }
   function contesto(ctx) {
     const o = oggiK(), d = new Date(), cl = id => { const c = CLIENTI.find(x => x.id === id); return c ? c.nome : ''; }, w = tstore.wk, qui = { tipo: ctx.tipo };
-    if (ctx.k) qui.giorno = ctx.k; if (ctx.id) qui[ctx.tipo === 'piano' ? 'cliente' : 'punto'] = ctx.id; if (ctx.tipo === 'domani') qui.giorno = kPiu(o, 1); if (ctx.tipo === 'storia') { delete qui.punto; qui.storia = ctx.id; } if (ctx.base) qui.routine_fissa = true;
+    if (ctx.k) qui.giorno = ctx.k; if (ctx.id) qui[ctx.tipo === 'piano' ? 'cliente' : 'punto'] = ctx.id; if (ctx.tipo === 'domani') qui.giorno = kPiu(o, 1); if (ctx.tipo === 'storia') { delete qui.punto; qui.storia = ctx.id; } if (ctx.base) qui.routine_fissa = true; if (ctx.solo) qui.solo_task = true;
     return { adesso: { giorno: o, nome: lungo(o), ora: ORA(d.getHours() * 60 + d.getMinutes()) }, posto: qui, giorni: [-1].concat(giorniAv().map((_, n) => n)).map(n => giornata(kPiu(o, n))),
       giorni_dopo: [15, 16, 17, 18, 19, 20, 21].map(n => kPiu(o, n) + ' ' + lungo(kPiu(o, n))),
       pool: tstore.tasks.filter(x => !x.giorno && !x.evento).map(x => Object.assign({ id: x.id, nome: x.nome, importanza: x.rank }, x.cliente ? { cliente: cl(x.cliente) } : {})),
@@ -124,7 +124,7 @@ Azioni
     const dove = (a, metti) => { if (t && lavoro(t)) { a.txt += ' → ' + nomeTappa(t) + ', ' + quandoP(k); a.fai = () => metti(puntoDi(k, x.punto)); } else { a.sel = null; a.txt += ' → ' + quandoP(k) + ', in quale punto?'; a.scelte = routineFor(k).filter(lavoro).map(y => [nomeTappa(y), y.id]); a.fai = () => metti(puntoDi(k, a.sel)); } return a; };
     const tk = /^task_(?!nuova)/.test(x.tipo) ? trova(x.id) : null; if (/^task_(?!nuova)/.test(x.tipo) && !tk) return ko('Non trovo la task' + (nome ? ' «' + nome + '»' : ''));
     const ev = /^appuntamento_(?!nuovo)/.test(x.tipo) ? PV.eventi.find(e => e.id === x.id) : null; if (/^appuntamento_(?!nuovo)/.test(x.tipo) && !ev) return ko('Non trovo l\'appuntamento' + (nome ? ' «' + nome + '»' : ''));
-    const cl = x.cliente ? CLIENTI.find(c => c.id === x.cliente) : null;
+    const cl = CLIENTI.find(c => c.id === (x.cliente || (ctx.solo && x.tipo === 'task_nuova' ? ctx.id : ''))) || null;
     switch (x.tipo) {
       case 'task_nuova': {
         if (!nome) return ko('Task senza nome'); if (k && !canSchedule(k)) return fuori(nome, k);
@@ -154,7 +154,7 @@ Azioni
       case 'pasto_togli': { const y = migliore(tstore.dieta.altri || [], q => q.nome, nome); return y ? { txt: 'Dieta: tolgo ' + y.nome, dieta: true, fai: () => FAI.pastoVia(y.id) } : ko('Fra i pasti aggiunti non trovo «' + nome + '»'); }
       case 'aspetto': { if (/tema/i.test(nome)) { const si = /chiar/i.test(testo); return { txt: 'Tema ' + (si ? 'chiaro' : 'scuro'), fai: () => FAI.tema(si) }; } const y = TINTE.find(q => uguale(q[0], testo)) || migliore(TINTE, q => q[0], testo); return y ? { txt: 'Colore dei dettagli: ' + y[0].toLowerCase(), fai: () => FAI.tinta(y[1]) } : ko('Quale colore?'); }
       case 'cliente_cambia': { const y = CLIENTI.find(q => q.id === (x.id || (cl && cl.id))); if (!y) return ko('Quale cliente?'); if (nome && !uguale(nome, y.nome)) return { txt: 'Cliente ' + y.nome + ' → ' + maiu(nome), fai: () => FAI.cliente(y.id, { nome: nome }) };
-        if (/^report/i.test(testo)) return { txt: y.nome + ': report visibilità fatto', fai: () => { apriPiano(y.id).vis = true; } }; if (/^problema/i.test(testo)) { const v = testo.replace(/^problema[\s:]*/i, ''); return { txt: y.nome + ': problema' + (v ? ', ' + v : ''), fai: () => { const p = apriPiano(y.id); p.prob = true; if (v) p.probT = v; } }; }
+        if (/^(?:report|check|visibilit)/i.test(testo)) { const v = testo.replace(/^(?:report|check)?\s*(?:di\s+)?(?:visibilit[àa])?\s*(?:fatto)?\s*:?\s*/i, ''); return { txt: y.nome + (v ? ', visibilità: ' + v : ': check visibilità fatto'), fai: () => mettiVis(y.id, v) }; } if (/^problema/i.test(testo)) { const v = testo.replace(/^problema[\s:]*/i, ''); return { txt: y.nome + ': problema' + (v ? ', ' + v : ''), fai: () => { const p = apriPiano(y.id); p.prob = true; if (v) p.probT = v; } }; }
         const si = !/non|dis/i.test(testo); return testo ? { txt: y.nome + (si ? ': attivo' : ': non attivo'), fai: () => FAI.cliente(y.id, { attivo: si }) } : ko(y.nome + ': cosa cambio?'); }
       case 'task_togli': return { txt: 'Elimino la task: ' + tk.nome, fai: () => { const y = trova(tk.id); if (y) { togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); } } };
       case 'punto_cambia': return serve(nome || 'Punto', () => {
