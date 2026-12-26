@@ -1325,7 +1325,7 @@ function apriAltri(o, f) {
   };
   dis(); dlgV.showModal();
 }
-for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (stb) tutto(); });
+for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (stb || revCli) tutto(); });
 /* i clienti all'attivo: PV.spenti tiene quelli che non lo sono, cosi' un cliente nuovo e' attivo da solo */
 const attivo = x => !x.mia && !PV.spenti[x.id];
 const dlgA = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'attivi'; document.body.appendChild(d); d.addEventListener('close', () => tutto()); return d; })();
@@ -1357,20 +1357,21 @@ function cosaFatta(x) {
 }
 /* una cosa del piano la cui task e' stata cancellata non c'e' piu' */
 const viva = x => !x.task || !!taskDi(x) || cosaFatta(x);
-/* le task di un cliente, da consultare: quelle che ci sono adesso, dovunque siano nate, e quelle spuntate dall'ultimo report
-   (o dal primo giorno della review, se viene prima). `sett` = spuntata nella settimana della review */
+/* il nome e il giorno di adesso: la task si cambia anche dalla pagina Task */
+const nomeCosa = x => { const t = taskDi(x); if (t) return t.nome; const k = x.task && archiviata(x), y = k && archivio[k].find(z => z.id === x.task); return (y && y.nome) || x.t; };
+const quandoCosa = x => { const t = taskDi(x); return t ? (fattaMenu(t) ? dayKey(new Date(t.fatta)) : t.giorno || null) : (cosaFatta(x) && archiviata(x)) || null; };
+/* passata a un altro cliente, o cancellata: non e' piu' fra le sue */
+const coseVive = (p, cid) => (p ? p.cose : []).filter(x => viva(x) && (!taskDi(x) || taskDi(x).cliente === cid));
+/* le task scritte qui per il cliente, fino al prossimo report. Quelle create altrove restano fuori: sono roba in piu'.
+   `sett` = spuntata nella settimana della review */
 function taskCliente(cid) {
-  const g0 = giorniRev()[0], da = [g0, kPiu(finePiano(oggiK()), -14)].sort()[0], v = [], ids = new Set(), p = pianoOra(cid);
-  const metti = (id, nome, k, on, cosa) => { if (id) ids.add(id); v.push({ nome: nome, k: k, on: on, sett: on && !!k && k >= g0 && k <= revD(), cosa: cosa }); };
-  for (const x of tstore.tasks) if (!x.evento && x.cliente === cid) { const f = fattaMenu(x); metti(x.id, x.nome, f ? dayKey(new Date(x.fatta)) : x.giorno || null, f || (!!x.giorno && taskFatta(x, dayChecks(x.giorno)))); }
-  for (const k of Object.keys(archivio)) if (k >= da) for (const y of archivio[k]) if (y.cliente === cid && !(y.id && ids.has(y.id))) metti(y.id, y.nome, k, true);
-  for (const x of p ? p.cose : []) if (!(x.task && ids.has(x.task)) && viva(x)) { const on = cosaFatta(x); metti(x.task, x.t, on ? archiviata(x) || null : null, on, x); }
+  const g0 = giorniRev()[0], v = coseVive(pianoOra(cid), cid).map(x => { const on = cosaFatta(x), k = quandoCosa(x); return { nome: nomeCosa(x), k: k, on: on, sett: on && !!k && k >= g0 && k <= revD(), cosa: x }; });
   return v.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (a.k || '9') < (b.k || '9') ? -1 : (a.k || '9') > (b.k || '9') ? 1 : i - j).map(x => x[0]);
 }
 function testoReport(cl) {
-  const p = pianoPrima(cl.id), o = pianoOra(cl.id) || { cose: [] }, r = [cl.nome], punti = l => l.map(x => '- ' + x.t);
+  const p = pianoPrima(cl.id), o = pianoOra(cl.id) || { cose: [] }, r = [cl.nome], punti = l => l.map(x => '- ' + nomeCosa(x));
   if (p) { const si = p.cose.filter(cosaFatta), no = p.cose.filter(x => !cosaFatta(x)); r.push('', 'Ultime due settimane' + (p.ob ? ': ' + p.ob : '')); if (si.length) r.push('Fatto:', ...punti(si)); if (no.length) r.push('Non fatto:', ...punti(no)); }
-  const v = o.cose.filter(viva); if (o.ob || v.length) r.push('', 'Prossime due settimane' + (o.ob ? ': ' + o.ob : ''), ...punti(v));
+  const v = coseVive(o, cl.id); if (o.ob || v.length) r.push('', 'Prossime due settimane' + (o.ob ? ': ' + o.ob : ''), ...punti(v));
   r.push('', 'Check visibilità: ' + (o.vis ? 'fatto' : 'da fare')); if (o.visT) r.push(o.visT.trim()); if (o.prob) r.push('Problema' + (o.probT ? ': ' + o.probT : ''));
   return r.join('\n');
 }
@@ -1393,10 +1394,10 @@ function elencoCl(d, cl, v) {
   const gr = (t, l, vuoto) => {
     if (!l.length && !vuoto) return; const h = el('p', 'tclh', t), u = el('ul', 'tcl'), id = cl.id + t, quante = l.length > 10 && !tclAp[id] ? 8 : l.length; d.appendChild(h); if (!l.length) { d.appendChild(el('p', 'nt', vuoto)); return; }
     for (const x of l.slice(0, quante)) {
-      const li = el('li', x.on ? 'si' : ''); li.appendChild(el('i', null, x.on ? '✓' : '○')); li.appendChild(el('span', null, x.nome));
+      const li = el('li', x.on ? 'si' : ''), tk = taskDi(x.cosa), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'); r.appendChild(el('i', null, x.on ? '✓' : '○')); r.appendChild(el('span', null, x.nome)); li.appendChild(r);   /* un tocco apre la stessa finestra della pagina Task */
       /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
-      if (x.cosa && !x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'B', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
-      else if (x.k || !x.on) li.appendChild(el('b', null, x.k ? corto(x.k) : 'pool')); u.appendChild(li);
+      if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'B', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
+      else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool')); u.appendChild(li);
     }
     d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
   };
@@ -1430,7 +1431,7 @@ function revClienti(c) {
     /* il periodo gia' chiuso: serve per il report da copiare */
     if (p) {
       tit('Scorse due settimane', dCorta(p.dal) + ' – ' + dCorta(finePiano(p.dal))); if (p.ob) d.appendChild(el('p', 'rco', p.ob));
-      const u = el('ul', 'rvoci piani'); for (const x of p.cose) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, x.t)); li.appendChild(b); u.appendChild(li); } d.appendChild(u); if (p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
+      const u = el('ul', 'rvoci piani'); for (const x of p.cose) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, nomeCosa(x))); if (cosaFatta(x) && quandoCosa(x)) b.appendChild(el('em', null, corto(quandoCosa(x)))); li.appendChild(b); u.appendChild(li); } d.appendChild(u); if (p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
     }
     if (p || q.ob || q.cose.length) d.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; }));
     box.appendChild(d);
@@ -1495,7 +1496,9 @@ function azPianoCl(t, ctx) {
   /* il giorno, la sessione e l'importanza dopo una virgola restano con la loro cosa */
   const D = '(?:(?:per|di|entro)\\s+)?(?:oggi|domani|dopodomani|' + GG.join('|') + ')§?', S = '(?:(?:nell[ao]|nel|in)\\s+)?(?:' + ALIAS.slice(0, 4).map(a => a[1]).join('|') + ')', I = '(?:con\\s+)?(?:importanza|priorit[aà])\\s+[abc]';
   const cod = new RegExp('\\s*,\\s*(?=(?:' + D + '|' + S + '|' + I + ')(?:\\s*,?\\s*(?:' + D + '|' + S + '|' + I + '|all[ea]\\s+\\d[\\d:.]*))*\\s*(?:[,.;\\n]|\\s+e\\s|$))', 'gi');
-  for (const x of voci(t.replace(cod, ' '))) { const a = azCosa(maiu(x.replace(/^(?:i|il|lo|gli|un|uno)\s+|^l'/i, '')), ctx.id); if (a) out.push(a); }
+  /* le parole di chi pensa ad alta voce non sono task */
+  const VUOTA = /^\W*(?:e|ma|poi|allora|dunque|ok|ecco|e+h+m*|a+h+|o+h+|m+h*|be+h|s[iì]|no|anzi|niente|vediamo|cos'altro|(?:che\s+)?cosa\s+c'era|dicevo|basta)(?:[\s,]+(?:s[iì]|no|ecco|poi|allora))*\W*$/i;
+  for (const x of voci(t.replace(cod, ' '))) { if (VUOTA.test(x)) continue; const a = azCosa(maiu(x.replace(/^(?:i|il|lo|gli|un|uno)\s+|^l'/i, '')), ctx.id); if (a) out.push(a); }
   return out;
 }
 function disegnaWidget(w, primo) {
