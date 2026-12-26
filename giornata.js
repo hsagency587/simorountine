@@ -256,9 +256,8 @@ function sotto(k, i, tutte, azioni, leggi) {
     if (azioni && /weekly review/i.test(r)) li.appendChild(bt('apri', 'Apri ›', () => { revPasso = 0; vai('review'); }));
   }
   /* nelle sessioni di lavoro un tocco su una task ne mostra la descrizione, da leggere: per cambiarla c'e' la matita della sessione
-     (Simone, 26 dicembre 2026). Negli altri punti il tocco apre la finestra con tutte le righe */
-  if (leggi && lavoro(t)) { ul.classList.add('ferma'); ul.addEventListener('click', ev => ev.stopPropagation()); }      /* il tocco non arriva alla sessione, che si chiuderebbe */
-  if (azioni && !lavoro(t)) ul.addEventListener('click', ev => { if (ev.target.closest('.ev,button')) return; ev.stopPropagation(); apriSotto(k, t.id); });
+     (Simone, 26 dicembre 2026). Dalla checklist il tocco non apre mai l'editor: per cambiare c'e' la matita in fondo */
+  if (leggi) { ul.classList.add('ferma'); ul.addEventListener('click', ev => ev.stopPropagation()); }      /* il tocco non arriva alla sessione, che si chiuderebbe */
   const figli = inOrdine(childrenOf(k)[i], l, i), st = striscia(k, l, i, figli);
   if (st) ul.appendChild(st);
   for (const e of figli) {
@@ -453,7 +452,7 @@ render = function () {
   else { list.className = 'list cal' + (modL ? ' edl' : ''); list.textContent = ''; rows = []; if (modL) giornataMod(k, l, g, list); else if (!ro && aMano(k)) list.appendChild(rigaAMano(k)); }
   if (!modL) l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
-    const r = el('div', 'pr'); r.appendChild(casella(k, t, !isEditable(k))); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); r.appendChild(pn); pn.appendChild(puoEd(k) ? bt('ptime', orario(l, i), () => apriGiorni(k, t.id), null, 'Sposta ' + nomeTappa(t) + ', ' + orario(l, i)) : el('span', 'ptime', orario(l, i)));
+    const r = el('div', 'pr'); r.appendChild(casella(k, t, !isEditable(k))); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); r.appendChild(pn); pn.appendChild(el('span', 'ptime', orario(l, i)));
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
     const b = sotto(k, i, !lavoro(t) && ap, !ro, true), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
@@ -497,8 +496,8 @@ function paintRosse(forza) {
 }
 function paintApriTutto() { paintMat(); bApri.hidden = !!modL || !conSotto(viewKey).length; bApri.textContent = tuttoAperto(viewKey) ? 'Chiudi tutto' : 'Apri tutto'; }
 openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, id);
-  /* niente sotto da mostrare: il tocco apre la finestra; se anche quella sarebbe vuota, e' gia' in modifica */
-  if (t && !conSotto(viewKey).some(x => x.id === id)) { const c = (lavoro(t) && canSchedule(viewKey)) || descr(viewKey, t) || (conRap(t) && viewKey <= oggiK()); return c || puoEd(viewKey) ? apriSotto(viewKey, id, !c) : undefined; }
+  /* il tocco apre e chiude le sotto-task, e basta: senza niente sotto non fa nulla. L'editor si apre solo dalla matita (Simone, 26 dicembre 2026) */
+  if (t && !conSotto(viewKey).some(x => x.id === id)) return;
   if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
   aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
 paintAdesso = () => { if (fissa) return _adesso(); const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
@@ -852,7 +851,7 @@ const PAGINE = {
     const q = el('p', 'nt vgr', lungo(k)); if (PV.ver[wdDi(k)]) q.appendChild(tastoWC(k)); c.appendChild(q);
     c.appendChild(sessGiorno(k));
   },
-  settimana() { const c = foglio('La settimana'); griglia(c); },
+  settimana() { const c = foglio('La settimana'); griglia(c); campoSett(c); },
   review() {
     const c = foglio('Weekly Review'), z = el('div', 'viste rev');
     for (const [n, i] of [['Procedura di review', 2], ['Com\'è andata', 0], ['Clienti', 1]]) { const b = bt(revPasso === i ? 'on' : '', n, () => { revPasso = i; procMod = false; tutto(); $('pag').querySelector('.pagc').scrollTop = 0; }); b.setAttribute('aria-pressed', revPasso === i); z.appendChild(b); }
@@ -944,6 +943,39 @@ function sessGiorno(k) {
     if (u.childNodes.length) d.appendChild(u); box.appendChild(d);
   });
   return box;
+}
+/* La settimana: un campo per cambiare i punti della checklist, e sotto i cambi in vigore da oggi in poi. L'elenco non e' un
+   diario: si confrontano i giorni con la loro base, cosi' dice sempre com'e' davvero, anche se il cambio e' fatto con la matita */
+function cambiSett() {
+  const g = nuovoGiro({ tipo: 'centrale' }, ''), v = JSON.parse(g.f), o = oggiK(); v.p = normaPV(v.p);
+  for (const k in v.p.date) if (k >= o) for (const n of ['cam', 'via', 'agg']) delete v.p.date[k][n];
+  for (const n of ['med', 'giovedi']) for (const k in v.p[n] || {}) if (k >= o) delete v.p[n][k];
+  g.f = JSON.stringify(v); g.vicini = kPiu(o, AVANTI);      /* nelle due settimane che si programmano ogni giorno ha le sue righe; piu' avanti gli uguali stanno insieme */
+  return differenze(g).filter(x => x.k >= o && ['punto', 'riga', 'med', 'ver'].includes(x.tipo));
+}
+/* un cambio a parole: [di cosa si parla, cosa e' cambiato] */
+function cambioP(x) {
+  const era = (/^era «(.*)»$/s.exec(x.nota || '') || [])[1];
+  if (x.tipo === 'riga') return [nomeP(x.k, x.p), x.segno === '+' ? 'aggiunto «' + x.nome + '»' : x.segno === '-' ? 'tolto «' + x.nome + '»' : '«' + era + '» diventa «' + x.nome + '»'];
+  if (x.tipo === 'med') return [nomeP(x.k, x.p) || 'Workout', x.nome]; if (x.tipo === 'ver') return ['Versione del giorno', x.nome];
+  if (x.segno === '+') return [x.nome, 'nuovo, ' + x.ora]; if (x.segno === '-') return [x.nome, 'tolto, era ' + x.prima];
+  return [x.nome, [era && 'prima si chiamava «' + era + '»', x.prima && x.ora + ', prima ' + x.prima].filter(Boolean).join(' · ')];
+}
+function campoSett(c) {
+  const id = '_sett', z = quadro('Modifica la checklist', 'Modifica i punti della checklist', () => {
+    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = { tipo: 'centrale', lista: true }, [a, par] = staccaPar(x, t);
+    cm.coda.push({ t: a, par: par, c: x }); salvaB(); gira(); const q = document.querySelector('.csett textarea'); if (topo.matches && !dlgV.open && q) q.focus();
+  });
+  z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
+  const r = cambiSett(); if (!r.length) return; const box = el('div', 'cambi');
+  for (const k of [...new Set(r.map(x => x.k))].sort()) {
+    box.appendChild(el('h3', null, maiu(lungo(k))));
+    for (const x of r) if (x.k === k) {
+      const d = el('div', 'camb' + (x.segno === '-' ? ' via' : '')), p = el('p'), [n, t] = cambioP(x); p.appendChild(el('b', null, n)); p.appendChild(el('span', null, t + (x.giorni ? ' · ' + altriGiorni(x) : ''))); d.appendChild(p);
+      d.appendChild(bt('tk', '×', () => { const f = foto(); x.via(); salvaTutto(); annullabile('Tornato com\'era', f); }, null, 'Annulla il cambio: ' + n + ', ' + t)); box.appendChild(d);
+    }
+  }
+  c.appendChild(box);
 }
 /* sette giorni per quattro sessioni: in ogni quadretto, quante task */
 function griglia(c) {
@@ -1574,7 +1606,7 @@ function comeParla(s) {
 /* i giorni detti in fila vanno avanti nel tempo: di mercoledi', «lunedì …, martedì …, mercoledì …» finisce al mercoledi' dopo. § = una settimana piu' avanti */
 function inFila(s) {
   if (settDopo || /(?<![a-zà-ú])(?:ogni|tutt[ie]|sempre|da ora in poi|settiman[ae])(?![a-zà-ú])|\bper\s+(?:\d|due|tre|quattro)/i.test(s)) return s; let pk = '', po = -1;
-  return s.replace(new RegExp('(?<![a-zà-ú])(?:oggi|domani|dopodomani|' + GG.join('|') + ')(?![a-zà-ú])', 'gi'), w => { const g = giornoIn(w), o = (new Date(g.k + 'T12:00:00').getDay() + 6) % 7; let k = g.k, z = w; if (g.wd != null && pk && k < pk && o > po) { k = kPiu(k, 7); z += '§'; } pk = k; po = o; return z; });
+  return s.replace(new RegExp('(?<![a-zà-ú])(?:oggi|domani|dopodomani|' + GG.join('|') + ')(?![a-zà-ú])', 'gi'), w => { const g = giornoIn(w), o = (new Date(g.k + 'T12:00:00').getDay() + 6) % 7; let k = g.k, z = w; if (g.wd != null && pk && k < pk && o >= po) { k = kPiu(k, 7); z += '§'; } pk = k; po = o; return z; });
 }
 /* ogni pezzo dopo i giorni: la parte del giorno diventa la sua sessione, se ce n'e' una sola; «… e venerdì alle 20» parla della cosa di prima */
 function pezziGiorno(s) {
@@ -2489,7 +2521,7 @@ function applica(v, crea, giro) {
 }
 function mostraGiro(g) {
   const r = differenze(g), n = r.filter(x => x.tipo !== 'rap').length; if (g.scrittoLi != null && !n) return; if (!r.length && !g.dubbi.length) return avvisa('Era già così');
-  if (!g.dubbi.length && (n <= 3 || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
+  if (!g.dubbi.length && (n <= 3 || g.c.lista || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
   /* se intanto stai scrivendo o hai una finestra aperta, aspetta te */
   if (cmQ.q.value.trim() || document.querySelector('dialog[open]')) return dire(contaCose(r.length, g), { tipo: 'vedi', nome: 'Vedi', fa: () => { dire(''); apriGiro(g); } });
   apriGiro(g);
@@ -2628,7 +2660,7 @@ function differenze(g) {
   if (!uguali(v.t.wk, tstore.wk) && testi('wk').length) di({ tipo: 'wk', segno: '~', g: 'Workout', nome: testi('wk').map(x => maiu(x.replace(/^Workout:?\s*/i, ''))).join('\n'), wk: true, via: () => { tstore.wk = copiaDi(v.t.wk); } });
   /* lo stesso cambio su piu' giorni e' una riga sola */
   const fuse = []; for (const x of out) {
-    const y = ['punto', 'riga'].includes(x.tipo) && fuse.find(q => q.tipo === x.tipo && q.k !== x.k && ['segno', 'nome', 'prima', 'ora', 'nota'].every(n => (q[n] || '') === (x[n] || '')) && nomeP0(q) === nomeP0(x));
+    const y = ['punto', 'riga'].includes(x.tipo) && !(g.vicini && x.k <= g.vicini) && fuse.find(q => !(g.vicini && q.k <= g.vicini) && q.tipo === x.tipo && q.k !== x.k && ['segno', 'nome', 'prima', 'ora', 'nota'].every(n => (q[n] || '') === (x[n] || '')) && nomeP0(q) === nomeP0(x));
     if (!y) { fuse.push(x); continue; } const a = y.via, b = x.via; y.via = () => { a(); b(); }; (y.giorni = y.giorni || []).push(x.k); y.giorni.sort(); if (x.k < y.k) { y.giorni.push(y.k); y.giorni = y.giorni.filter(q => q !== x.k).sort(); y.k = x.k; y.p = x.p; }
   }
   return fuse;
