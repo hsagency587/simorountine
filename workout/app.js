@@ -140,7 +140,7 @@ const MESI3   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 const SETTIMANA = [1, 2, 3, 4, 5, 6, 0];
 /* La pagina di chi si allena parla italiano; l'editor resta in inglese. */
 const GIORNI_IT  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const GIORNI2_IT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const GIORNI2_IT = ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'];
 const MESI3_IT   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ORDINALI_IT = ['1st', '2nd', '3rd', '4th'];      /* da lunedi' a domenica */
 
@@ -305,7 +305,7 @@ function disegnaW() {
   const tab = el('div', 'tab tab-w');
   tab.style.setProperty('--wcol', n);
   /* in cima alla tabella, sempre la stessa scritta, su tutta la riga */
-  const capo = tabRiga([{ t: 'SCHEDULING', cls: 'tuttariga' }], 'capo');
+  const capo = tabRiga([{ t: 'SETTIMANA', cls: 'tuttariga' }], 'capo');
   tab.appendChild(capo);
   for (const x of giorni) {
     const celle = [{ t: GIORNI2_IT[x.g] + ' ' + x.d.getDate(), cls: 'eti' }];
