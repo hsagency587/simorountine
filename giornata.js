@@ -44,7 +44,7 @@ const IC = {
   su: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   li: '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-4a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h4z"/>',
-  pe: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', pi: '<path d="M12 5v14M5 12h14"/>',
+  pe: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', re: '<path d="M6 3.5h8.5L19 8v12.5H6zM9 10h5M9 13.5h7M9 17h7"/>', pi: '<path d="M12 5v14M5 12h14"/>',
   lu: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', pa: '<path d="M8 5v14M16 5v14"/>',
   ta: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'
 };
@@ -67,15 +67,19 @@ function reportClienti(k) {
 }
 /* Il report ai clienti e' una task come le altre: nasce nella Golden Hour di quel venerdi' e il momento glielo da' lui (Simone,
    25 dicembre 2026: niente avviso in alto). Il nome fisso `report-<giorno>` la fa uguale su telefono e PC; si crea in memoria e
-   parte col primo salvataggio, senza accenderne uno. PV.rep ricorda quelle tolte, che non devono tornare. */
-const REPORT = 'Report per i clienti', idRep = k => 'report-' + k, repVisti = new Set();
-function guardaReport() { for (const x of tstore.tasks) if (/^report-\d{4}/.test(x.id)) repVisti.add(x.id); }
+   parte col primo salvataggio, senza accenderne uno. PV.rep ricorda quelle tolte, che non devono tornare. Sparita perche' sono
+   arrivati i dati di un altro apparecchio (tstore.sha cambia) non vuol dire tolta: rinasce. In r125 contava come tolta. */
+const REPORT = 'Report per i clienti', idRep = k => 'report-' + k, repVisti = new Set(), repNati = new Set(); let repSha;
+function guardaReport() { const s = tstore.sha || ''; if (s !== repSha) { repVisti.clear(); repSha = s; } for (const x of tstore.tasks) if (/^report-\d{4}/.test(x.id)) repVisti.add(x.id); }
 function mettiReport() {
+  if (PV.rep && !PV.rep.v) { for (const k in PV.rep) if (k >= oggiK()) delete PV.rep[k]; PV.rep.v = 1; salvaPV(); }   /* una volta sola: i segni sbagliati di r125 */
   for (const k of giorniAv()) {
-    const id = idRep(k); if (!reportClienti(k) || (PV.rep || {})[k] || findTask(id)) continue;
-    if (repVisti.has(id)) { (PV.rep = PV.rep || {})[k] = 1; salvaPV(); continue; }
+    const id = idRep(k); if (!reportClienti(k)) continue;
+    if ((PV.rep || {})[k]) { if (repNati.has(id) && findTask(id)) { tstore.tasks = tstore.tasks.filter(x => x.id !== id); repVisti.delete(id); } continue; }   /* tolta sull'altro apparecchio */
+    if (findTask(id)) continue;
+    if (repVisti.has(id)) { (PV.rep = PV.rep || { v: 1 })[k] = 1; salvaPV(); continue; }
     const l = routineFor(k), t = l.find(x => x.id === 'golden' && lavoro(x)) || l.find(lavoro); if (!t) continue;
-    tstore.tasks.unshift({ id: id, nome: REPORT, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: k + 'T00:00:00.000Z' }); repVisti.add(id);
+    tstore.tasks.unshift({ id: id, nome: REPORT, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: k + 'T00:00:00.000Z' }); repVisti.add(id); repNati.add(id);
     const v = chiaveNota('golden', REPORT); if (dayChecks(k)[v]) { setCheck(k, id + '@' + t.gws, true); setCheck(k, v, false); }   /* la riga di prima, se era gia' spuntata */
   }
 }
@@ -212,15 +216,18 @@ const diAdesso = (k, id) => k === oggiK() && id === adesso(), chiusaS = (k, t) =
 const apertaS = (k, t) => !chiusaS(k, t);
 let tuttoChiuso = false, apertoAdesso = null;
 /* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
-function sotto(k, i, tutte, azioni) {
+const lette = new Set();      /* le task aperte da leggere nella checklist */
+function sotto(k, i, tutte, azioni, leggi) {
   const l = routineFor(k), t = l[i], c = dayChecks(k), ul = el('ul', 'bul' + (c[t.id] ? ' spenta' : ''));
   const riga = (cls, txt, cosa) => { const li = el('li', cls); li.dataset.cosa = cosa || txt; li.appendChild(el('span', 'x', txt)); ul.appendChild(li); return li; };
   if (tutte || lavoro(t)) for (const r of tutte ? righeN(t) : inVista(k, t)) {
     const li = riga(c[chiaveNota(t.id, r)] ? 'barrata' : '', r);
     if (azioni && /weekly review/i.test(r)) li.appendChild(bt('apri', 'Apri ›', () => { revPasso = 0; vai('review'); }));
   }
-  /* un tocco su una sotto-task apre la vista di tutte, non quella sola */
-  if (azioni) ul.addEventListener('click', ev => { if (ev.target.closest('.ev,button')) return; ev.stopPropagation(); apriSotto(k, t.id); });
+  /* nelle sessioni di lavoro un tocco su una task ne mostra la descrizione, da leggere: per cambiarla c'e' la matita della sessione
+     (Simone, 26 dicembre 2026). Negli altri punti il tocco apre la finestra con tutte le righe */
+  if (leggi && lavoro(t)) { ul.classList.add('ferma'); ul.addEventListener('click', ev => ev.stopPropagation()); }      /* il tocco non arriva alla sessione, che si chiuderebbe */
+  if (azioni && !lavoro(t)) ul.addEventListener('click', ev => { if (ev.target.closest('.ev,button')) return; ev.stopPropagation(); apriSotto(k, t.id); });
   const figli = inOrdine(childrenOf(k)[i], l, i), st = striscia(k, l, i, figli);
   if (st) ul.appendChild(st);
   for (const e of figli) {
@@ -228,6 +235,12 @@ function sotto(k, i, tutte, azioni) {
       const li = riga(c[e.id] ? 'barrata' : '', (clienteCorto(e.task.cliente) ? clienteCorto(e.task.cliente) + ' | ' : '') + e.task.nome, e.task.id);
       const o = oraDi(e.task, l, i);
       if (o) { li.classList.add('co'); li.appendChild(el('b', 'ptime', oraT(o))); }
+      const ds = (e.task.desc || '').trim();
+      if (leggi && lavoro(t) && ds) {      /* senza descrizione il tocco non apre niente */
+        const q = k + e.task.id, ap = lette.has(q); li.classList.add('legge'); li.setAttribute('role', 'button'); li.setAttribute('aria-expanded', ap);
+        if (ap) li.appendChild(el('p', 'tdesc', ds));
+        li.addEventListener('click', ev => { ev.stopPropagation(); if (ap) lette.delete(q); else lette.add(q); render(); });
+      }
     } else if (e.mancata) riga('', e.mancata.nome + ' (non fatta)');
     else {
       const se = statoEv(e.evId), li = el('li', 'ev' + (e.alarm ? ' alarm' : '') + (!se ? '' : se.s === 'no' ? ' saltato' : ' evfatto')), x = el('span', 'x'); li.dataset.cosa = e.evId; x.appendChild(el('span', 'evn', e.title)); li.appendChild(x);
@@ -242,7 +255,9 @@ function sotto(k, i, tutte, azioni) {
 /* i tastini di un punto: si vedono sempre, senza aprirlo */
 function tastini(k, t) {
   const z = el('span', 'tks'), wn = workoutQui(k, t), n = nomeTappa(t);
-  if (lavoro(t)) {
+  if (lavoro(t)) {      /* solo Golden Hour e G-Work Session: la matita apre la finestra con le task, il foglio il resoconto */
+    z.appendChild(bt('tk', '', () => apriSotto(k, t.id), 'pe', 'Modifica le task di ' + n));
+    if (k <= oggiK() && isEditable(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'rapporto', k: k, id: t.id }), 're', 'Scrivi il resoconto di ' + n));
     if (canSchedule(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + n));
   } else if (wn) z.appendChild(bt('tk', '', () => apriWorkout(wn), 'wo', 'Apri il workout ' + wn));
   return z;
@@ -410,7 +425,7 @@ render = function () {
     const r = el('div', 'pr'); r.appendChild(casella(k, t, !isEditable(k))); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); r.appendChild(pn); pn.appendChild(puoEd(k) ? bt('ptime', orario(l, i), () => apriGiorni(k, t.id), null, 'Sposta ' + nomeTappa(t) + ', ' + orario(l, i)) : el('span', 'ptime', orario(l, i)));
     if (!ro) r.appendChild(tastini(k, t));
     li.appendChild(r);
-    const b = sotto(k, i, !lavoro(t) && ap, !ro), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
+    const b = sotto(k, i, !lavoro(t) && ap, !ro, true), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
     if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu && nn ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); if (nn) q.setAttribute('aria-expanded', apertaS(k, t)); }
     if (b.childNodes.length && !chiu) li.appendChild(b);
     const rap = (PV.rapporti[k] || {})[t.id];
@@ -931,7 +946,7 @@ function postoSotto() {
 }
 if (window.visualViewport) for (const n of ['resize', 'scroll']) visualViewport.addEventListener(n, postoSotto);
 document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (stb) chiudiSotto(); else if (pagina && $('pag').dataset.ed) chiudiPagina(); else if (modL && !pagina) matita(); });
-/* i comandi di una sotto-task: importanza, cliente, sessione, orario. Nell'editor (ed0) l'ordine e la × ci sono gia' */
+/* i comandi di una sotto-task: importanza, cliente, sessione, descrizione, orario. Nell'editor (ed0) l'ordine e la × ci sono gia' */
 function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     const x = e.task, o = PV.orari[x.id];
     const g = el('div', 'srd'), sel = (lab, gruppi, val, fn) => { const s = el('select'); s.setAttribute('aria-label', lab); const met = (p, [v, n]) => { const q = el('option', null, n); q.value = v; q.selected = v === val; p.appendChild(q); }; for (const y of gruppi) if (y.g) { const q = el('optgroup'); q.label = y.g; y.v.forEach(z => met(q, z)); s.appendChild(q); } else met(s, y); s.addEventListener('change', () => fn(s.value)); return s; };
@@ -950,7 +965,10 @@ function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     const su = bt('tk', '↑', sposta(-1), null, 'Più su'), giu = bt('tk', '↓', sposta(1), null, 'Più giù'), conOra = !!oraDi(x, l, i); su.disabled = conOra || p < 1; giu.disabled = conOra || p > mie.length - 2; if (!ed0) { u.appendChild(su); u.appendChild(giu); }
     u.appendChild(bt('pb', 'Altro', () => openEditor(x.id)));
     if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y !== x); a.ap = null; salva(); annullabile('Eliminata', f); }, null, 'Elimina ' + x.nome));
-    const w = el('div', 'srb'); w.appendChild(g); w.appendChild(u); return w;
+    /* la descrizione si salva mentre scrivi: chiudendo non si perde niente */
+    const ds = el('textarea', 'estx'); ds.rows = 1; ds.value = x.desc || ''; ds.placeholder = 'Descrizione'; ds.setAttribute('aria-label', 'Descrizione di ' + x.nome);
+    ds.addEventListener('input', () => { x.desc = ds.value.trim(); touch(); saveLocal(); if (stb) postoSotto(); }); ds.addEventListener('change', () => salva(true));
+    const w = el('div', 'srb'); w.appendChild(g); w.appendChild(ds); w.appendChild(u); return w;
 }
 /* il resoconto si scrive anche qui: quando finisci, le cose dette si spuntano da sole. Annulla toglie le spunte, il testo resta */
 const mettiRap = (k, id, v) => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; if (v) r[id] = v; else delete r[id]; };
@@ -2176,10 +2194,10 @@ function dire(t, o) {
   cmT.appendChild(el('span', null, t)); if (o.fa) cmT.appendChild(bt('', o.nome, o.fa));
 }
 const salvaB = () => { const t = cmQ.q.value.trim(), coda = cm.coda.filter(v => v.scritto == null); writeStore(BOZZAK, t || coda.length ? { t: t, x: cm.ctx, coda: coda.map(v => ({ t: v.t, c: v.c })) } : {}); };
-/* il campo e' vuoto e uguale dappertutto. Una scritta sopra c'e' solo col + di una sessione, che l'hai scelta tu */
+/* il campo e' vuoto e uguale dappertutto. Una scritta sopra c'e' solo col + o col resoconto di una sessione, che l'hai scelto tu */
 function disCampo() {
-  const q = cmQ.q, pieno = !!q.value.trim(), c = [cm.ctx, cm.fisso].find(x => x && x.tipo === 'programma' && puntoDi(x.k, x.id)); cmC.textContent = '';
-  if (c) { const n = nomeP(c.k, c.id) + (c.k === oggiK() ? '' : ' · ' + corto(c.k)), b = bt('', n, () => { cm.fisso = null; cm.ctx = q.value.trim() ? { tipo: 'centrale' } : null; salvaB(); disCampo(); q.focus(); }, null, 'Togli ' + n); b.appendChild(el('i', null, '×')); cmC.appendChild(b); }
+  const q = cmQ.q, pieno = !!q.value.trim(), c = [cm.ctx, cm.fisso].find(x => x && (x.tipo === 'programma' || x.tipo === 'rapporto') && puntoDi(x.k, x.id)); cmC.textContent = '';
+  if (c) { const n = (c.tipo === 'rapporto' ? 'Resoconto · ' : '') + nomeP(c.k, c.id) + (c.k === oggiK() ? '' : ' · ' + corto(c.k)), b = bt('', n, () => { cm.fisso = null; cm.ctx = q.value.trim() ? { tipo: 'centrale' } : null; salvaB(); disCampo(); q.focus(); }, null, 'Togli ' + n); b.appendChild(el('i', null, '×')); cmC.appendChild(b); }
   disPool(!pieno && cm.fisso && cm.fisso.tipo === 'programma' ? cm.fisso : null);
 }
 /* col + di una sessione, le prime tre della pool: un tocco e sono dentro */
