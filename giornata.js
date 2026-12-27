@@ -620,32 +620,36 @@ for (const r of RADICI) r.nome = r.mie ? 'My Companies' : 'Clients';
 /* Di base la pool mostra solo le task senza cliente. Le due bolle in basso, «Clients» e «My bus.», aprono li' sopra l'elenco: si sceglie
    uno e si vedono solo le sue task, anche quelle gia' su un giorno (Simone, 27 dicembre 2026). Le tendine in alto non ci sono piu' */
 let soloCl = '';      /* '' le mie, 'cli' tutti i clienti, 'mie' tutte le attivita', o l'id di uno */
-vedeSchedulate = false; const viveT = x => (fattaMenu(x) ? fattaDaPoco(x) : !x.giorno || !schedFatta(x)), taskDiCl = id => tstore.tasks.filter(x => x.cliente === id && viveT(x)).sort(byMenu);
-const scegliSolo = v => { soloCl = v; paintDrawer(); $('drawerList').scrollTop = 0; }, bolleT = [];
+vedeSchedulate = false; const viveT = x => (fattaMenu(x) ? fattaDaPoco(x) : !x.giorno || !schedFatta(x)), taskDiCl = (id, pick) => tstore.tasks.filter(x => x.cliente === id && (pick ? !x.evento && !x.giorno && !fattaMenu(x) : viveT(x))).sort(byMenu);
+const scegliSolo = v => { soloCl = v; paintDrawer(); $('drawerList').scrollTop = 0; }, bolleT = [], bolleP = [];
+let soloP = '';      /* lo stesso, nella finestra «Aggiungi alla sessione»: ogni volta riparte dalle mie */
+const scegliP = v => { soloP = v; paintPesca(); $('pescaList').scrollTop = 0; };
 {
   const z = $('tutte').closest('.switches'), cal_ = $('calendar').closest('.switch'), sp = cal_.querySelector('span'); $('tutte').closest('.switch').remove();
   sp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>'; sp.className = 'solo-ic'; $('calendar').setAttribute('aria-label', 'Calendario'); cal_.title = 'Calendario';
-  for (const [tipo, nome] of [['cli', 'Clients'], ['mie', 'My bus.']]) {
+  const zp = el('div', 'pbolle'); $('pescaList').after(zp);
+  for (const [Z, prima, lista, ora, scegli, pick] of [[z, cal_, bolleT, () => soloCl, scegliSolo, false], [zp, null, bolleP, () => soloP, scegliP, true]]) for (const [tipo, nome] of [['cli', 'Clients'], ['mie', 'My bus.']]) {
     const b = bt('switch', nome, () => {
-      const mia = tipo === 'mie', l = CLIENTI.filter(x => (mia ? x.mia : attivo(x))), v = l.map(x => ({ k: x.id, lab: x.nome })).concat({ k: tipo, lab: mia ? 'Tutte' : 'Tutti' }); if (soloCl) v.push({ k: '', lab: 'Chiudi' });
-      if (!l.length) return avvisa(mia ? 'Nessuna attività' : 'Nessun cliente attivo'); apriTendina(b, v, scegliSolo); dlgTend.classList.add('sale'); dlgTend.addEventListener('close', () => dlgTend.classList.remove('sale'), { once: true });
-      for (const li of dlgTend.querySelectorAll('li')) { const k = li.dataset.v, n = l.some(x => x.id === k) ? taskDiCl(k).length : 0; if (n) li.appendChild(el('b', null, String(n))); if (k === soloCl && k) li.classList.add('on'); if (k === tipo || !k) li.classList.add('gen'); }
-    }); b.setAttribute('aria-haspopup', 'dialog'); b.dataset.tipo = tipo; z.insertBefore(b, cal_); bolleT.push([b, tipo, nome]);
+      const mia = tipo === 'mie', l = CLIENTI.filter(x => (mia ? x.mia : attivo(x))), v = l.map(x => ({ k: x.id, lab: x.nome })).concat({ k: tipo, lab: mia ? 'Tutte' : 'Tutti' }); if (ora()) v.push({ k: '', lab: 'Chiudi' });
+      if (!l.length) return avvisa(mia ? 'Nessuna attività' : 'Nessun cliente attivo'); apriTendina(b, v, scegli); dlgTend.classList.add('sale'); dlgTend.addEventListener('close', () => dlgTend.classList.remove('sale'), { once: true });
+      for (const li of dlgTend.querySelectorAll('li')) { const k = li.dataset.v, n = l.some(x => x.id === k) ? taskDiCl(k, pick).length : 0; if (n) li.appendChild(el('b', null, String(n))); if (k === ora() && k) li.classList.add('on'); if (k === tipo || !k) li.classList.add('gen'); }
+    }); b.setAttribute('aria-haspopup', 'dialog'); b.dataset.tipo = tipo; Z.insertBefore(b, prima); lista.push([b, tipo, nome]);
   }
 }
 const _pool = paintDrawer;
-paintDrawer = () => {
+/* la pool si guarda allo stesso modo nella pagina Task e nella finestra «Aggiungi alla sessione» (pick) */
+function vistaPool(box, solo, scegli, bolle, disegna, pick) {
   /* senza tendine aperte; il cliente tolto o messo in stand-by non resta scelto */
-  const cl = CLIENTI.find(x => x.id === soloCl); if (soloCl.length > 3 && !(cl && (cl.mia || attivo(cl)))) soloCl = '';
-  const era = rootAperte; rootAperte = new Set(); try { _pool(); } finally { rootAperte = era; } const box = $('drawerList'); for (const r of box.querySelectorAll('.radici')) r.remove();
-  for (const [b, tipo, nome] of bolleT) { const x = CLIENTI.find(y => y.id === soloCl), on = soloCl === tipo || !!(x && !!x.mia === (tipo === 'mie')); b.textContent = on && x ? x.nome.replace(/\s*[(—].*$/, '') : nome; b.classList.toggle('on', on); b.setAttribute('aria-label', nome + (on ? ': ' + (x ? x.nome : 'tutti') : '')); }
-  if (soloCl) {
-    const uno = CLIENTI.find(x => x.id === soloCl), l = uno ? [uno] : CLIENTI.filter(x => !!x.mia === (soloCl === 'mie')).filter(x => taskDiCl(x.id).length), z = el('div', 'percli'); box.textContent = '';
+  const cl = CLIENTI.find(x => x.id === solo); if (solo.length > 3 && !(cl && (cl.mia || attivo(cl)))) solo = '';
+  const era = rootAperte; rootAperte = new Set(); try { disegna(); } finally { rootAperte = era; } for (const r of box.querySelectorAll('.radici')) r.remove();
+  for (const [b, tipo, nome] of bolle) { const x = CLIENTI.find(y => y.id === solo), on = solo === tipo || !!(x && !!x.mia === (tipo === 'mie')); b.textContent = on && x ? x.nome.replace(/\s*[(—].*$/, '') : nome; b.classList.toggle('on', on); b.setAttribute('aria-label', nome + (on ? ': ' + (x ? x.nome : 'tutti') : '')); }
+  if (solo) {
+    const uno = CLIENTI.find(x => x.id === solo), l = uno ? [uno] : CLIENTI.filter(x => !!x.mia === (solo === 'mie')).filter(x => taskDiCl(x.id, pick).length), z = el('div', 'percli'); box.textContent = '';
     for (const x of l) {
-      const t = taskDiCl(x.id), h = el('div', 'clin'); h.appendChild(el('b', null, x.nome)); if (uno) h.appendChild(bt('tk', '×', () => scegliSolo(''), null, 'Torna alle mie task')); z.appendChild(h);
-      if (!t.length) { z.appendChild(el('p', 'vuoto', 'Nessuna task')); continue; } const u = el('ul', 'trows'); for (const y of t) u.appendChild(trowNode(y, false)); z.appendChild(u);
+      const t = taskDiCl(x.id, pick), h = el('div', 'clin'); h.appendChild(el('b', null, x.nome)); if (uno) h.appendChild(bt('tk', '×', () => scegli(''), null, 'Torna alle mie task')); z.appendChild(h);
+      if (!t.length) { z.appendChild(el('p', 'vuoto', 'Nessuna task')); continue; } const u = el('ul', 'trows'); for (const y of t) u.appendChild(trowNode(y, pick)); z.appendChild(u);
     }
-    if (!l.length) z.appendChild(el('p', 'vuoto', 'Nessuna task')); box.appendChild(z); return;
+    if (!l.length) z.appendChild(el('p', 'vuoto', 'Nessuna task')); box.appendChild(z); return solo;
   }
   for (const h of [...box.querySelectorAll('.grpsub')]) {
     const u = h.nextElementSibling;
@@ -655,8 +659,11 @@ paintDrawer = () => {
   /* le linee rimaste senza niente sotto, e quella in cima */
   for (const g of [...box.querySelectorAll('.rankgap')]) if (!g.nextElementSibling || g.nextElementSibling.classList.contains('rankgap')) g.remove();
   if (box.firstElementChild && box.firstElementChild.classList.contains('rankgap')) box.firstElementChild.remove();
-  if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool'));
-};
+  if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool')); return solo;
+}
+paintDrawer = () => { soloCl = vistaPool($('drawerList'), soloCl, scegliSolo, bolleT, _pool, false); };
+paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => paintLista(b, { pick: true, tutte: false, cal: false, riga: true }), true); };
+{ const _op = openPesca; openPesca = (g, k) => { soloP = ''; _op(g, k); $('pescaList').scrollTop = 0; }; }
 
 /* ------------------------------------------------- calendario, per finta --- */
 function caricaEventi() {
@@ -1101,7 +1108,6 @@ async function rimettiBase(b) {
 /* un cambio a parole: [di cosa si parla, cosa e' cambiato] */
 function cambioP(x) {
   const era = (/^era «(.*)»$/s.exec(x.nota || '') || [])[1];
-  if (x.tipo === 'evs') return [x.nome, 'appuntamento, ' + x.ora];
   if (x.tipo === 'base') return [x.nome, [x.segno === '+' ? 'nuovo, ' + x.ora : x.segno === '-' ? 'tolto, era ' + x.prima : x.prima ? x.ora + ', prima ' + x.prima : '', x.nota].filter(Boolean).join(' · ')];
   if (x.tipo === 'riga') return [nomeP(x.k, x.p), x.segno === '+' ? 'aggiunto «' + x.nome + '»' : x.segno === '-' ? 'tolto «' + x.nome + '»' : '«' + era + '» diventa «' + x.nome + '»'];
   if (x.tipo === 'med') return [nomeP(x.k, x.p) || 'Workout', x.nome]; if (x.tipo === 'ver') return ['Versione del giorno', x.nome];
@@ -1109,18 +1115,18 @@ function cambioP(x) {
   return [x.nome, [era && 'prima si chiamava «' + era + '»', x.prima && x.ora + ', prima ' + x.prima].filter(Boolean).join(' · ')];
 }
 function campoSett(c) {
-  const id = '_sett', z = quadro('Modifica la checklist', 'Modifica i punti della checklist', () => {
+  const id = '_sett', z = quadro('Aggiungi task o modifica la checklist', 'Aggiungi task o modifica i punti della checklist', () => {
     const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li' */
     cm.coda.push({ t: a, par: par, c: x }); salvaB(); gira(); const q = document.querySelector('.csett textarea'); if (topo.matches && !dlgV.open && q) q.focus();
   });
   z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
-  /* anche gli appuntamenti scritti qui: si cancellano da questo elenco */
-  const r = cambiSett().concat(PV.eventi.filter(e => e.k >= oggiK()).map(e => ({ tipo: 'evs', segno: '+', k: e.k, nome: e.title, ora: oreP(minutesOf(e.start.slice(11)), minutesOf(e.end.slice(11))), id: e.id }))), sp = sopraBase(settimana());
+  /* solo quello che per qualche giorno cambia la checklist rispetto alla Routine fissa (Simone, 27 dicembre 2026) */
+  const r = cambiSett(), sp = sopraBase(settimana());
   if (sp > 5) { const q = el('div', 'spb'); q.appendChild(el('span', null, 'Nella Routine fissa ci sono punti uno sull\'altro')); const b = bt('pb', 'Rimetti com\'era prima', () => rimettiBase(b)); q.appendChild(b); c.appendChild(q); }
   if (!r.length) return; const box = el('div', 'cambi');
   const riga = x => {
     const d = el('div', 'camb' + (x.segno === '-' ? ' via' : '')), p = el('p'), [n, t] = cambioP(x); p.appendChild(el('b', null, n)); p.appendChild(el('span', null, t + (x.giorni ? ' · ' + altriGiorni(x) : ''))); d.appendChild(p);
-    d.appendChild(bt('tk', '×', () => { if (x.tipo === 'evs') return togliImpegno(x.id); const f = foto(); x.via(); salvaTutto(); annullabile('Tornato com\'era', f); }, null, (x.segno === '+' ? 'Cancella: ' : 'Annulla il cambio: ') + n + ', ' + t)); box.appendChild(d);
+    d.appendChild(bt('tk', '×', () => { const f = foto(); x.via(); salvaTutto(); annullabile('Tornato com\'era', f); }, null, (x.segno === '+' ? 'Cancella: ' : 'Annulla il cambio: ') + n + ', ' + t)); box.appendChild(d);
   };
   for (const k of [...new Set(r.map(x => x.k))].sort()) { box.appendChild(el('h3', null, maiu(lungo(k)))); for (const x of r) if (x.k === k) riga(x); }
   c.appendChild(box);
@@ -2932,21 +2938,23 @@ function mettiSubito(a, t) {
   a.txt = a.txt.replace(/, in quale punto\?$/, ', ' + nomeP(k, a.sel));
 }
 /* Claude a volte chiede invece di fare: quello che ha detto e' una task, con le sue parole, nel giorno detto prima */
-function altraTask(a, t) {
-  if (!a.ko || !a.risposte || !a.risposte.length || !a.frase || !/\S+\s+\S+/.test(a.frase.trim()) || /\?$|(?<![a-zà-ú])(?:togli|sposta|cancella)/i.test(a.frase)) return a;
-  const i = t.toLowerCase().indexOf(a.frase.toLowerCase()), prima = i < 0 ? t : t.slice(0, i + a.frase.length); let k = null; for (const x of prima.split(/[\n.;,]|\s+e\s+/)) { const g = giornoIn(x); if (g) k = g.k; } if (k && !canSchedule(k)) k = null;
+function altraTask(a, t, lista) {
+  /* scritta in La settimana: se non e' un cambio della checklist e' una task, con le sue parole */
+  if (lista && a.ko && a.frase && /^Non ho capito/.test(a.txt) && !DOPO_.test(a.frase) && !/\?$/.test(a.frase.trim())) a = Object.assign({}, a, { risposte: ['x'] });
+  if (!a.ko || !a.risposte || !a.risposte.length || !a.frase || (!lista && !/\S+\s+\S+/.test(a.frase.trim())) || /\?$|(?<![a-zà-ú])(?:togli|sposta|cancella)/i.test(a.frase)) return a;
+  const i = t.toLowerCase().indexOf(a.frase.toLowerCase()), prima = i < 0 ? t : t.slice(0, i + a.frase.length); let k = lista && settAperto || null; for (const x of prima.split(/[\n.;,]|\s+e\s+/)) { const g = giornoIn(x); if (g) k = g.k; } if (k && !canSchedule(k)) k = null;
   const g = giornoIn(a.frase); return azTask(pul(g ? a.frase.replace(g.m, ' ') : a.frase), k, null, null);
 }
 function applica(v, crea, giro) {
   if (v.par) { const _c = crea; crea = () => { const az = _c(); az.push(...conFrase(azParere(v.par, v.c), v.par)); return az; }; }   /* il parere va insieme al resto: un avviso solo, un Annulla solo */
   if (v.scritto != null) mettiRap(v.c.k, v.c.id, v.era);
   const g = giro || nuovoGiro(v.c, [v.t, v.par].filter(Boolean).join('\n')), qui = foto(); let az; if (v.scritto != null) g.scrittoLi = v.scritto;
-  soloSett = !!(v.c && v.c.lista); baseNo = !(v.c && v.c.base);      /* solo dalla pagina dell'editor */ try { doppie = []; try { az = crea(); } finally { soloSett = baseNo = false; }
+  const soloL = !!(v.c && v.c.lista); soloSett = soloL; baseNo = !(v.c && v.c.base);      /* solo dalla pagina dell'editor */ try { doppie = []; try { az = crea(); } finally { soloSett = baseNo = false; }
     /* un «no» non chiaro: prima la lista, e si spunta solo dopo «È giusto» */
     if (az.attesa && giro) az = [Object.assign(ko('Non è chiaro cosa non hai fatto'), { frase: v.t })];
     if (az.attesa) { if (v.scritto != null) { mettiRap(v.c.k, v.c.id, v.scritto); salvaPV(); } Object.assign(g, { attesa: v, rap: { crea: crea, az: az } }); mostraGiro(g); return true; }
     const vive = az.filter(a => !a.muta); if (!giro && vive.length === 1 && vive[0].scelte) vive[0].torna = v.t;      /* da sola: torna la frase com'era */
-    if (v.scritto != null) az.push({ muta: true, fai: () => mettiRap(v.c.k, v.c.id, v.scritto) }); for (let i = 0; i < az.length; i++) { const a = az[i] = altraTask(az[i], v.t || ''); if (SENZA_S(a)) mettiSubito(a, v.t || ''); if (pronta(a)) { a.fai(); prCache = {}; g.az.push(a); } } if (az.some(pronta)) salvaTutto(az.some(a => a.wk && pronta(a))); }
+    if (v.scritto != null) az.push({ muta: true, fai: () => mettiRap(v.c.k, v.c.id, v.scritto) }); for (let i = 0; i < az.length; i++) { const a = az[i] = altraTask(az[i], v.t || '', soloL); if (SENZA_S(a)) mettiSubito(a, v.t || ''); if (pronta(a)) { a.fai(); prCache = {}; g.az.push(a); } } if (az.some(pronta)) salvaTutto(az.some(a => a.wk && pronta(a))); }
   catch (e) { console.error(e); rimetti(qui); if (!giro) ritorna(v, 'Qualcosa non ha funzionato: non ho cambiato niente. Il testo è qui.', true); return false; }
   g.doppie = (g.doppie || []).concat(doppie); g.dubbi.push(...az.filter(a => !pronta(a))); g.rap = !giro && az.rap ? { crea: crea, az: az } : null; if (az.dopo) az.dopo(); if (!giro) mostraGiro(g); return true;
 }
