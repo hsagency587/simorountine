@@ -125,7 +125,7 @@ function azReport(k, pid, ore) {
   const l = routineFor(kk), dentro = y => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(l, l.indexOf(y)), p = pid ? l.find(y => y.id === pid) : ore ? l.find(dentro) : null, o = ore && (ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da });
   if (p && lavoro(p) && ore && !dentro(p)) return ko('«' + t.nome + '»: ' + oraT(o) + ' è fuori da ' + nomeTappa(p) + ' (' + orario(l, l.indexOf(p)) + ')');
   const a = { txt: 'Sposto «' + t.nome + '» → ' + (p && lavoro(p) ? nomeTappa(p) + ', ' : '') + quandoP(kk) + (o && p ? ' · ' + oraT(o) : '') };
-  if (!p || !lavoro(p)) { a.sel = null; a.txt += (o && !pid ? ': alle ' + oraDa(o.da) + ' non c\'è una sessione' : '') + ', in quale punto?'; a.scelte = l.filter(lavoro).map(x => [nomeTappa(x), x.id]); }
+  if (!p || !lavoro(p)) { a.sel = null; a.kk = k; a.txt += (o && !pid ? ': alle ' + oraDa(o.da) + ' non c\'è una sessione' : '') + ', in quale punto?'; a.scelte = l.filter(lavoro).map(x => [nomeTappa(x), x.id]); }
   a.fai = () => { const x = findTask(t.id), q = puntoDi(kk, a.scelte ? a.sel : p.id); if (!x || !q) return; togliSpunte(x); x.giorno = kk; x.gws = [q.gws]; delete x.fatta; delete PV.ordine[x.id]; if (o && p) PV.orari[x.id] = o; else delete PV.orari[x.id]; };
   return a;
 }
@@ -1030,7 +1030,20 @@ function togliCliente(id) {
 }
 function contoG(k) { const l = childrenOf(k).flat(), t = l.filter(e => e.task); return { task: t.length, a: t.filter(e => e.task.rank === 'A').length, ev: l.filter(e => !e.task && !e.mancata).length }; }
 function numeri(l) { const d = el('div', 'numeri'); for (const [n, t] of l) { const x = el('div', n ? '' : 'zero'); x.appendChild(el('b', null, String(n))); x.appendChild(el('span', null, t)); d.appendChild(x); } return d; }
-const rango = r => el('span', 'rank r' + r, r);
+const rango = (r, id) => { const n = el('span', 'rank r' + r, r); if (id) n.dataset.rk = id; return n; };
+/* un tocco sulla lettera di una task, dovunque sia: A, B e C li' accanto, se ne tocca una e basta (Simone, 27 dicembre 2026) */
+const dlgR = (() => { const d = el('dialog', 'abcd'); d.setAttribute('aria-label', 'Importanza'); document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
+function scegliRank(n, x) {
+  dlgR.textContent = '';
+  for (const q of RANKS) { const b = bt(x.rank === q ? 'on' : '', '', () => { dlgR.close(); const y = findTask(x.id); if (!y || y.rank === q) return; y.rank = q; n.className = 'rank r' + q; n.textContent = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', x.rank === q); b.appendChild(el('span', 'rank r' + q, q)); dlgR.appendChild(b); }
+  /* con la matita accesa la lettera apriva anche cliente, sessione e orario: restano dietro i puntini */
+  const rk = n.closest('.rk'); if (rk) dlgR.appendChild(bt('', '⋯', () => { dlgR.close(); rk.click(); }, null, 'Cliente, sessione e orario'));
+  dlgR.showModal(); const r = n.getBoundingClientRect(), w = dlgR.offsetWidth, h = dlgR.offsetHeight; dlgR.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; dlgR.style.top = (r.top - h - 6 > 6 ? r.top - h - 6 : r.bottom + 6) + 'px';
+}
+document.addEventListener('click', ev => {
+  const n = ev.target.closest && ev.target.closest('.rank'); if (!n || n.closest('.abc,.abcd,.cms') || Date.now() - dragFinitoAlle < 500) return;
+  const li = n.closest('[data-task]'), x = findTask(n.dataset.rk || (li && li.dataset.task)); if (!x || x.evento) return; ev.stopPropagation(); ev.preventDefault(); scegliRank(n, x);
+}, true);
 /* un appuntamento scritto qui, non quelli di Google */
 function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) return; const f = foto(); PV.eventi = PV.eventi.filter(y => y.id !== id); caricaEventi(); salvaTutto(); annullabile(e.title + ': tolto', f); }
 /* le sessioni di un giorno, con lo stile della checklist */
@@ -1046,7 +1059,7 @@ function sessGiorno(k) {
     d.appendChild(r); const u = el('ul', 'bul');
     if (lavoro(t)) for (const x of inVista(k, t)) { const li = el('li'); li.appendChild(el('span', 'x', x)); u.appendChild(li); }
     for (const e of inOrdine(ch[i], l, i)) {
-      const li = el('li', e.task ? 'tt' : 'ev'), o = e.task && oraDi(e.task, l, i); if (e.task) li.appendChild(rango(e.task.rank));
+      const li = el('li', e.task ? 'tt' : 'ev'), o = e.task && oraDi(e.task, l, i); if (e.task) li.appendChild(rango(e.task.rank, e.task.id));
       li.appendChild(el('span', 'x', e.task ? e.task.nome : e.mancata ? e.mancata.nome : e.title)); if (!e.task && !e.mancata) li.appendChild(el('b', 'ptime', txtB(e.txt.split('–')[0])));
       if (o) li.appendChild(el('b', 'ptime', oraT(o)));
       if (e.task) {
@@ -1091,7 +1104,7 @@ function cambioP(x) {
 let baseTutti = false;
 function campoSett(c) {
   const id = '_sett', z = quadro('Modifica la checklist', 'Modifica i punti della checklist', () => {
-    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = { tipo: 'centrale', lista: true }, [a, par] = staccaPar(x, t);
+    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li' */
     cm.coda.push({ t: a, par: par, c: x }); salvaB(); gira(); const q = document.querySelector('.csett textarea'); if (topo.matches && !dlgV.open && q) q.focus();
   });
   z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
@@ -1257,7 +1270,7 @@ function disSotto() {
     const apri = () => { a.ap = ap ? null : x.id; tutto(); };
     if (!ap) {
       const n = bt('sn', x.nome, apri); n.setAttribute('aria-expanded', false); if (c0[e.id]) d.classList.add('fatta'); d.appendChild(n);
-      const m = [clienteCorto(x.cliente), oraDi(x, l, i) && oraT(o)].filter(Boolean).join(' · '); if (m) d.appendChild(el('span', 'sm', m)); d.appendChild(rango(x.rank)); continue;
+      const m = [clienteCorto(x.cliente), oraDi(x, l, i) && oraT(o)].filter(Boolean).join(' · '); if (m) d.appendChild(el('span', 'sm', m)); d.appendChild(rango(x.rank, x.id)); continue;
     }
     d.classList.add('ap'); const nm = el('input', 'sn'); nm.value = x.nome; nm.maxLength = 200; nm.setAttribute('aria-label', 'Nome'); nm.addEventListener('keydown', ev => { if (ev.key === 'Enter') nm.blur(); });
     nm.addEventListener('change', () => { const v = nm.value.trim(); if (!v) { nm.value = x.nome; return; } x.nome = v; salva(true); }); d.appendChild(nm); d.appendChild(bt('tk', '▴', apri, null, 'Chiudi'));
@@ -1397,7 +1410,7 @@ function blocco(k, i, st, rad) {
     d.appendChild(campoE('en', o.x ? o.x.nome : o.r, 'Nome', (x, era) => {
       if (o.x) o.x.nome = x; else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
-    if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank)); d.appendChild(q); }
+    if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
     d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
     if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
   }
@@ -1948,7 +1961,7 @@ function azTask(nome, k, id, rank) {
   const a = { txt: 'Task: ' + nome + (rank ? ' · importanza ' + rank : '') + (cl ? ' · ' + cl.nome : '') + (ore ? ' · ' + oraT(ore) : ''), sel: null };
   if (k && !canSchedule(k)) return fuori(nome, k);
   if (k && id && puntoDi(k, id) && lavoro(puntoDi(k, id))) a.txt += ' → ' + nomeP(k, id) + ', ' + quandoP(k);
-  else if (k) { a.txt += ' → ' + quandoP(k) + (senzaS ? ': alle ' + senzaS + ' non c\'è una sessione' : '') + ', in quale punto?'; a.torna = fraseTask(nome, k, rank, cl); a.scelte = routineFor(k).filter(lavoro).map(t => [nomeTappa(t), t.id]); }
+  else if (k) { a.txt += ' → ' + quandoP(k) + (senzaS ? ': alle ' + senzaS + ' non c\'è una sessione' : '') + ', in quale punto?'; a.torna = fraseTask(nome, k, rank, cl); a.kk = k; a.scelte = routineFor(k).filter(lavoro).map(t => [nomeTappa(t), t.id]); }
   else a.txt += ' → nella pool, senza data';
   a.fai = () => { const p = k && puntoDi(k, a.scelte ? a.sel : id); if (giaC(nome, k, p, cl && cl.id)) return;
     const nid = newId(); if (ore) PV.orari[nid] = ore;
@@ -2138,7 +2151,7 @@ function capisci_(frase, ctx) {
       if (t && !(ore && dest)) {
         const kk = detto ? k : t.giorno || oggiK(), lk = routineFor(kk), suo = ore && !dest && lk.find((y, j) => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(lk, j)), p = suo || (dest && puntoDi(kk, dest.id)), a = { txt: 'Sposto «' + t.nome + '» → ' + (p ? nomeTappa(p) + ', ' : '') + quandoP(kk) + (suo ? ' alle ' + oraDa(ore.da) : '') };
         if (!canSchedule(kk)) { out.push(fuori(t.nome, kk)); continue; }
-        if (!p || !lavoro(p)) { a.txt += ', in quale punto?'; a.scelte = routineFor(kk).filter(lavoro).map(x => [nomeTappa(x), x.id]); }
+        if (!p || !lavoro(p)) { a.kk = kk; a.txt += ', in quale punto?'; a.scelte = routineFor(kk).filter(lavoro).map(x => [nomeTappa(x), x.id]); }
         a.fai = () => { togliSpunte(t); const x = findTask(t.id); x.giorno = kk; x.gws = [puntoDi(kk, a.scelte ? a.sel : p.id).gws]; delete x.fatta; if (suo) PV.orari[x.id] = ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da }; else if (kk !== t.giorno) delete PV.orari[x.id]; }; out.push(a); continue;
       }
       if (dest && ore && puntoDi(k, dest.id)) {
@@ -2875,6 +2888,29 @@ const azEsito = (c, t) => ({ txt: 'Esito di ' + c.nome + ': ' + (t || 'fatto'), 
 const nuovoGiro = (c, t) => ({ f: foto(), cl: JSON.stringify(CLIENTI), c: c, t: t, dubbi: [], az: [] });
 function salvaTutto(wk) { scopri(); prCache = {}; settimanaCambiata(); if (wk) { tstore.wk = WK.valida(tstore.wk); wkRicarica(); } inPool(); salvaT(); salvaArch(); salvaPV(); tutto(); }
 const pronta = a => !a.ko && !(a.scelte && a.sel == null);
+/* una task col giorno ma senza la sessione si mette subito, senza chiedere (Simone, 27 dicembre 2026). Se nella frase una sessione e'
+   detta, anche una volta sola o al plurale, vale per tutte; con piu' sessioni, quella detta prima della task. Se no la prima di quel
+   giorno ancora vuota, o quella con meno task; oggi solo fra quelle non finite */
+const SENZA_S = a => a.sel == null && a.scelte && a.kk && /, in quale punto\?$/.test(a.txt || '') && !/non c'è una sessione, in quale punto\?$/.test(a.txt);
+function mettiSubito(a, t) {
+  const k = a.kk, l = routineFor(k), q = norma(t), si = a.scelte.map(x => x[1]), dette = []; if (!si.length) return;
+  for (const [n, id] of a.scelte) { let i = q.indexOf(norma(n)); if (i < 0) { const p = puntiIn(t, k).find(x => x.id === id); if (p) i = norma(t.slice(0, p.i)).length; } if (i >= 0) dette.push([i, id]); }
+  const nome = norma((/^(?:.*?: )(.+?)(?: · importanza [ABC])? → /.exec(a.txt) || [])[1] || ''), gia_ = nome && tstore.tasks.find(x => !x.evento && x.giorno === k && norma(x.nome) === nome && a.scelte.some(y => y[1] === puntoTask(x)));
+  if (dette.length) {
+    dette.sort((x, y) => x[0] - y[0]); const i = nome ? q.indexOf(nome) : -1; a.sel = (dette.filter(x => i < 0 || x[0] <= i).pop() || dette[0])[1];
+  } else if (gia_) a.sel = puntoTask(gia_);      /* quel giorno c'e' gia': non se ne fa un'altra */
+  else {
+    const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), v = si.map(id => { const i = l.findIndex(x => x.id === id); return { id: id, fine: i < 0 ? 0 : fineTappa(l, i), n: i < 0 ? 99 : tstore.tasks.filter(x => !x.evento && x.giorno === k && gwsDi(x.gws).includes(l[i].gws)).length }; }), vive = k === oggiK() ? v.filter(x => x.fine > m) : v;
+    a.sel = (vive.length ? vive : v.slice(-1)).reduce((x, y) => (y.n < x.n ? y : x)).id;
+  }
+  a.txt = a.txt.replace(/, in quale punto\?$/, ', ' + nomeP(k, a.sel));
+}
+/* «un altro video»: Claude a volte chiede se e' lo stesso. L'ha detto, quindi e' una task in piu', nel giorno detto prima */
+function altraTask(a, t) {
+  if (!a.ko || !a.risposte || !a.risposte.length || !a.frase || !/(?<![a-zà-ú])(?:stess[oaie]|altr[oaie]|oltre|second[oa]|doppi[oae]|già)(?![a-zà-ú])/i.test(a.txt) || /\?$|(?<![a-zà-ú])(?:togli|sposta|cancella)/i.test(a.frase)) return a;
+  const i = t.toLowerCase().indexOf(a.frase.toLowerCase()), prima = i < 0 ? t : t.slice(0, i + a.frase.length); let k = null; for (const x of prima.split(/[\n.;,]|\s+e\s+/)) { const g = giornoIn(x); if (g) k = g.k; } if (k && !canSchedule(k)) k = null;
+  const g = giornoIn(a.frase); return azTask(pul(g ? a.frase.replace(g.m, ' ') : a.frase), k, null, null);
+}
 function applica(v, crea, giro) {
   if (v.par) { const _c = crea; crea = () => { const az = _c(); az.push(...conFrase(azParere(v.par, v.c), v.par)); return az; }; }   /* il parere va insieme al resto: un avviso solo, un Annulla solo */
   if (v.scritto != null) mettiRap(v.c.k, v.c.id, v.era);
@@ -2884,7 +2920,7 @@ function applica(v, crea, giro) {
     if (az.attesa && giro) az = [Object.assign(ko('Non è chiaro cosa non hai fatto'), { frase: v.t })];
     if (az.attesa) { if (v.scritto != null) { mettiRap(v.c.k, v.c.id, v.scritto); salvaPV(); } Object.assign(g, { attesa: v, rap: { crea: crea, az: az } }); mostraGiro(g); return true; }
     const vive = az.filter(a => !a.muta); if (!giro && vive.length === 1 && vive[0].scelte) vive[0].torna = v.t;      /* da sola: torna la frase com'era */
-    if (v.scritto != null) az.push({ muta: true, fai: () => mettiRap(v.c.k, v.c.id, v.scritto) }); for (const a of az) if (pronta(a)) { a.fai(); prCache = {}; g.az.push(a); } if (az.some(pronta)) salvaTutto(az.some(a => a.wk && pronta(a))); }
+    if (v.scritto != null) az.push({ muta: true, fai: () => mettiRap(v.c.k, v.c.id, v.scritto) }); for (let i = 0; i < az.length; i++) { const a = az[i] = altraTask(az[i], v.t || ''); if (SENZA_S(a)) mettiSubito(a, v.t || ''); if (pronta(a)) { a.fai(); prCache = {}; g.az.push(a); } } if (az.some(pronta)) salvaTutto(az.some(a => a.wk && pronta(a))); }
   catch (e) { console.error(e); rimetti(qui); if (!giro) ritorna(v, 'Qualcosa non ha funzionato: non ho cambiato niente. Il testo è qui.', true); return false; }
   g.doppie = (g.doppie || []).concat(doppie); g.dubbi.push(...az.filter(a => !pronta(a))); g.rap = !giro && az.rap ? { crea: crea, az: az } : null; if (az.dopo) az.dopo(); if (!giro) mostraGiro(g); return true;
 }
@@ -2897,7 +2933,7 @@ function riportaFrasi() {
 function mostraGiro(g) {
   if (g.attesa) { if (!cmQ.q.value.trim() && !document.querySelector('dialog[open]')) return apriGiro(g); cm.sospesi.push(g); return dire('Resoconto da confermare', { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
   const r = differenze(g), n = r.filter(x => x.tipo !== 'rap').length; if (g.scrittoLi != null && !n) return; if (!r.length && !g.dubbi.length) return avvisa(g.doppie && g.doppie.length ? g.doppie.join(' · ') : 'Era già così');
-  if (!g.dubbi.length && (n <= 3 || g.c.lista || (g.az.length && g.az.every(a => a.inc)) || (g.c.rev && r.every(x => x.tipo === 'parere')) || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
+  if (!g.dubbi.length && (n <= 3 || g.c.lista || (r.length <= 12 && r.every(x => x.tipo === 'task' && x.segno === '+')) || (g.az.length && g.az.every(a => a.inc)) || (g.c.rev && r.every(x => x.tipo === 'parere')) || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
   /* se intanto stai scrivendo o hai una finestra aperta, aspetta te */
   if (cmQ.q.value.trim() || document.querySelector('dialog[open]')) { if (g.dubbi.length) cm.sospesi.push(g); return dire(contaCose(r.length, g), { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
   apriGiro(g);
@@ -3052,6 +3088,8 @@ function riassunto(g, r) {
   if (g.rap && g.rap.az.rap) { const y = contoRap(g.rap.az), a = y.tot - y.fatte; return nomeP(g.rap.az.rap.k, g.rap.az.rap.id) + ': ' + (y.tot ? y.fatte + (y.fatte === 1 ? ' fatta' : ' fatte') + (a ? ', ' + a + (a === 1 ? ' aperta' : ' aperte') : '') : 'resoconto salvato'); }
   const v = r.filter(x => x.tipo !== 'rap' && !x.suo), x = v[0] || r[0], ne = r.filter(y => y.tipo === 'task'); if (ne.length === r.length && r.length > 1 && ne.every(y => y.segno === '+' && y.k === x.k && y.p === x.p)) return r.length + ' task ' + (x.k ? 'in ' + luogo(x.k, x.p) : 'nella pool');
   { const i = g.az.filter(a => a.inc); if (i.length && i.length === g.az.length) { const z = r.filter(y => y.tipo === 'punto' && y.segno === '-').map(y => y.nome); return i.map(a => a.txt).join(' · ') + (z.length ? '. Tolti quel giorno: ' + (z.length > 3 ? z.slice(0, 2).join(', ') + ' e altri ' + (z.length - 2) : z.join(', ')) : ''); } }
+  /* task in posti diversi: dove e' finita ognuna */
+  if (r.length > 1 && ne.length === r.length && ne.every(y => y.segno === '+')) { const m = new Map(); for (const y of ne) { const l = y.k ? luogo(y.k, y.p) : 'pool'; m.set(l, (m.get(l) || []).concat(y.nome)); } return ne.length + ' task aggiunte. ' + [...m].slice(0, 4).map(([l, n]) => maiu(l) + ': ' + (ne.length > 4 ? n.length : n.join(', '))).join('. ') + (m.size > 4 ? '…' : ''); }
   if (v.length > 1) return v.length + ' cambi'; const q = x.k && x.k !== oggiK() ? ', ' + quandoP(x.k) : '';
   switch (x.tipo) {
     case 'task': return x.segno === '+' ? (x.k ? 'Aggiunta a ' + luogo(x.k, x.p) : 'Aggiunta alla pool') : x.segno === '-' ? 'Tolta: ' + x.nome : x.segno === 'ok' ? 'Fatta: ' + x.nome : x.mossa ? (x.k ? 'Messa in ' + luogo(x.k, x.p) : 'Rimessa nella pool') : 'Cambiata: ' + x.nome;
@@ -3112,7 +3150,7 @@ function rigaGiro(x, g, rifai, testa) {
   const task = x.tipo === 'task' && x.segno !== '-' && x.segno !== 'ok' && findTask(x.id), ap = task && g.apre === x.id, d = el('div', (testa ? 'rie-p' : 'rie-r') + (x.segno === '-' ? ' tolta' : '') + (ap ? ' ap' : '')), s = el('div', 'rie-s');
   const seg = (x.tipo === 'spunta' || x.tipo === 'esito' || x.segno === 'ok' ? (x.segno === 'no' ? '○ ' : '✓ ') : x.on ? '✓ ' : ''), n = task ? bt('rie-n', '', () => { g.apre = ap ? null : x.id; apriGiro(g); }) : x.tipo === 'storia' && x.segno !== '-' ? bt('rie-n', '', () => { dlgV.close(); vai('storia', x.id); }) : el('div', 'rie-n');
   n.appendChild(el(testa ? 'b' : 'span', null, seg + x.nome)); const no = [x.nota, x.cli, x.giorni && altriGiorni(x)].filter(Boolean).join(' · '); if (no) n.appendChild(el('small', null, no)); if (task) n.setAttribute('aria-expanded', !!ap); s.appendChild(n);
-  if (x.segno === '-') s.appendChild(el('span', 'ptime', ['task', 'storia', 'rossa'].includes(x.tipo) ? 'tolta' : 'tolto')); else { if (x.prima) s.appendChild(el('s', null, x.prima)); if (x.ora) s.appendChild(el('span', 'ptime', x.ora)); } if (x.rank && x.segno !== '-') s.appendChild(rango(x.rank));
+  if (x.segno === '-') s.appendChild(el('span', 'ptime', ['task', 'storia', 'rossa'].includes(x.tipo) ? 'tolta' : 'tolto')); else { if (x.prima) s.appendChild(el('s', null, x.prima)); if (x.ora) s.appendChild(el('span', 'ptime', x.ora)); } if (x.rank && x.segno !== '-') s.appendChild(rango(x.rank, x.tipo === 'task' ? x.id : ''));
   s.appendChild(bt('tk', '×', () => { x.via(); rifai(x.wk); }, null, (x.segno === '-' ? 'Rimetti ' : 'Togli ') + x.nome.split('\n')[0])); d.appendChild(s); if (ap) d.appendChild(schedaTask(task, rifai, g)); return d;
 }
 /* la task aperta: nome, importanza, cliente, quando e a che ora. «Altro» apre la finestra con la descrizione */

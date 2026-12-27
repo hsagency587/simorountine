@@ -41,7 +41,7 @@ Le parole dell'app
 - La pool è l'elenco delle task senza giorno.
 
 Azioni
-- task_nuova: nome senza il giorno, il punto e l'importanza. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "". importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
+- task_nuova: nome senza il giorno, il punto e l'importanza. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "": la sceglie l'app, non usare "domanda". Una sessione detta una volta, anche al plurale («queste vanno nelle Golden Hour»), vale per tutte le task della frase, ognuna nel suo giorno. Il giorno detto vale per tutte le task finché non ne nomina un altro: non mettere mai una task in un giorno che non ha detto. «Un altro», «ancora un» è una task in più: non chiedere se è la stessa. importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
 - task_cambia: id della task e solo i campi che cambiano fra nome, importanza, cliente, da, a, testo (la descrizione).
 - task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta e task_togli: id.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
@@ -124,7 +124,7 @@ Azioni
     const serve = (n, f) => (!vicino ? ko(n + ': in quel giorno non si può cambiare') : !t ? ko(n + ': non trovo quel punto') : f());
     /* in quale sessione: quella detta, o si sceglie */
     const tk0 = x.tipo === 'task_sposta' && trova(x.id);
-    const dove = (a, metti) => { if (t && lavoro(t)) { a.txt += ' → ' + nomeTappa(t) + ', ' + quandoP(k); a.fai = () => metti(puntoDi(k, x.punto)); } else { a.sel = null; a.txt += ' → ' + quandoP(k) + ', in quale punto?'; a.torna = tk0 ? 'sposta «' + tk0.nome + '» ' + giornoF(k) : fraseTask(nome, k, x.importanza, cl, ore); a.scelte = routineFor(k).filter(lavoro).map(y => [nomeTappa(y), y.id]); a.fai = () => metti(puntoDi(k, a.sel)); } return a; };
+    const dove = (a, metti) => { if (t && lavoro(t)) { a.txt += ' → ' + nomeTappa(t) + ', ' + quandoP(k); a.fai = () => metti(puntoDi(k, x.punto)); } else { a.sel = null; a.kk = k; a.txt += ' → ' + quandoP(k) + ', in quale punto?'; a.torna = tk0 ? 'sposta «' + tk0.nome + '» ' + giornoF(k) : fraseTask(nome, k, x.importanza, cl, ore); a.scelte = routineFor(k).filter(lavoro).map(y => [nomeTappa(y), y.id]); a.fai = () => metti(puntoDi(k, a.sel)); } return a; };
     const tk = /^task_(?!nuova)/.test(x.tipo) ? trova(x.id) : null; if (/^task_(?!nuova)/.test(x.tipo) && !tk) return ko('Non trovo la task' + (nome ? ' «' + nome + '»' : ''));
     const ev = /^appuntamento_(?!nuovo)/.test(x.tipo) ? PV.eventi.find(e => e.id === x.id) : null; if (/^appuntamento_(?!nuovo)/.test(x.tipo) && !ev) return ko('Non trovo l\'appuntamento' + (nome ? ' «' + nome + '»' : ''));
     const cl = CLIENTI.find(c => c.id === (x.cliente || (ctx.solo && x.tipo === 'task_nuova' ? ctx.id : ''))) || null;
@@ -231,5 +231,5 @@ In testo metti la storia corretta, tutta. In titolo un titolo breve, da 2 a 6 pa
     if (r.ko) return r; if (r.j.stop_reason !== 'end_turn') return { ko: 'risposta non completa' };
     try { const x = JSON.parse(r.j.content.filter(b => b.type === 'text').pop().text), v = String(x.testo || '').trim(), q = v.length / t.trim().length; return q < .8 || q > 1.25 ? { ko: 'la correzione cambiava troppo il testo' } : { testo: v, titolo: maiu(taglia(x.titolo, 80)) }; } catch (e) { return { ko: 'risposta non valida' }; }
   }
-  window.VoceIA = { pronta: () => !!chiave('anthropic'), capisce: () => !!chiave('anthropic'), chiedi: chiedi, dividi: dividi, storia: storia };
+  window.VoceIA = { pronta: () => !!chiave('anthropic'), capisce: () => !!chiave('anthropic'), chiedi: chiedi, dividi: dividi, storia: storia, una: una };
 })();

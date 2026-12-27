@@ -505,3 +505,6 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* La settimana: punti nuovi, cancellare una task, cambi della Routine fissa */
 .pnome .nuo{margin-left:7px;font-size:11.5px;font-weight:600;color:var(--accent)}.gev.nuo b{color:var(--accent)}.bul li.tt .canc{flex:0 0 36px;width:36px;height:34px;margin:-4px -6px -4px 2px;font-size:17px;color:var(--muted)}
 .cambi h3.cbase{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.cbase button{min-height:32px;padding:0 2px 0 10px;font-size:12.5px;color:var(--muted)}
+/* la lettera si tocca: zona piu' larga, e A B C li' accanto */
+.rank{position:relative;cursor:pointer}.rank::after{content:"";position:absolute;inset:-11px -8px}.abc .rank::after,.abcd .rank::after,.cms .rank::after{content:none}
+.abcd{position:fixed;margin:0;padding:4px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);box-shadow:0 8px 28px rgb(0 0 0/.45)}.abcd[open]{display:flex;gap:2px}.abcd::backdrop{background:transparent}.abcd button{width:46px;height:44px;display:grid;place-items:center;border-radius:8px;font-size:18px;color:var(--text)}.abcd .on{box-shadow:inset 0 0 0 1.5px var(--accent)}.abcd .rank{width:27px;height:27px;font-size:14px;display:grid;place-items:center}
