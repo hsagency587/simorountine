@@ -488,5 +488,20 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .revi .x{font:inherit;color:var(--text-2);text-align:left;background:none;border:0;padding:0;min-height:30px;cursor:pointer}
 /* Clienti: quelli in stand-by */
 .cli.fermo .sm{margin:0 10px 0 6px}.sbt{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.cli.fermo{min-height:44px}.cli.fermo .nomes{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-/* l'importanza nelle task del cliente: un tocco e cambia */
-.tclk{flex:none;min-width:44px;min-height:36px;display:grid;place-items:center;margin-right:-8px;border:0;background:none;cursor:pointer}.tcl li .tclk .rank{flex:none}
+/* l'importanza nelle task del cliente: A, B e C in fila */
+.abc{flex:none!important;display:flex;margin-right:-6px}.abc button{width:30px;min-height:32px;display:grid;place-items:center;border:0;background:none;cursor:pointer}.tcl li .abc i{flex:none;font-size:12.5px;font-weight:600;color:var(--muted)}.tcl li .abc .rank{flex:none;display:grid;place-items:center}
+/* scheda del cliente piu' corta */
+.tclh{margin:5px 0 0}.tclh b{color:var(--text-2)}.tclr{padding:4px 0}@media(pointer:coarse){.tclr{padding:6px 0}.abc button{width:34px;min-height:40px}}.rcpt{min-height:32px;margin:2px 0 4px;font-size:13px}
+/* Storico, Clienti */
+.viste.quattro{grid-template-columns:repeat(4,1fr)}.stc{display:block;width:100%;text-align:left;padding:7px 0;border-bottom:1px solid var(--line);color:var(--text)}.stc small{font-size:12px;color:var(--muted)}.stc p{margin:1px 0 0;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}.stc.ros small{color:var(--danger)}
+/* le bolle della pagina Task e l'elenco che sale da li' */
+.drawer>.switches .switch.on{background:var(--accent);color:var(--bg)}.drawer>.switches button.switch{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.solo-ic{display:flex}.solo-ic svg{width:17px;height:17px}
+.sale{animation:sale .16s ease-out}@keyframes sale{from{transform:translateY(12px);opacity:0}}@media(prefers-reduced-motion:reduce){.sale{animation:none}}
+.sale li{display:flex;align-items:center;justify-content:space-between;gap:14px}.sale li b{color:var(--accent);font-size:13px}.sale li.on{color:var(--accent);font-weight:700}.sale li.gen{color:var(--muted)}
+.percli .clin{display:flex;align-items:center;justify-content:space-between}.percli .clin b{min-width:0}.percli .clin .tk{width:36px;height:32px;margin:-6px 0}
+/* la storia collegata a un giorno */
+.stgr{display:flex;align-items:center}.stgn{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;min-height:36px;padding:7px 0;text-align:left;font-size:15px;color:var(--text)}.stgn small{font-size:12px;color:var(--accent);font-weight:600}.stgn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stgr .tk{width:36px;height:36px;color:var(--muted)}.stgp{min-height:34px;font-size:13px;color:var(--muted);text-align:left}.riq .stg{padding:0 12px 2px}.riq .stgr .tk{margin-right:-10px}
+.lunga ul{max-height:min(60vh,420px);overflow-y:auto}.lunga li{max-width:min(78vw,340px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}.lunga li[data-v=nuova]{color:var(--accent);font-weight:600}
+/* La settimana: punti nuovi, cancellare una task, cambi della Routine fissa */
+.pnome .nuo{margin-left:7px;font-size:11.5px;font-weight:600;color:var(--accent)}.gev.nuo b{color:var(--accent)}.bul li.tt .canc{flex:0 0 36px;width:36px;height:34px;margin:-4px -6px -4px 2px;font-size:17px;color:var(--muted)}
+.cambi h3.cbase{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.cbase button{min-height:32px;padding:0 2px 0 10px;font-size:12.5px;color:var(--muted)}
