@@ -785,7 +785,7 @@ function paintNav() {
   const q = pagina ? (PROG.includes(pagina.n) ? 'prog' : pagina.n) : $('wdrawer').classList.contains('open') ? 'wo' : $('drawer').classList.contains('open') ? 'ta' : '';
   for (const b of document.querySelectorAll('#pnav [data-v]')) b.classList.toggle('on', b.dataset.v === q);
   const m = $('vpc'); if (m) for (const b of m.children) b.setAttribute('aria-pressed', b.dataset.m === (!fissa ? 'lista' : vista));
-  document.body.classList.toggle('pan', !!q); document.body.classList.toggle('edi', q === 'modifica' || q === 'fissa');
+  paintMatF(); document.body.classList.toggle('pan', !!q); document.body.classList.toggle('edi', q === 'modifica' || q === 'fissa');
   if (!q) riempi();
 }
 /* sul PC accanto alla giornata c'e' sempre qualcosa: se non si e' scelto altro, le task */
@@ -1612,6 +1612,10 @@ const scriveIn = l => { const a = document.activeElement; return !!a && l.contai
 const scorreL = () => { const l = $('list'); return /auto|scroll/.test(getComputedStyle(l).overflowY) && l.scrollHeight > l.clientHeight + 1 ? l : document.scrollingElement; };
 const radL = { querySelectorAll: q => $('list').querySelectorAll(q), get scrollTop() { return scorreL().scrollTop; }, set scrollTop(v) { scorreL().scrollTop = v; }, getBoundingClientRect: () => ({ top: $('top').getBoundingClientRect().bottom, bottom: cmB.getBoundingClientRect().top }) };
 /* c'e' solo nei giorni che si possono cambiare: oggi e quelli dopo */
+/* la matita anche nella Routine fissa, Giorno e Settimana: apre «Modifica i giorni» su quella data. Cambia solo il giorno, mai la base: la base
+   si cambia dall'Editor (Simone, 27 dicembre 2026) */
+const bMatF = bt('matf', '', () => apriGiorni(vista === 'day' && puoEd(viewKey) ? viewKey : oggiK()), 'pe', 'Modifica solo questo giorno'); bMatF.id = 'matf'; bMatF.hidden = true; document.body.appendChild(bMatF);
+function paintMatF() { const b = $('matf'); if (!b) return; b.hidden = !fissa || (vista === 'day' && !puoEd(viewKey)); const n = vista === 'day' ? 'Modifica solo ' + (viewKey === oggiK() ? 'oggi' : lungo(viewKey)) : 'Modifica i giorni, senza toccare la Routine fissa'; b.setAttribute('aria-label', n); b.title = n; }
 function paintMat() { const b = $('mat'); if (!b) return; b.hidden = fissa || !puoEd(viewKey); fondoL.classList.toggle('si', !!modL); if (b.classList.contains('si') === !!modL && b.childNodes.length) return; b.classList.toggle('si', !!modL); b.innerHTML = modL ? 'Fatto' : ico('pe'); b.setAttribute('aria-label', modL ? 'Fatto, torna alle spunte' : 'Modifica la checklist'); }
 function matita() {
   /* resta sotto gli occhi il punto che stava guardando */
