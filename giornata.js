@@ -1226,7 +1226,7 @@ function griglia(c) {
     const l = routineFor(k), ch = childrenOf(k), r = bt('gr' + (settAperto === k ? ' on' : ''), '', () => { settAperto = settAperto === k ? null : k; tutto(); }), ev = ch.flat().filter(e => !e.task && !e.mancata), messi = new Set(), w = el('span', 'gg');
     r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8)));
     /* solo se quel giorno ha dei cambi: lo rimette come nella Routine fissa (Simone, 27 dicembre 2026) */
-    if (aMano(k)) { const q = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); w.appendChild(q); }
+    let rip = null; if (aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
     r.appendChild(w);
     const mie = l.filter(lavoro); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
     for (const T of mie) {
@@ -1234,6 +1234,7 @@ function griglia(c) {
       const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
       for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
     }
+    if (rip) r.appendChild(rip);      /* in fondo a destra, lontano dal giorno e dalle sessioni: non si tocca per sbaglio */
     z.appendChild(r);
     for (const e of ev) if (!messi.has(e)) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
     if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
