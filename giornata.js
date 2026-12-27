@@ -6,7 +6,7 @@
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwork-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwork-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -1379,7 +1379,7 @@ function disSotto() {
   const cas = (key, nome) => { const on = !!c0[key], b = bt('scas' + (on ? ' si' : ''), '✓', () => { riconta(k, (ch, q) => q.id === t.id, () => setCheck(k, key, !on)); salva(); }, null, nome); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.disabled = !spunta; return b; };
   /* il rapporto sta in cima, sopra le task: si tocca e si detta */
   if (lavoro(t) && spunta) {
-    const boz = bozzeR()[k + '|' + t.id], fatto = (PV.rapporti[k] || {})[t.id] || '', w = boz != null ? boz : fatto, q = bt('rapv' + (w ? '' : ' vuoto'), '', () => { chiudiSotto(); apriRapporto(k, t); }, 're', 'Rapporto di ' + nomeTappa(t)); q.appendChild(el('span', null, w || 'Detta o scrivi il rapporto'));
+    const boz = bozzeR()[k + '|' + t.id], fatto = (PV.rapporti[k] || {})[t.id] || '', w = boz != null ? boz : fatto, q = bt('rapv' + (w ? '' : ' vuoto'), '', () => { chiudiSotto(); apriRapporto(k, t); }, null, 'Rapporto di ' + nomeTappa(t)); q.appendChild(el('span', null, w || 'Detta o scrivi il rapporto'));
     if (boz != null && boz !== fatto) q.appendChild(el('small', null, 'da salvare')); else if (c0[t.id]) q.appendChild(el('i', null, '✓')); c.appendChild(q);
   } else if (lavoro(t) && (PV.rapporti[k] || {})[t.id]) c.appendChild(el('p', 'rapv', PV.rapporti[k][t.id]));
   if (descr(k, t)) c.appendChild(rigaDescr(k, t));
@@ -1637,16 +1637,26 @@ function giornataMod(k, l, g, list) {
     const x = n.closest('.x'), li = x && x.closest('li[data-cosa]'); if (!li) return null; const q = li.dataset.cosa, y = findTask(q), e = PV.eventi.find(z => z.id === q);
     if (y) return y.evento ? null : { q: 't' + q, n: x, val: y.nome, lab: 'Nome della task', salva: v => { for (const z of serieDi(q)) z.nome = v; } };
     if (e) return { q: 'e' + q, n: x, val: e.title, lab: 'Nome dell\'appuntamento', salva: v => { e.title = v; caricaEventi(); } };
-    return righeP(viewKey, id).includes(q) ? { q: 'r' + id + q, n: x, val: q, lab: 'Riga', salva: v => cambiaRighe(viewKey, id, r => r.map(z => (z === q ? v : z)), 'g') } : null;
+    return righeP(viewKey, id).includes(q) ? { q: 'r' + id + q, riga: id, n: x, val: q, lab: 'Riga', salva: v => cambiaRighe(viewKey, id, r => r.map(z => (z === q ? v : z)), 'g') } : null;
+  };
+  /* il nome che c'era prima del primo cambio: PV.nomiO. «Ripristina» si vede solo col campo aperto, e solo se il nome e' stato cambiato */
+  const chi = (o, v) => (o.q[0] === 'p' ? 'p:' + viewKey + '|' + o.q.slice(1) : o.q[0] === 'r' ? 'r:' + viewKey + '|' + o.riga + '|' + v : o.q);
+  const primaDi = o => { const s = PV.nomiO[chi(o, o.val)]; if (s) return s; if (o.q[0] !== 'p') return ''; const b = baseDi(viewKey).find(x => idS(x) === o.q.slice(1)); return b ? nomeTappa(b) : ''; };
+  const segnaPrima = (o, v, era) => {
+    const S = PV.nomiO, o0 = primaDi(o) || o.val, via = kPiu(oggiK(), -9); delete S[chi(o, o.val)]; if (o.q[0] === 't') for (const z of serieDi(o.q.slice(1))) delete S['t' + z.id];
+    if (!era && o0 !== v) { if (o.q[0] === 't') for (const z of serieDi(o.q.slice(1))) S['t' + z.id] = o0; else S[chi(o, v)] = o0; }
+    for (const x in S) if (x[0] === 't' ? !findTask(x.slice(1)) : x[0] === 'e' ? !PV.eventi.some(z => 'e' + z.id === x) : x.slice(2, 12) < via) delete S[x];
   };
   const scrivi = o => {
     const i = el('input', 'rinomina'); i.value = o.val; i.maxLength = 200; i.setAttribute('aria-label', o.lab); let fatto = false;
-    const chiudi = si => { if (fatto) return; fatto = true; const v = maiu(i.value.trim()); i.remove(); if (!si || !v || v === o.val) return render(); const f = foto(), k = viewKey; o.salva(v); salvaTutto(); render(); annullabile('Ora si chiama «' + v + '»' + (o.t ? ', solo ' + quandoP(k) : ''), f); };
+    const orig = primaDi(o), chiudi = (si, era) => { if (fatto) return; fatto = true; const v = era ? orig : maiu(i.value.trim()); i.remove(); if (!si || !v || v === o.val) return render(); const f = foto(), k = viewKey; segnaPrima(o, v, era); o.salva(v); salvaTutto(); render(); annullabile('Ora si chiama «' + v + '»' + (o.t ? ', solo ' + quandoP(k) : ''), f); };
     i.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); chiudi(true); } else if (ev.key === 'Escape') { ev.preventDefault(); chiudi(false); } }); i.addEventListener('blur', () => chiudi(true)); i.addEventListener('click', ev => ev.stopPropagation());
-    o.n.textContent = ''; o.n.appendChild(i); i.focus(); i.select();
+    o.n.textContent = ''; const w = el('span', 'rinw'); w.appendChild(i);
+    if (orig && orig !== o.val) { const b = bt('ripn', 'Ripristina', ev => { ev.stopPropagation(); chiudi(true, true); }, null, 'Ripristina il nome: ' + orig); b.type = 'button'; b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); }); b.addEventListener('mousedown', ev => ev.preventDefault()); w.appendChild(b); }
+    o.n.appendChild(w); i.focus(); i.select();
   };
   L.addEventListener('click', ev => {
-    if (ev.target.closest && ev.target.closest('.rinomina')) return; const o = cosa(ev.target), ora = performance.now(); if (!o) { ult.q = ''; return; }
+    if (ev.target.closest && ev.target.closest('.rinw')) return; const o = cosa(ev.target), ora = performance.now(); if (!o) { ult.q = ''; return; }
     if (o.q !== ult.q || ora - ult.ora > 420) { ult = { q: o.q, ora: ora, aperti: JSON.stringify([aperti, PV.chiusi, [...lette]]) }; return; }
     ev.stopPropagation(); ev.preventDefault(); const q = ult; ult = { q: '', ora: 0 };
     if (o.t && infoDi(o.t, viewKey)) return avvisa('Qui si legge la dieta: si cambia da Workout, Dieta');
