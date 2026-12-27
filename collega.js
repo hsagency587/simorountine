@@ -247,6 +247,7 @@
         if (correggiRoll()) tutto();
         if (mettiDieta()) tutto();
         if (separaClienti()) tutto();
+        if (sessioniAgg()) { salvaPV(); tutto(); }
         if (!stato.dirty || (x && x.sha === stato.sha)) lette();      /* con cose da salvare le legge il salvataggio, che unisce le due */
         pronto = true; segna(''); await spunteWidget(); programma();
       } catch (e) { guasto(e); }
