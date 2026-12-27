@@ -73,7 +73,7 @@ const fGc = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric',
 const lungo = k => fG.format(new Date(k + 'T00:00:00'));
 const IC = {
   su: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', gr: '<path d="M3.5 19.5H8v-4.7h4.3v-4.7h4.2V5.4h4"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', gr: '<path d="M3.5 19.5v-4.6h5.7v-4.7h5.6V5.5h5.7v14z"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   li: '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-4a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h4z"/>',
   pe: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', re: '<path d="M6 3.5h8.5L19 8v12.5H6zM9 10h5M9 13.5h7M9 17h7"/>', pi: '<path d="M12 5v14M5 12h14"/>',
   lu: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', pa: '<path d="M8 5v14M16 5v14"/>',
