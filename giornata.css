@@ -525,3 +525,7 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .parr{display:flex;align-items:flex-start}.parr>:first-child{flex:1;min-width:0}.parr .stgp{flex:none;min-height:44px;padding:0 12px;white-space:nowrap}
 /* i cambi di un giorno, chiusi in una riga */
 .cgio{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px;text-align:left}.cgio b{flex:1;font-weight:600}.cgio span{font-size:13px;color:var(--muted)}.cgio i{font-style:normal;width:16px;text-align:center;color:var(--accent)}
+/* le sessioni dentro la task, compatte */
+#tGiorno[hidden]{display:none!important}.edsess .psl{max-height:none;margin:0}.edsess .psr{grid-template-columns:54px 1fr;gap:6px;padding:4px 0}.edsess .psr>b{font-size:12.5px;padding-top:8px}.psc{flex-wrap:nowrap}.psc .chip{flex:1 1 0;min-width:0;padding:0 4px;font-size:12.5px;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edsess .chip{min-height:33px}
+.giam{margin-top:10px}.cms small{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--muted)}
+#tCampiGiorno{display:block}#tCampiGiorno[hidden]{display:none}#tCampiGiorno>.commento-lab{padding:8px 0 2px;border:0}
