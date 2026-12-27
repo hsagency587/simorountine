@@ -335,7 +335,9 @@ function modificaFisso(k, sid) {
   if (!x) { modoFissa(false); view = new Date(k + 'T00:00:00'); viewKey = k; render(); return apriGiorni(k, (routineFor(k).find(y => y.sid === sid) || {}).id); }
   vedeDopo = due ? { [wd]: true } : null; apriRoutine({ day: x.day, sid: sid });
 }
-window.RoutineWeek.modifica = modificaFisso;
+/* in «Settimana» il tocco non porta piu' nell'editor (Simone, 27 dicembre 2026): Golden Hour e G Work aprono la finestra di quel giorno con
+   le task, gli altri blocchi niente. La Routine fissa si cambia solo dal tasto «Editor» */
+window.RoutineWeek.modifica = (k, sid) => { const t = routineFor(k).find(y => y.sid === sid); if (t && lavoro(t)) apriSotto(k, t.id); };
 /* una scritta breve in basso, senza bottoni */
 function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), 2600); }
 /* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
@@ -1125,8 +1127,8 @@ function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) 
 function sessGiorno(k) {
   const l = routineFor(k), ch = childrenOf(k), box = el('div', 'sess');
   l.forEach((t, i) => {
-    /* qui si mettono le task: solo Golden Hour e G Work. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo (Simone, 27 dicembre 2026) */
-    const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length) return;
+    /* qui si mettono le task: Golden Hour, G Work e gli impegni veri. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo (Simone, 27 dicembre 2026) */
+    const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length && !(nuovo && !t.linea && !notoB(t.t))) return;
     const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '')), r = el('div', 'pr');
     r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
     if (nuovo) r.appendChild(bt('tk', '×', () => { const f = foto(); togliV(k, t.id, 'g'); salvaEd(); annullabile(nomeTappa(t) + ': tolto ' + quandoP(k), f); }, null, 'Togli ' + nomeTappa(t)));
@@ -1228,8 +1230,10 @@ function griglia(c) {
     /* solo se quel giorno ha dei cambi: lo rimette come nella Routine fissa (Simone, 27 dicembre 2026) */
     let rip = null; if (aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
     r.appendChild(w);
-    const mie = l.filter(lavoro); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
+    /* le sessioni, e gli impegni veri di quel giorno al loro posto: il video a Pavia si', la cena spostata no (Simone, 27 dicembre 2026) */
+    const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => t.g == null && !t.linea && !notoB(t.t)).map(t => t.id)), mie = l.filter(t => lavoro(t) || nuovi.has(t.id)); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
     for (const T of mie) {
+      if (!lavoro(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); r.appendChild(q); continue; }
       const g = T.gws;
       const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
       for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
@@ -1599,6 +1603,34 @@ function giornataMod(k, l, g, list) {
     const f = foto(), v = quale(k), da = n.da, a = n.a > n.da ? n.a : null; q.blur(); nuovoPunto(k, x, da, a, v); modL.nuovo = null; salvaEd(); annullabile(x + ', ' + (a ? oraDa(da) + '–' + oraDa(a) : oraDa(da)), f);
   };
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); for (const x of [q, wa, wb, bt('tk', '', ag, 'pi', 'Aggiungi il punto')]) d.appendChild(x); li.appendChild(d); list.appendChild(li);
+}
+/* ---- doppio tocco su un nome nella checklist: si cambia li' (Simone, 27 dicembre 2026). Vale solo per quel giorno; Invio o un tocco
+   fuori salva, Esc lascia com'era. Il primo tocco fa quello di sempre, il secondo lo disfa e apre il nome ---- */
+{
+  let ult = { q: '', ora: 0 }; const L = $('list');
+  const cosa = n => {
+    if (fissa || modL || !puoEd(viewKey) || !n.closest) return null; const p = n.closest('.pt[data-tappa]'); if (!p) return null; const id = p.dataset.tappa, t = puntoDi(viewKey, id); if (!t) return null;
+    const pn = n.closest('.pnome'); if (pn) return { q: 'p' + id, n: pn, val: nomeTappa(t), lab: 'Nome del punto', t: t, salva: v => cambiaV(viewKey, id, { t: v }, 'g') };
+    const x = n.closest('.x'), li = x && x.closest('li[data-cosa]'); if (!li) return null; const q = li.dataset.cosa, y = findTask(q), e = PV.eventi.find(z => z.id === q);
+    if (y) return y.evento ? null : { q: 't' + q, n: x, val: y.nome, lab: 'Nome della task', salva: v => { for (const z of serieDi(q)) z.nome = v; } };
+    if (e) return { q: 'e' + q, n: x, val: e.title, lab: 'Nome dell\'appuntamento', salva: v => { e.title = v; caricaEventi(); } };
+    return righeP(viewKey, id).includes(q) ? { q: 'r' + id + q, n: x, val: q, lab: 'Riga', salva: v => cambiaRighe(viewKey, id, r => r.map(z => (z === q ? v : z)), 'g') } : null;
+  };
+  const scrivi = o => {
+    const i = el('input', 'rinomina'); i.value = o.val; i.maxLength = 200; i.setAttribute('aria-label', o.lab); let fatto = false;
+    const chiudi = si => { if (fatto) return; fatto = true; const v = maiu(i.value.trim()); i.remove(); if (!si || !v || v === o.val) return render(); const f = foto(), k = viewKey; o.salva(v); salvaTutto(); render(); annullabile('Ora si chiama «' + v + '»' + (o.t ? ', solo ' + quandoP(k) : ''), f); };
+    i.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); chiudi(true); } else if (ev.key === 'Escape') { ev.preventDefault(); chiudi(false); } }); i.addEventListener('blur', () => chiudi(true)); i.addEventListener('click', ev => ev.stopPropagation());
+    o.n.textContent = ''; o.n.appendChild(i); i.focus(); i.select();
+  };
+  L.addEventListener('click', ev => {
+    if (ev.target.closest && ev.target.closest('.rinomina')) return; const o = cosa(ev.target), ora = performance.now(); if (!o) { ult.q = ''; return; }
+    if (o.q !== ult.q || ora - ult.ora > 420) { ult = { q: o.q, ora: ora, aperti: JSON.stringify([aperti, PV.chiusi, [...lette]]) }; return; }
+    ev.stopPropagation(); ev.preventDefault(); const q = ult; ult = { q: '', ora: 0 };
+    if (o.t && infoDi(o.t, viewKey)) return avvisa('Qui si legge la dieta: si cambia da Workout, Dieta');
+    /* quello che il primo tocco ha aperto o chiuso torna com'era */
+    if (JSON.stringify([aperti, PV.chiusi, [...lette]]) !== q.aperti) { const [a, ch, le] = JSON.parse(q.aperti); aperti = a; PV.chiusi = ch; lette.clear(); for (const z of le) lette.add(z); salvaPV(); render(); }
+    const sel = o.q[0] === 'p' ? L.querySelector('.pt[data-tappa="' + CSS.escape(o.q.slice(1)) + '"] .pnome') : [...L.querySelectorAll('li[data-cosa]')].find(z => z.dataset.cosa === (o.q[0] === 'r' ? o.val : o.q.slice(1))); o.n = o.q[0] === 'p' ? sel : sel && sel.querySelector('.x'); if (o.n) scrivi(o);
+  }, true);
 }
 $('list').addEventListener('focusout', () => setTimeout(() => { if (modL && modL.dopo && !scriveIn($('list'))) tutto(); }, 300));
 /* un appuntamento: nome, inizio, fine, via */
