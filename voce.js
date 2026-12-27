@@ -46,7 +46,7 @@ Azioni
 - task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta e task_togli: id.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
 - punto_togli: giorno, punto. punto_nuovo: giorno, nome, da, a. "Al posto di X metti Y" è punto_togli di X più punto_nuovo di Y con gli stessi orari.
-- Se dice che dalle X alle Y è via, fuori, impegnato, o che fa una cosa in un orario preciso, è un punto_nuovo (o una task_nuova con da e a, se è una cosa da fare che sta tutta dentro una sessione). Si incastra lì, anche se cade dentro o sopra altri punti: gli altri non si tolgono, non si accorciano e non si spostano, e non si chiede cosa farne. Se vuole cambiare anche quelli, lo dice lui.
+- Se dice che dalle X alle Y è via, fuori, impegnato, o che fa una cosa in un orario preciso, è un punto_nuovo (o una task_nuova con da e a, se è una cosa da fare che sta tutta dentro una sessione). Dillo e basta, anche se cade sopra altri punti: è l'app che gli fa posto, tu non togliere, accorciare o spostare gli altri e non chiedere cosa farne.
 - riga_aggiungi: giorno, punto, le righe in elenco. riga_cambia: la riga di adesso in nome, quella nuova in testo. riga_togli: la riga in nome.
 - In una sessione "aggiungi X" è task_nuova. riga_aggiungi in una sessione solo se dice che vale per più giorni.
 - vale, per punti e righe: "giorno" se dice un giorno o oggi; "settimana" per tutta quella settimana; "settimane" con il numero in settimane per quel giorno della settimana ripetuto ("il giovedì per 3 settimane"); "ogni" se vale sempre in quel giorno della settimana ("ogni mercoledì", "il lunedì da ora in poi"), con in giorno la prossima data di quel giorno; "tutti" se dice tutti i giorni; "sempre" se dice sempre o da ora in poi senza nominare un giorno. "ogni", "tutti" e "sempre" cambiano la Routine fissa. Se non dice per quanto, lascia vale "": l'app glielo chiede. Se "posto" ha "routine_fissa", senza altre parole vale "sempre".
@@ -119,6 +119,7 @@ Azioni
     const primoCon = id => [ctx.k].concat(Array.from({ length: 14 }, (_, n) => kPiu(oggiK(), n))).find(g => g && g >= oggiK() && puntoDi(g, id)) || '';
     const k = DATA.test(x.giorno) && !isNaN(new Date(x.giorno + 'T00:00:00')) ? x.giorno : x.giorno || !['', 'sempre', 'tutti', 'settimana'].includes(x.vale || '') ? '' : x.punto && /^(?:punto|riga)_(?!nuovo)/.test(x.tipo) ? primoCon(x.punto) : x.tipo === 'punto_nuovo' ? (ctx.k >= oggiK() ? ctx.k : oggiK()) : '', nome = taglia(x.nome, 200), testo = taglia(x.testo, 20000), ore = oreDette(x);
     const t = k && x.punto ? puntoDi(k, x.punto) : null, vicino = k && k >= kPiu(oggiK(), -1) && k <= kPiu(oggiK(), 60);
+    const posto = f => (f === 'g' && ore && ore.a > ore.da ? incastra(k, maiu(nome), ore.da, ore.a) : nuovoPunto(k, maiu(nome), ore.da, ore.a || null, f));
     const cambio = (txt, fn) => azCambio(txt, k || oggiK(), x.vale === 'giorno', x.vale === 'settimana' ? 'questa settimana' : x.vale === 'settimane' && x.settimane > 1 ? 'per ' + Math.min(26, x.settimane) + ' settimane' : '', fn, { ogni: 'o', sempre: 's', tutti: 't' }[x.vale]);
     const serve = (n, f) => (!vicino ? ko(n + ': in quel giorno non si può cambiare') : !t ? ko(n + ': non trovo quel punto') : f());
     /* in quale sessione: quella detta, o si sceglie */
@@ -168,8 +169,8 @@ Azioni
       });
       case 'punto_togli': return serve(nome || 'Punto', () => cambio('Tolgo il punto ' + nomeTappa(t), f => togliPunto(k, t.id, f)));
       case 'punto_nuovo': if (!nome || !vicino) return ko('Punto nuovo: manca il nome o il giorno'); if (!ore) return ko('Il punto «' + nome + '»: a che ora?');
-        if (!x.vale) return azCambio('Nuovo punto: ' + maiu(nome) + ', ' + oraDa(ore.da) + (ore.a ? '–' + oraDa(ore.a) : ''), k, true, '', f => nuovoPunto(k, maiu(nome), ore.da, ore.a || null, f), 'g');      /* se non dice per quanto, vale per quel giorno */
-        return cambio('Nuovo punto: ' + maiu(nome) + ', ' + oraDa(ore.da) + (ore.a ? '–' + oraDa(ore.a) : ''), f => nuovoPunto(k, maiu(nome), ore.da, ore.a || null, f));
+        if (!x.vale) return azCambio('Nuovo punto: ' + maiu(nome) + ', ' + oraDa(ore.da) + (ore.a ? '–' + oraDa(ore.a) : ''), k, true, '', f => (ore.a > ore.da ? incastra(k, maiu(nome), ore.da, ore.a) : nuovoPunto(k, maiu(nome), ore.da, null, 'g')), 'g');      /* se non dice per quanto, vale per quel giorno */
+        return cambio('Nuovo punto: ' + maiu(nome) + ', ' + oraDa(ore.da) + (ore.a ? '–' + oraDa(ore.a) : ''), posto);
       case 'riga_aggiungi': { const r = (x.elenco || []).map(y => maiu(taglia(y, 200))).filter(Boolean); return serve('Righe', () => (r.length ? cambio('Aggiungo «' + r.join('», «') + '» a ' + nomeTappa(t), f => cambiaPunto(k, t.id, { nota: righeP(k, t.id).concat(r).join('\n') }, f)) : ko(nomeTappa(t) + ': cosa aggiungo?'))); }
       case 'riga_cambia': case 'riga_togli': return serve('Riga', () => {
         const r = righeP(k, t.id).find(y => uguale(y, nome)), via = x.tipo === 'riga_togli'; if (!r) return ko('In ' + nomeTappa(t) + ' non trovo «' + nome + '»'); if (!via && !testo) return ko('«' + r + '»: cosa scrivo?');
