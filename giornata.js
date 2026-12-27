@@ -1124,14 +1124,12 @@ document.addEventListener('click', ev => {
 /* un appuntamento scritto qui, non quelli di Google */
 function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) return; const f = foto(); PV.eventi = PV.eventi.filter(y => y.id !== id); caricaEventi(); salvaTutto(); annullabile(e.title + ': tolto', f); }
 /* le sessioni di un giorno, con lo stile della checklist */
-/* una sessione che quel giorno e' nuova, o ha ore o nome diversi dalla Routine fissa: in blu (Simone, 27 dicembre 2026) */
-const diversa = (k, t) => { const D = PV.date[k] || {}; if ((D.agg || []).some(x => x.id === t.id)) return true; const z = (D.cam || {})[t.id], b = z && baseDi(k).find(x => idS(x) === t.id); return !!b && ['da', 'a', 't'].some(q => z[q] !== undefined && z[q] !== b[q]); };
 function sessGiorno(k) {
   const l = routineFor(k), ch = childrenOf(k), box = el('div', 'sess');
   l.forEach((t, i) => {
     /* qui si mettono le task: Golden Hour, G Work e gli impegni veri. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo (Simone, 27 dicembre 2026) */
     const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length && !(nuovo && !t.linea && !notoB(t.t))) return;
-    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '') + (lavoro(t) && diversa(k, t) ? ' cambiata' : '')), r = el('div', 'pr');
+    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '')), r = el('div', 'pr');
     r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
     if (nuovo) r.appendChild(bt('tk', '×', () => { const f = foto(); togliV(k, t.id, 'g'); salvaEd(); annullabile(nomeTappa(t) + ': tolto ' + quandoP(k), f); }, null, 'Togli ' + nomeTappa(t)));
     if (lavoro(t)) { const z = el('span', 'tks'); z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + nomeTappa(t))); z.prepend(bt('pb dpool', 'Dalla pool', () => openPesca(t.gws, k), null, 'Metti task dalla pool in ' + nomeTappa(t))); r.appendChild(z); }
@@ -1237,7 +1235,7 @@ function griglia(c) {
     for (const T of mie) {
       if (!lavoro(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); r.appendChild(q); continue; }
       const g = T.gws;
-      const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '') + (diversa(k, T) ? ' cambiata' : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
+      const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
       for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
     }
     if (rip) r.appendChild(rip);      /* in fondo a destra, lontano dal giorno e dalle sessioni: non si tocca per sbaglio */
