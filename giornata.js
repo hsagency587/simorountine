@@ -1377,11 +1377,7 @@ function disSotto() {
   const figli = inOrdine(childrenOf(k)[i], l, i), box = el('div', 'stv');
   const salva = (muto) => { touch(); saveLocal(); salvaPV(); if (muto) { render(); paintDrawer(); } else tutto(); };
   const cas = (key, nome) => { const on = !!c0[key], b = bt('scas' + (on ? ' si' : ''), '✓', () => { riconta(k, (ch, q) => q.id === t.id, () => setCheck(k, key, !on)); salva(); }, null, nome); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.disabled = !spunta; return b; };
-  /* il rapporto sta in cima, sopra le task: si tocca e si detta */
-  if (lavoro(t) && spunta) {
-    const boz = bozzeR()[k + '|' + t.id], fatto = (PV.rapporti[k] || {})[t.id] || '', w = boz != null ? boz : fatto, q = bt('rapv' + (w ? '' : ' vuoto'), '', () => { chiudiSotto(); apriRapporto(k, t); }, null, 'Rapporto di ' + nomeTappa(t)); q.appendChild(el('span', null, w || 'Detta o scrivi il rapporto'));
-    if (boz != null && boz !== fatto) q.appendChild(el('small', null, 'da salvare')); else if (c0[t.id]) q.appendChild(el('i', null, '✓')); c.appendChild(q);
-  } else if (lavoro(t) && (PV.rapporti[k] || {})[t.id]) c.appendChild(el('p', 'rapv', PV.rapporti[k][t.id]));
+  /* qui si cambiano solo le task: il rapporto si fa e si rilegge dalla sua icona */
   if (descr(k, t)) c.appendChild(rigaDescr(k, t));
   for (const r of inVista(k, t)) { const d = el('div', 'sr'); d.appendChild(cas(chiaveNota(t.id, r), r)); d.appendChild(el('span', 'sn', r)); box.appendChild(d); }
   const mie = figli.filter(e => e.task);
