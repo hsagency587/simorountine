@@ -1539,6 +1539,15 @@ function campoE(cls, val, lab, fn) {
   const i = el('input', cls); i.value = val; i.maxLength = 200; i.setAttribute('aria-label', lab); let era = val;
   i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); i.addEventListener('change', () => { const v = i.value.trim(); if (!v) { i.value = era; return; } fn(v, era); era = v; }); return i;
 }
+/* «Ripristina» nell'editor a mano di un giorno (Simone, 27 dicembre 2026): un punto cambiato torna come nella Routine fissa, una task
+   rinominata riprende il suo nome, un punto tolto torna al suo posto. Si vede solo se c'e' qualcosa da rimettere */
+const baseP = (k, id) => baseDi(k).find(x => idS(x) === id);
+const cambiato = (k, id) => { const c = ((PV.date[k] || {}).cam || {})[id], b = baseP(k, id); return !!c && !!b && Object.keys(c).some(q => String(c[q] == null ? '' : c[q]) !== String(b[q] == null ? '' : b[q])); };
+/* un punto accorciato o tolto da un impegno: rimesso a mano, togliendo l'impegno non si tocca piu' */
+const fuoriCop = (k, id) => { for (const o of Object.values(PV.cop || {})) if (o.k === k && o.l) o.l = o.l.filter(m => m.id !== id); };
+const rimettiP = (k, id, v) => { for (const g of [...new Set([k].concat(conPunto(k, id, v)))]) { fuoriCop(g, id); const c = (PV.date[g] || {}).cam; if (c) delete c[id]; for (const q in PV.nomiO) if (q === 'p:' + g + '|' + id) delete PV.nomiO[q]; } prCache = {}; };
+const nomeVero = x => { const o = PV.nomiO['t' + x.id]; return o && o !== x.nome ? o : ''; };
+const nomeNuovoT = (x, v) => { const o = PV.nomiO['t' + x.id] || x.nome; for (const y of serieDi(x.id)) { y.nome = v; if (o === v) delete PV.nomiO['t' + y.id]; else PV.nomiO['t' + y.id] = o; } };
 function blocco(k, i, st, rad) {
   const l = routineFor(k), t = l[i], b = el('div', 'eb'), h = el('div', 'eh'), z = el('div', 'elis'), v = () => quale(k), n = nomeTappa(t); b._t = t;
   h.appendChild(campoE('en', n, 'Nome del punto', x => { cambiaV(k, t.id, { t: maiu(x) }, v()); salvaEd(true); }));
@@ -1547,6 +1556,7 @@ function blocco(k, i, st, rad) {
     cambiaV(k, t.id, { da: s, a: e || s, linea: !e }, v()); salvaEd(true); setTimeout(() => { if ($('stbv') || pagina || modL) tutto(); }, 260); }); return w; };
   const wa = ora('Inizio', t.da), wb = ora('Fine', t.linea ? null : fineTappa(l, i)), da = wa.campo, al = wb.campo; h.appendChild(wa); h.appendChild(wb);
   h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + dettoP(k, q), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
+  if (cambiato(k, t.id)) { const o = baseP(k, t.id), q = bt('ripb', '↺ Ripristina', () => { const f = foto(); rimettiP(k, t.id, v()); salvaEd(); annullabile(nomeTappa(o) + ': come nella Routine fissa', f); }, null, 'Ripristina ' + n); q.type = 'button'; q.appendChild(el('small', null, nomeTappa(o) + ', ' + oreP(o.da, o.linea ? o.da : o.a))); b.appendChild(q); }
   if (descr(k, t)) b.appendChild(rigaDescr(k, t, r => { cambiaRighe(k, t.id, () => r, v()); salvaEd(true); }));
   const voci = (lavoro(t) ? [] : righeP(k, t.id)).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
   for (const o of voci) {
@@ -1569,7 +1579,8 @@ function blocco(k, i, st, rad) {
       salvaEd(); annullabile('Spostata', f);
     }));
     d.appendChild(campoE('en', o.x ? o.x.nome : o.r, 'Nome', (x, era) => {
-      if (o.x) o.x.nome = x; else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
+      if (o.x) { nomeNuovoT(o.x, x); setTimeout(() => { if ($('stbv') || modL) tutto(); }, 260); } else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
+    if (o.x && nomeVero(o.x)) { const v0 = nomeVero(o.x); d.appendChild(bt('ripn', 'Ripristina', () => { const f = foto(); nomeNuovoT(o.x, v0); salvaEd(); annullabile('Di nuovo «' + v0 + '»', f); }, null, 'Ripristina il nome: ' + v0)); }
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
     if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
     d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
@@ -1607,6 +1618,9 @@ function giornataMod(k, l, g, list) {
     const li = el('li', 'edp'), b = blocco(k, i, modL, radL), v = visto(k, t); li.dataset.tappa = t.id; if (norma(v) !== norma(nomeTappa(t))) b.querySelector('.eh').after(el('p', 'edn', v));
     li.appendChild(b); list.appendChild(li); rows.push({ t: t, el: li, evs: g[i] });
   });
+  /* i punti tolti da questo giorno: si rimettono da qui */
+  for (const id of [...new Set((PV.date[k] || {}).via || [])]) { const b = baseP(k, id); if (!b) continue; const li = el('li', 'edp tolto'), n0 = nomeTappa(b); li.appendChild(el('span', 'en', n0)); li.appendChild(el('span', 'sm', oreP(b.da, b.linea ? b.da : b.a)));
+    li.appendChild(bt('ripn', 'Ripristina', () => { const f = foto(), d = PV.date[k]; d.via = d.via.filter(q => q !== id); fuoriCop(k, id); prCache = {}; salvaEd(); annullabile(n0 + ': rimesso', f); }, null, 'Rimetti ' + n0)); list.appendChild(li); }
   /* un punto nuovo: nome e ora. Senza la fine e' una riga con la sola ora, come «Lavarsi i denti» */
   const n = modL.nuovo = modL.nuovo || { t: '', da: null, a: null }, li = el('li', 'edp nuovo'), d = el('div', 'eh'), q = el('input', 'en'), wa = oraE('Inizio del nuovo punto', n.da), wb = oraE('Fine del nuovo punto', n.a);
   q.placeholder = 'Nuovo punto'; q.maxLength = 200; q.value = n.t; q.setAttribute('aria-label', 'Nuovo punto'); q.addEventListener('input', () => { n.t = q.value; }); wa.campo.addEventListener('change', () => { n.da = minV(wa.campo.value); }); wb.campo.addEventListener('change', () => { n.a = minV(wb.campo.value); });
