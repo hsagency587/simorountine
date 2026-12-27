@@ -375,7 +375,6 @@ function allineaSeconda(prima) {
   RW.salva = () => { RW.chiudi(); if (window.salvaOra) salvaOra().then(() => avvisa(gwStato() || 'Salvato')); else avvisa('Salvato'); };
   RW.versioneDi = k => PV.ver[wdDi(k)] ? { nome: PV.ver[wdDi(k)].nome, si: haWC(k) } : null;
   RW.scegli = (k, si) => { giovediWC(k, si); saveLocal(); salvaPV(); tutto(); };
-  RW.nuovaV = k => { RW.creaV(wdDi(k)); vedeDopo = { [wdDi(k)]: true }; apriRoutine({ day: wdDi(k), sid: null }); };
   RW.get = () => { const w = vista7(); for (const x of w.sess) if (inB(x)) x.group = ''; return w; };   /* nella seconda versione niente e' collegato agli altri giorni */
   RW.versioni = () => { const o = {}; for (const d in PV.ver) o[d] = { nome: PV.ver[d].nome, vede: !!vede[d] }; return o; };
   RW.guarda = (d, b) => { vede[d] = b; };
@@ -465,7 +464,7 @@ function taskNeiBlocchi() {
 render = function () {
   $('vgio').textContent = ''; paintRosse();
   if (fissa) {
-    _render(); if (vista === 'day') $('vgio').appendChild(PV.ver[wdDi(viewKey)] ? tastoWC(viewKey) : bt('vgb', '+ Versione', () => window.RoutineWeek.nuovaV(viewKey)));
+    _render(); if (vista === 'day' && PV.ver[wdDi(viewKey)]) $('vgio').appendChild(tastoWC(viewKey));      /* qui la versione si cambia, se c'e' gia'; una nuova si crea solo nell'Editor (Simone, 27 dicembre 2026) */
     for (const r of rows) if (lavoro(r.t)) for (const n of r.el.querySelectorAll('.bnota,.bi')) { const v = inVista(viewKey, r.t).join('\n'); if (v) n.textContent = v; else n.remove(); }   /* le sessioni di lavoro non hanno altro li' */
     if (vista === 'day') taskNeiBlocchi(); paintNav(); return;
   }

@@ -1832,11 +1832,12 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       var num = el("span", "wd-num"); num.textContent = d.num; nm.append(num);
       var sm = el("span", "dsum"); sm.textContent = n ? n + " task" : "";
       h.append(nm);
-      /* la versione di quel giorno si sceglie anche da qui */
-      if (P && P.versioneDi && d.posa) {
-        var v = P.versioneDi(d.k), bx = el("span", "vers"), bb = el("button", v && v.si ? "on" : ""); bb.type = "button"; bb.textContent = v ? (v.si ? v.nome : "Base") : "+";
-        bb.title = v ? "Cambia versione" : "Seconda versione di " + DAYS[d.wd]; bb.setAttribute("aria-label", bb.title);
-        bb.addEventListener("click", function(e){ e.stopPropagation(); if (v) P.scegli(d.k, !v.si); else P.nuovaV(d.k); }); bx.append(bb); h.append(bx);
+      /* la versione di quel giorno si cambia anche da qui, se c'e' gia'; una nuova si crea solo nell'editor */
+      var v = P && P.versioneDi && d.posa ? P.versioneDi(d.k) : null;
+      if (v) {
+        var bx = el("span", "vers"), bb = el("button", v.si ? "on" : ""); bb.type = "button"; bb.textContent = v.si ? v.nome : "Base";
+        bb.title = "Cambia versione"; bb.setAttribute("aria-label", bb.title);
+        bb.addEventListener("click", function(e){ e.stopPropagation(); P.scegli(d.k, !v.si); }); bx.append(bb); h.append(bx);
       }
       h.append(sm); wHead.append(h);
     });
