@@ -38,6 +38,19 @@
     }
   }
 
+  /* ---- le copie della Routine fissa: ogni salvataggio online resta nella storia del deposito. Fra quelle degli ultimi giorni, la piu'
+     recente con meno punti uno sull'altro ---- */
+  window.copieRoutine = async (conta, passo) => {
+    const REP = BASE.split('/contents/')[0], api = async u => { const r = await fetch(REP + u, { headers: ghHeaders(), cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error('http'), { stato: r.status }); return r.json(); };
+    const dal = encodeURIComponent(new Date(Date.now() - 4 * 864e5).toISOString()), storia = async f => (await api('/commits?sha=' + TASK_BRANCH + '&path=' + f + '&per_page=80&since=' + dal)).map(x => ({ sha: x.sha, q: x.commit.committer.date }));
+    const apri = async (f, sha) => { const j = await api('/contents/' + f + '?ref=' + sha), c = j.content ? j.content : (await api('/git/blobs/' + j.sha)).content; return JSON.parse(await decifra(b64dec(c))); };
+    const l = await storia('tasks.json'), out = new Array(l.length); let i = 0, fatti = 0;
+    await Promise.all([1, 2, 3, 4, 5].map(async () => { while (i < l.length) { const n = i++; try { const d = await apri('tasks.json', l[n].sha), w = d.routine && validWeek(d.routine.week); if (w && w.sess.length > 20) out[n] = { week: w, sopra: conta(w), q: l[n].q }; } catch (e) { /* una copia illeggibile si salta */ } passo(++fatti, l.length); } }));
+    let m = null; for (const x of out) if (x && (!m || x.sopra < m.sopra)) m = x; if (!m) return undefined;
+    try { const g = (await storia('gw.json')).find(x => x.q <= m.q); if (g) { const d = await apri('gw.json', g.sha); if (d.pv && Array.isArray(d.pv.gioWC)) m.gioWC = d.pv.gioWC; } } catch (e) { /* resta la seconda versione di adesso */ }
+    const d = new Date(m.q); m.quando = lungo(dayKey(d)) + ' alle ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return m;
+  };
+
   /* ---- telefono e PC insieme ----
      Se online c'e' una versione che qui non si e' ancora vista, si uniscono le due: vale chi ha cambiato quella cosa
      rispetto all'ultima versione in comune; se l'hanno cambiata tutti e due, vale questo apparecchio. I testi scritti a mano nella

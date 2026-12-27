@@ -508,6 +508,7 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* la lettera si tocca: zona piu' larga, e A B C li' accanto */
 .rank{position:relative;cursor:pointer}.rank::after{content:"";position:absolute;inset:-11px -8px}.abc .rank::after,.abcd .rank::after,.cms .rank::after{content:none}
 .abcd{position:fixed;margin:0;padding:4px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);box-shadow:0 8px 28px rgb(0 0 0/.45)}.abcd[open]{display:flex;gap:2px}.abcd::backdrop{background:transparent}.abcd button{width:46px;height:44px;display:grid;place-items:center;border-radius:8px;font-size:18px;color:var(--text)}.abcd .on{box-shadow:inset 0 0 0 1.5px var(--accent)}.abcd .rank{width:27px;height:27px;font-size:14px;display:grid;place-items:center}
-/* tante sessioni: colonne strette, nomi su due righe */
-.gt{align-items:end}.gt span{line-height:1.15;overflow-wrap:anywhere;min-width:0}.gri.fitta .gr{grid-template-columns:52px var(--col);gap:3px}.gri.fitta .gt span{font-size:10.5px}.gri.fitta .gq small{padding:0 2px;font-size:10.5px}
+/* il nome della sessione dentro il quadretto */
+.gq .gn{font-size:11px;font-weight:500;line-height:1.15;color:var(--muted)}.gq:is(.p1,.p2,.p3) .gn{color:var(--text-2)}.gq .gc{line-height:1.15}.gq{min-height:46px;padding:4px 0}.gri .gr{grid-template-columns:54px var(--col)}.gr.fitta{gap:3px}.gr.fitta .gq small{padding:0 2px;font-size:10.5px}
 .se .dpool{min-height:30px;padding:0 9px;font-size:12px}
+.spb{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px 0 10px;padding:9px 11px;border:1px solid var(--danger);border-radius:8px;font-size:14px}.spb span{flex:1 1 180px}.copb{list-style:none;margin:2px 0 10px;padding:0;max-height:32vh;overflow:auto;font-size:14px;line-height:1.5}
