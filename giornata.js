@@ -859,16 +859,23 @@ function corpoGiorno(k) {
     const li = el('li', p.fatto ? 'f' : 'n'); li.appendChild(el('i', null, p.fatto ? '✓' : '○'));
     const d = el('div'), h = el('p', 'oh'); h.appendChild(el('b', null, p.nome)); h.appendChild(el('span', 'ptime', p.ora)); d.appendChild(h);
     /* le sotto-task in fila, una di fianco all'altra */
-    if (p.task.length) { const f = el('p', 'fila'); for (const x of p.task) f.appendChild(el('span', x.tolta ? 'tol' : x.fatto ? '' : 'no', (x.tolta ? '– ' : x.fatto ? '✓ ' : '○ ') + x.nome)); d.appendChild(f); }
+    if (p.task.length && lavoro(p.t)) { const f = el('ul', 'stt'); for (const x of p.task) f.appendChild(el('li', x.tolta ? 'tol' : x.fatto ? 'si' : 'no', x.nome)); d.appendChild(f); }      /* una per riga: la spunta c'e' solo se l'ho messa davvero */
+    else if (p.task.length) { const f = el('p', 'fila'); for (const x of p.task) f.appendChild(el('span', x.tolta ? 'tol' : x.fatto ? '' : 'no', (x.tolta ? '– ' : x.fatto ? '✓ ' : '○ ') + x.nome)); d.appendChild(f); }
     for (const e of p.eventi) {
       const [a, b] = txtB(e.txt).split('–'), se = statoEv(e.evId), v = el('p', 'oh ev' + (se && se.s === 'no' ? ' saltato' : '')); v.appendChild(el('span', 'evn', (!se ? '○ ' : se.s === 'no' ? '✕ ' : '✓ ') + e.title)); v.appendChild(el('span', 'ptime', a + ' · ' + (se && se.s === 'no' ? 'saltato' : durataP(se && se.min || minutesOf(b) - minutesOf(a))))); d.appendChild(v);
       if (PV.esiti[e.evId]) d.appendChild(testoLungo(PV.esiti[e.evId]));
     }
-    if (p.rap) d.appendChild(testoLungo(p.rap));
+    if (p.rap) d.appendChild(rapStorico(k, p));
     li.appendChild(d); u.appendChild(li);
   }
   if (!u.childNodes.length) u.appendChild(el('li', '', k < oggiK() ? 'Nessuna spunta' : 'Ancora niente'));
   return u;
+}
+/* il rapporto di una sessione, chiuso: aprendolo si legge parola per parola quello che ho detto */
+const rapAp = new Set();
+function rapStorico(k, p) {
+  const q = k + '|' + p.t.id, d = el('div', 'strap'), x = el('p', 'strt', p.rap), b = bt('strb', '', () => { if (rapAp.has(q)) rapAp.delete(q); else rapAp.add(q); dis(); });
+  const dis = () => { const su = rapAp.has(q); x.hidden = !su; b.textContent = 'Rapporto ' + (su ? '▴' : '▾'); b.setAttribute('aria-expanded', su); }; b.setAttribute('aria-label', 'Rapporto di ' + p.nome); d.appendChild(b); d.appendChild(x); dis(); return d;
 }
 /* un resoconto lungo: tre righe, un tocco e si legge tutto */
 function testoLungo(t) {
@@ -998,7 +1005,6 @@ const PAGINE = {
   },
   domani() {
     const k = kPiu(oggiK(), 1), c = foglio('Programma'); linguette(c, 'domani');
-    const n = contoG(k); c.appendChild(numeri([[n.task, 'task'], [n.a, 'importanti (A)'], [n.ev, n.ev === 1 ? 'incontro' : 'incontri']]));
     const q = el('p', 'nt vgr', lungo(k)); if (PV.ver[wdDi(k)]) q.appendChild(tastoWC(k)); c.appendChild(q);
     c.appendChild(sessGiorno(k));
   },
@@ -1133,8 +1139,8 @@ function sessGiorno(k) {
   l.forEach((t, i) => {
     /* qui si mettono le task: Golden Hour, G Work e gli impegni veri. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo (Simone, 27 dicembre 2026) */
     const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length && !(nuovo && !t.linea && !notoB(t.t))) return;
-    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '')), r = el('div', 'pr');
-    r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
+    const d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '')), r = el('div', 'pr');
+    const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
     if (nuovo) r.appendChild(bt('tk', '×', () => { const f = foto(); togliV(k, t.id, 'g'); salvaEd(); annullabile(nomeTappa(t) + ': tolto ' + quandoP(k), f); }, null, 'Togli ' + nomeTappa(t)));
     if (lavoro(t)) { const z = el('span', 'tks'); z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + nomeTappa(t))); z.prepend(bt('pb dpool', 'Dalla pool', () => openPesca(t.gws, k), null, 'Metti task dalla pool in ' + nomeTappa(t))); r.appendChild(z); }
     d.appendChild(r); const u = el('ul', 'bul');
