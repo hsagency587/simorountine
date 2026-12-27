@@ -809,6 +809,15 @@ let riempiT = 0;
 function riempi() { clearTimeout(riempiT); if (!suPC.matches) return; riempiT = setTimeout(() => { if (suPC.matches && !(fissa && vista === 'week') && !pagina && !$('drawer').classList.contains('open') && !$('wdrawer').classList.contains('open')) openMenu(true); }); }
 suPC.addEventListener('change', () => { chiudiTutto(); render(); });
 { const a = openMenu, b = openW; openMenu = on => { a(on); paintNav(); }; openW = on => { b(on); paintNav(); }; }
+/* il dito di lato: dalla checklist si aprono Task e Workout; da una pagina (Programma, Storie e le altre), da tutte e due le parti, si torna alla
+   checklist, che sta al centro (Simone, 27 dicembre 2026). Non vale dove il dito serve ad altro: scrivere, trascinare, una fila che scorre di lato */
+{ let da = null; document.addEventListener('touchstart', e => { da = e.target; }, { passive: true, capture: true });
+  const occupato = n => { for (; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) if (n.matches('input,textarea,select,[contenteditable=true],.man,.disco,.chiprow') || (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX))) return true; return false; };
+  const _gf = gestoFine; gestoFine = (x, y) => {
+    if (!pagina || suPC.matches || $('drawer').classList.contains('open') || $('wdrawer').classList.contains('open')) return _gf(x, y);
+    const dx = x - gx0, ok = gValido && Math.abs(dx) >= CORSA && Math.abs(dx) >= Math.abs(y - gy0) * DECISO; gValido = false;
+    if (ok && !$('pag').dataset.ed && !occupato(da)) chiudiTutto();
+  }; }
 function chiudiTutto() { chiudiSotto(); openMenu(false); openW(false); $('velo').hidden = true; chiudiPagina(); }
 function apriMenu() {
   const g = $('pmenu'); if (g) { g.remove(); return; }
