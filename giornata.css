@@ -488,3 +488,5 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .revi .x{font:inherit;color:var(--text-2);text-align:left;background:none;border:0;padding:0;min-height:30px;cursor:pointer}
 /* Clienti: quelli in stand-by */
 .cli.fermo .sm{margin:0 10px 0 6px}.sbt{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.cli.fermo{min-height:44px}.cli.fermo .nomes{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+/* l'importanza nelle task del cliente: un tocco e cambia */
+.tclk{flex:none;min-width:44px;min-height:36px;display:grid;place-items:center;margin-right:-8px;border:0;background:none;cursor:pointer}.tcl li .tclk .rank{flex:none}

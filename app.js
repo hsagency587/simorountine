@@ -3863,13 +3863,13 @@ let ed = null;                   /* { id, rank, cliente, giorno, gws }: lo stato
    nel campo Day, questi sono quelli che restano. */
 function giorniOltre() {
   const t0 = today();
-  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: 'Fra ' + n + ' giorni' }));
+  return [3, 4, 5, 6, 7].map(n => ({ k: dayKey(shift(t0, n)), lab: maiu(lungo(dayKey(shift(t0, n)))) }));
 }
 
 function dayChoices(current) {
   const t0 = today();
   const out = [{ k: '', lab: 'Senza data' }];
-  [['Oggi', 0], ['Domani', 1], ['Fra 2 giorni', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[0] }));
+  [['Oggi', 0], ['Domani', 1], ['Fra 2 giorni', 2]].forEach(p => out.push({ k: dayKey(shift(t0, p[1])), lab: p[1] === 2 ? maiu(lungo(dayKey(shift(t0, 2)))) : p[0] }));
   /* e i cinque giorni lontani, di seguito agli altri: la finestra arriva a sette */
   for (const o of giorniOltre()) out.push(o);
   if (current && !out.some(o => o.k === current)) {
@@ -3998,7 +3998,7 @@ dlgPick.addEventListener('cancel', () => { pickCb = null; });
 const vociCliente = () => {
   const out = [{ k: '', lab: 'Nessuno' }];
   for (const rad of RADICI) {
-    const l = CLIENTI.filter(c => !!c.mia === rad.mie);
+    const l = CLIENTI.filter(c => !!c.mia === rad.mie && clienteVisto(c));
     if (!l.length) continue;
     out.push({ tit: rad.nome });
     for (const c of l) out.push({ k: c.id, lab: c.nome });

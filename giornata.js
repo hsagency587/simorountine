@@ -6,7 +6,7 @@
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwork-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwork-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -909,7 +909,7 @@ const PAGINE = {
       const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); nuovoCliente(v, mia); scrivi(); };
       n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); c.appendChild(r); if (!mia) standby(c, scrivi);
     }
-    c.classList.add('conbolla'); const v = CLIENTI.filter(x => !x.mia), bo = bt('bolla', 'Attivi', scegliAttivi); bo.appendChild(el('b', null, v.filter(attivo).length + '/' + v.length)); $('pag').appendChild(bo);
+    c.classList.add('conbolla'); const v = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), bo = bt('bolla', 'Miei', scegliAttivi); bo.appendChild(el('b', null, v.filter(attivo).length + '/' + v.length)); $('pag').appendChild(bo);
   },
   impostazioni() {
     const c = foglio('Impostazioni'), html = document.documentElement;
@@ -1438,21 +1438,32 @@ function apriAltri(o, f) {
   dis(); dlgV.showModal();
 }
 for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (stb || revCli) tutto(); });
-/* in stand-by: i clienti vecchi che per ora non pagano (Simone, 27 dicembre 2026). Sono quelli non attivi: tengono task e dati, non
-   entrano nella Weekly Review e tornano fra gli altri con «Riattiva» */
+/* tre gruppi (Simone, 27 dicembre 2026): i miei, quelli in stand-by (PV.fermi: vecchi, per ora non pagano) e quelli che segue Gabriele
+   (PV.spenti: tolti dalla bolla «Miei»), che nell'app non si vedono. Un cliente nuovo e' mio da solo. Task e dati restano sempre */
+const mioCl = x => !x.mia && !PV.spenti[x.id], attivo = x => mioCl(x) && !PV.fermi[x.id];
+const mettiFermo = (id, via) => { delete PV.spenti[id]; if (via) PV.fermi[id] = 1; else delete PV.fermi[id]; };
+/* dove si sceglie un cliente ci sono i miei e le mie attivita'; quello gia' scelto resta scritto */
+window.clienteVisto = c => c.mia || attivo(c) || !!(ed && ed.cliente === c.id);
+{ const _gc = gruppiCliente; gruppiCliente = (l, mie) => _gc(l, mie).filter(o => mie || o.tasks.length || attivo(CLIENTI.find(x => x.id === o.g.k))); }      /* chi ha ancora task da fare si vede lo stesso, se no si perdono */
+/* una volta sola: nella r134 chi non era spuntato nella bolla finiva in stand-by. In stand-by ci vanno solo i due detti da Simone,
+   riconosciuti da un numero perche' il codice e' pubblico; gli altri sono di Gabriele */
+function separaClienti() {
+  if (PV.mod.fermi || !CLIENTI.some(x => !x.mia)) return false; PV.mod.fermi = 1;
+  const num = t => { let h = 2166136261; for (const q of t) h = Math.imul(h ^ q.charCodeAt(0), 16777619) >>> 0; return h; };
+  for (const x of CLIENTI) if (PV.spenti[x.id] && [1847964679, 3561063984].includes(num(norma(x.nome)))) mettiFermo(x.id, true);
+  salvaPV(); return true;
+}
 function standby(c, scrivi) {
-  const v = CLIENTI.filter(x => !x.mia), giu = v.filter(x => !attivo(x)), su = v.filter(attivo), sposta = (x, via) => { const f = foto(); if (via) PV.spenti[x.id] = 1; else delete PV.spenti[x.id]; salvaPV(); scrivi(); annullabile(x.nome + (via ? ' in stand-by' : ' di nuovo attivo'), f); };
+  const v = CLIENTI.filter(mioCl), giu = v.filter(x => PV.fermi[x.id]), su = v.filter(attivo), sposta = (x, via) => { const f = foto(); mettiFermo(x.id, via); salvaPV(); scrivi(); annullabile(x.nome + (via ? ' in stand-by' : ' di nuovo attivo'), f); };
   const h = el('div', 'sbt'); h.appendChild(el('h3', null, 'In stand-by')); if (su.length) h.appendChild(bt('pb', 'Sposta qui un cliente', ev => apriTendina(ev.currentTarget, su.map(x => ({ k: x.id, lab: x.nome })), id => { const x = CLIENTI.find(y => y.id === id); if (x) sposta(x, true); }))); c.appendChild(h);
   for (const x of giu) { const r = el('div', 'cli fermo'); r.dataset.cl = x.id; r.appendChild(el('span', 'nomes', x.nome)); if (x.tag) r.appendChild(el('span', 'sm', x.tag)); r.appendChild(bt('pb', 'Riattiva', () => sposta(x, false), null, 'Riattiva ' + x.nome)); c.appendChild(r); }
   const r = el('div', 'cli nuovo'), n = el('input'); n.placeholder = 'Nuovo in stand-by'; n.maxLength = 60; n.setAttribute('aria-label', 'Nuovo cliente in stand-by');
-  const ag = () => { const t = n.value.trim(); if (!t) return n.focus(); nuovoCliente(t, false); PV.spenti[CLIENTI[CLIENTI.length - 1].id] = 1; salvaPV(); scrivi(); };
+  const ag = () => { const t = n.value.trim(); if (!t) return n.focus(); nuovoCliente(t, false); mettiFermo(CLIENTI[CLIENTI.length - 1].id, true); salvaPV(); scrivi(); };
   n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi in stand-by')); c.appendChild(r);
 }
-/* i clienti all'attivo: PV.spenti tiene quelli che non lo sono, cosi' un cliente nuovo e' attivo da solo */
-const attivo = x => !x.mia && !PV.spenti[x.id];
 const dlgA = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'attivi'; document.body.appendChild(d); d.addEventListener('close', () => tutto()); return d; })();
 function scegliAttivi() {
-  const box = el('div', 'chiusura-box'), h = el('div', 'rtit'), n = el('b'), ul = el('ul', 'vaz rvoci'), v = CLIENTI.filter(x => !x.mia); h.appendChild(el('h2', 'chiusura-tit', 'Clienti attivi')); h.appendChild(n); box.appendChild(h);
+  const box = el('div', 'chiusura-box'), h = el('div', 'rtit'), n = el('b'), ul = el('ul', 'vaz rvoci'), v = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])); h.appendChild(el('h2', 'chiusura-tit', 'Clienti gestiti da me')); h.appendChild(n); box.appendChild(h);
   const conta = () => { n.textContent = v.filter(attivo).length + ' su ' + v.length; };
   for (const x of v) {
     const li = el('li'), b = bt('rv', '', () => { if (attivo(x)) PV.spenti[x.id] = 1; else delete PV.spenti[x.id]; salvaPV(); dis(); }); b.setAttribute('role', 'checkbox'); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, x.nome));
@@ -1494,7 +1505,9 @@ function testoReport(cl) {
   const p = pianoPrima(cl.id), o = pianoOra(cl.id) || { cose: [] }, r = [cl.nome], punti = l => l.map(x => '- ' + nomeCosa(x));
   if (p) { const si = p.cose.filter(cosaFatta), no = p.cose.filter(x => !cosaFatta(x)); r.push('', 'Ultime due settimane' + (p.ob ? ': ' + p.ob : '')); if (si.length) r.push('Fatto:', ...punti(si)); if (no.length) r.push('Non fatto:', ...punti(no)); }
   const v = coseVive(o, cl.id); if (o.ob || v.length) r.push('', 'Prossime due settimane' + (o.ob ? ': ' + o.ob : ''), ...punti(v));
-  r.push('', 'Check visibilità: ' + (o.vis ? 'fatto' : 'da fare')); if (o.visT) r.push(o.visT.trim()); if (o.prob) r.push('Problema' + (o.probT ? ': ' + o.probT : ''));
+  /* il giorno del report si apre un periodo nuovo: finche' non riscrivo visibilita' o problema valgono quelli del periodo appena chiuso */
+  const V = o.vis || o.visT || !p ? o : p, B = o.prob || !p ? o : p;
+  r.push('', 'Check visibilità: ' + (V.vis || V.visT ? 'fatto' : 'da fare')); if (V.visT) r.push(V.visT.trim()); if (B.prob) r.push('Problema' + (B.probT ? ': ' + B.probT : ''));
   return r.join('\n');
 }
 function copia(t) {
@@ -1519,14 +1532,17 @@ function elencoCl(d, cl, v) {
       const li = el('li', x.on ? 'si' : ''), tk = taskDi(x.cosa), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'); r.appendChild(el('i', null, x.on ? '✓' : '○')); r.appendChild(el('span', null, x.nome)); li.appendChild(r);   /* un tocco apre la stessa finestra della pagina Task */
       /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
       if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'B', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
-      else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool')); u.appendChild(li);
+      else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool'));
+      /* un tocco sulla lettera cambia l'importanza: A, B, C e da capo */
+      if (tk && !x.on) { const giro = { A: 'B', B: 'C', C: 'A' }, b = bt('tclk', '', () => { tk.rank = giro[tk.rank] || 'A'; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + tk.rank + ', cambia: ' + x.nome); b.appendChild(rango(tk.rank)); li.appendChild(b); }
+      u.appendChild(li);
     }
     d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
   };
   gr('Spuntate nella settimana', v.filter(x => x.sett), v.length ? 'Nessuna' : ''); gr('Da fare', v.filter(x => !x.on)); gr('Altre spuntate', v.filter(x => x.on && !x.sett));
 }
 function revClienti(c) {
-  const tc = CLIENTI.filter(x => !x.mia), sc = bt('pb scegli', 'Scegli i clienti', scegliAttivi); sc.appendChild(el('b', null, tc.filter(attivo).length + '/' + tc.length));
+  const tc = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), sc = bt('pb scegli', 'Scegli i clienti', scegliAttivi); sc.appendChild(el('b', null, tc.filter(attivo).length + '/' + tc.length));
   const v = CLIENTI.filter(attivo); if (!v.length) c.appendChild(el('p', 'nt', 'Nessun cliente attivo'));
   for (const cl of v) {
     const ap = revCli === cl.id, p = pianoPrima(cl.id), o = pianoOra(cl.id), T = taskCliente(cl.id), su = T.length ? T.filter(x => x.on).length + ' su ' + T.length : '', box = el('div', 'rc' + (ap ? ' ap' : '')), h = bt('rcl', '', () => { revCli = ap ? null : cl.id; visAp = null; tutto(); }); box.dataset.cl = cl.id;
@@ -1554,8 +1570,9 @@ function revClienti(c) {
     if (p) {
       tit('Scorse due settimane', dCorta(p.dal) + ' – ' + dCorta(finePiano(p.dal))); if (p.ob) d.appendChild(el('p', 'rco', p.ob));
       const u = el('ul', 'rvoci piani'); for (const x of p.cose) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, nomeCosa(x))); if (cosaFatta(x) && quandoCosa(x)) b.appendChild(el('em', null, corto(quandoCosa(x)))); li.appendChild(b); u.appendChild(li); } d.appendChild(u); if (p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
+      if (p.prob) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Problema' + (p.probT ? ': ' + p.probT : ''))); r.appendChild(bt('tk', '×', () => { const f = foto(); p.prob = false; salva(); tutto(); annullabile('Problema tolto', f); }, null, 'Togli il problema')); d.appendChild(r); }      /* risolto: non va piu' nel report */
     }
-    if (p || q.ob || q.cose.length) d.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; }));
+    if (p || q.ob || q.cose.length || q.vis || q.prob) d.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; }));
     box.appendChild(d);
   }
   c.appendChild(sc);   /* in basso a destra, sotto l'ultimo cliente */
@@ -2425,7 +2442,7 @@ const FAI = {
   task: (id, on) => { const y = findTask(id); if (!y) return; if (!y.giorno) { if (on) y.fatta = new Date().toISOString(); else delete y.fatta; return; } riconta(y.giorno, (ch, q) => lavoro(q) && gwsDi(y.gws).includes(q.gws), () => { for (const g of gwsDi(y.gws)) setCheck(y.giorno, chiaveTask(y, g), on); }); },
   punto: (k, id, on) => { const t = puntoDi(k, id); if (t) spuntaPunto(k, t, on); },
   riga: (k, id, r, on) => riconta(k, (ch, q) => q.id === id, () => setCheck(k, chiaveNota(id, r), on)),
-  cliente: (id, o) => { const c = CLIENTI.find(y => y.id === id); if (!c) return; if (o.nome) c.nome = maiu(o.nome); if (o.attivo === true) delete PV.spenti[id]; if (o.attivo === false) PV.spenti[id] = 1; tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); },
+  cliente: (id, o) => { const c = CLIENTI.find(y => y.id === id); if (!c) return; if (o.nome) c.nome = maiu(o.nome); if (o.attivo != null) mettiFermo(id, !o.attivo); tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); },
   scheda: (n, nome, v) => { const q = tstore.schede[n] = tstore.schede[n] || { es: [], rec: '' }, i = q.es.findIndex(r => norma(r[0]) === norma(nome)); if (v == null) { if (i >= 0) q.es.splice(i, 1); } else if (i >= 0) q.es[i][1] = v; else q.es.push([maiu(nome), v, [], '']); },
   pasto: (nome, da, v) => { const x = { id: 'p-' + newId(), nome: maiu(nome).slice(0, 40), da: da == null ? null : da }; (tstore.dieta.altri = tstore.dieta.altri || []).push(x); if (v) tstore.dieta[x.id] = v; },
   pastoVia: id => { tstore.dieta.altri = (tstore.dieta.altri || []).filter(y => y.id !== id); delete tstore.dieta[id]; for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === id) delete y.pasto; },
@@ -2477,7 +2494,7 @@ function azApp(s, ctx) {
     } }
   /* i clienti */
   if ((m = /^rinomina\s+(?:il\s+)?cliente\s+(.+?)\s+in\s+(.+)/i.exec(c))) { x = trovaCl(m[1]); const n = pul(m[2]); return x ? az('Cliente ' + x.nome + ' → ' + n, () => FAI.cliente(x.id, { nome: n })) : ko('Non trovo il cliente «' + m[1] + '»'); }
-  if ((m = /^(attiva|disattiva|riattiva)\s+(?:il\s+)?cliente\s+(.+)/i.exec(c))) { x = trovaCl(m[2]); const si = !/^dis/i.test(m[1]); return x ? az(x.nome + (si ? ': attivo' : ': non attivo'), () => FAI.cliente(x.id, { attivo: si })) : ko('Non trovo il cliente «' + m[2] + '»'); }
+  if ((m = /^(attiva|disattiva|riattiva)\s+(?:il\s+)?cliente\s+(.+)/i.exec(c))) { x = trovaCl(m[2]); const si = !/^dis/i.test(m[1]); return x ? az(x.nome + (si ? ': attivo' : ': in stand-by'), () => FAI.cliente(x.id, { attivo: si })) : ko('Non trovo il cliente «' + m[2] + '»'); }
   if ((m = /^(?:segna\s+)?(?:il\s+)?(?:report|check)\s+(?:(?:di|della)\s+)?(?:visibilità|visibilita)\s+(?:di|del|della|per)\s+(?:cliente\s+)?(.+?)\s+(?:come\s+)?fatto$/i.exec(c)) && (x = trovaCl(m[1]))) return az(x.nome + ': check visibilità fatto', () => { apriPiano(x.id).vis = true; });
   if ((m = /^(?:segna\s+)?(?:c'è\s+)?(?:un\s+)?problema\s+(?:con|di|del|per)\s+(?:il\s+)?(?:cliente\s+)?(.+)/i.exec(c)) && (x = trovaCl(m[1].split(/[:,]/)[0]))) { const v = pul((/[:,]\s*(.+)/.exec(m[1]) || [])[1] || ''); return az(x.nome + ': problema' + (v ? ', ' + v : ''), () => { const p = apriPiano(x.id); p.prob = true; if (v) p.probT = v; }); }
   /* dieta: pasti in piu', integratori e le altre righe */
@@ -2839,7 +2856,7 @@ function differenze(g) {
   for (const s of PV.storie) if (!v.p.storie.some(x => x.id === s.id)) di({ tipo: 'storia', segno: '+', g: 'Storie', id: s.id, nome: s.titolo, via: () => { PV.storie = PV.storie.filter(x => x.id !== s.id); } });
   const clienti = () => { tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); if (uguali(tstore.clienti, cl0)) mettiO(tstore, 'clienti', v.t.clienti); };
   for (const c of CLIENTI) if (!cl0.some(x => x.id === c.id)) di({ tipo: 'cl', segno: '+', g: 'Clienti', id: c.id, nome: c.nome, via: () => { togliCliente(c.id); clienti(); } });
-  for (const c of CLIENTI) { const a = cl0.find(x => x.id === c.id); if (!a) continue; const no = !!v.p.spenti[c.id], ora = !!PV.spenti[c.id]; if (a.nome === c.nome && no === ora) continue; di({ tipo: 'cl', segno: '~', g: 'Clienti', id: c.id, nome: c.nome, nota: [a.nome !== c.nome && 'era «' + a.nome + '»', no !== ora && (ora ? 'non attivo' : 'attivo')].filter(Boolean).join(' · '), via: () => { const x = CLIENTI.find(y => y.id === c.id); if (x) x.nome = a.nome; mettiO(PV.spenti, c.id, v.p.spenti[c.id]); clienti(); } }); }
+  for (const c of CLIENTI) { const a = cl0.find(x => x.id === c.id); if (!a) continue; const dov = p => (p.spenti[c.id] ? 'non gestito da me' : (p.fermi || {})[c.id] ? 'in stand-by' : 'attivo'), no = dov(v.p), ora = dov(PV); if (a.nome === c.nome && no === ora) continue; di({ tipo: 'cl', segno: '~', g: 'Clienti', id: c.id, nome: c.nome, nota: [a.nome !== c.nome && 'era «' + a.nome + '»', no !== ora && ora].filter(Boolean).join(' · '), via: () => { const x = CLIENTI.find(y => y.id === c.id); if (x) x.nome = a.nome; mettiO(PV.spenti, c.id, v.p.spenti[c.id]); mettiO(PV.fermi, c.id, (v.p.fermi || {})[c.id]); clienti(); } }); }
   for (const c of viaCl) di({ tipo: 'cl', segno: '-', g: 'Clienti', id: c.id, nome: c.nome, via: () => { CLIENTI.splice(cl0.findIndex(x => x.id === c.id), 0, copiaDi(c)); for (const y of v.t.tasks) if (y.cliente === c.id) { const z = findTask(y.id); if (z) z.cliente = c.id; else if (y.evento) tstore.tasks.push(copiaDi(y)); } clienti(); } });
   for (const id of chiaviDi(v.p.piani, PV.piani)) { const a = (v.p.piani[id] || []).slice(-1)[0], l = PV.piani[id] || [], b = l[l.length - 1], n = l.length > (v.p.piani[id] || []).length, x = n ? { ob: '', cose: [] } : a, nome = 'Cliente: ' + (CLIENTI.find(c => c.id === id) || { nome: '' }).nome; if (!b) continue;
     const pul_ = () => pulPiano(id), ora = () => PV.piani[id][PV.piani[id].length - 1];
@@ -3084,7 +3101,7 @@ if (PV.mod.sp10) {
   for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.spuntino;
   delete PV.dal.spuntino; delete PV.mod.sp10; settimanaCambiata(); saveLocal(); salvaPV();
 }
-if (window.PROVA) { mettiProgramma(); correggiRoll(); mettiDieta(); }
+if (window.PROVA) { mettiProgramma(); correggiRoll(); mettiDieta(); separaClienti(); }
 caricaEventi(); aperti = {}; ultimoAdesso = adesso(); if (!PV.mod.visto) { mostra.w = true; PV.mod.visto = 1; salvaPV(); }
 render(); paintDrawer(); vaiAdesso();
 
