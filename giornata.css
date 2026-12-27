@@ -605,3 +605,18 @@ a.imp{color:inherit;text-decoration:none}.svil[hidden]{display:none}
 .tinte.preg{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 html[data-sf]:not([data-stile=gab]) :is(.btn-ok,.salva,.chip.sel,.vista button[aria-pressed="true"],.dragghost:not(.via),.schapri .grpeti:active,.vgb.on,.pb.pieno,.altg .on,.rvoci .si .rv i,.drawer>.switches .switch:has(input:checked),.drawer>.switches .switch.on,.settg .pieno i,.chk.si:not(.ros) i,.esb.on:not(.no),.scas.si,.vale .on,.mat.si,.pbolle .on,.psc .sel,.crap i){background:var(--sf);border-color:transparent;color:var(--su-sf)}
 html[data-sf]:not([data-stile=gab]) :is(.prog-fill,.str i){background:var(--sf)}html[data-sf]:not([data-stile=gab]) .quii::before{background:var(--sf)}html[data-sf]:not([data-stile=gab]) .cmi::before{background:var(--sf)}html[data-sf]:not([data-stile=gab]) .cmi svg{color:var(--su-sf)}
+/* scheda del cliente nella Weekly Review: una riga bassa per task, le cancellate barrate; il resto chiuso in fondo */
+.rcd{padding-bottom:9px}.tclh{margin:7px 0 1px;font-size:12px;font-weight:700}.rcd>.tclh:first-child{margin-top:0}
+.tcl li{gap:9px;min-height:27px}.tcl li .tclr{padding:3px 0;align-items:center;min-height:27px}.tcl li .tclr>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcl li>i,.tcls>i{flex:0 0 16px;width:16px;height:16px;box-sizing:border-box;border:1.5px solid var(--muted);border-radius:4px;display:grid;place-items:center;font:800 11px/1 system-ui;font-style:normal;color:transparent}.tcl li.si>i,.tcl li.si .tcls>i{border:0;background:var(--accent);color:var(--bg)}
+.tcl li:not(.si):not(.canc)>i,.tcl li:not(.si) .tcls>i{color:transparent}
+.tcls{flex:none;display:flex;align-items:center;justify-content:center;width:32px;min-height:27px;margin:0 -8px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
+.tcl li .piu{color:var(--accent);font-weight:800;font-size:inherit}.tcl li.canc>i{border:0;background:none;color:var(--danger);font-size:14px}.tcl li.canc span,.tcl li.canc b{color:var(--danger)}.tcl li.canc span{text-decoration:line-through;text-decoration-thickness:1.5px}
+.tcl .abc button{width:30px;min-height:32px;margin:-2.5px 0}
+.rcd .rcs{margin:5px 0 0}.rcd .chk{min-height:30px;padding:0;border:0;background:none;box-shadow:none;font-weight:500;color:var(--muted)}.rcd .chk.ros.si{color:var(--danger)}.rcd .chk i{flex:0 0 16px;width:16px;height:16px;border-width:1.5px;font-size:12px}
+.rcd .cmr{margin:2px 0 3px}.rcd input.rcob{height:34px;margin:2px 0 3px}
+.rcfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.rcfo .rcc{margin:0}.rcf{min-height:34px;font-size:12.5px;color:var(--muted)}
+.rcpr{display:flex;align-items:center;gap:8px}.rcd .rcpr input.rcob{flex:1;min-width:0}.rcpr .rcpt{flex:none;min-height:34px;margin:0}
+.senzacl{margin:0 0 4px;padding:6px 0;border-bottom:1px solid var(--line)}
+/* sotto «Altri giorni»: le sezioni speciali */
+.spec{display:grid;grid-template-columns:54px 1fr;gap:6px;padding:4px 0;border-top:1px solid var(--line)}.spec>b{font-size:12.5px;padding-top:8px}

@@ -44,6 +44,7 @@ Le parole dell'app
 Azioni
 - task_nuova: nome = le sue parole, copiate come le ha dette, senza riformularle, accorciarle o correggerle; togli solo il giorno, il punto e l'importanza. Mettila dove ha detto, senza fare domande. «Routine temporanea», «modifica temporanea» e simili dicono solo che il cambio vale per quel giorno: non sono mai task. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "": la sceglie l'app, non usare "domanda". Una sessione detta una volta, anche al plurale («queste vanno nelle Golden Hour»), vale per tutte le task della frase, ognuna nel suo giorno. Il giorno detto vale per tutte le task finché non ne nomina un altro: non mettere mai una task in un giorno che non ha detto. «Un altro», «ancora un» è una task in più: non chiedere se è la stessa. importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
 - task_cambia: id della task e solo i campi che cambiano fra nome, importanza, cliente, da, a, testo (la descrizione).
+- «Weekly report», o rapporto settimanale, è una sezione speciale dove mette le task che vuole guardare in quel momento («mettila nel weekly report»). In task_nuova e in task_cambia: elenco = ["weekly report"] per mettercela, tolte = ["weekly report"] per toglierla. Se nomina il cliente metti anche cliente. Non è un resoconto e non è la task «Report per i clienti».
 - task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta e task_togli: id.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
 - giorno_come: un giorno che da una certa ora diventa uguale a un altro («mercoledì dalle 17:30 come lunedì», «da lì in poi riprendi la routine di lunedì»). giorno = il giorno che cambia, testo = la data YYYY-MM-DD del giorno da copiare, da = da che ora, in elenco i nomi da cambiare, uno per voce, nella forma «nome di prima = nome nuovo» («Secondo workout = Wing Chun»). Vale anche per «venerdì la stessa cosa di mercoledì» o «lo stesso anche venerdì»: testo = quella data, da "" se non dice l'ora (l'app parte da dove comincia il cambio). Fa tutto lei: non aggiungere punto_togli, punto_nuovo o punto_cambia per quella parte. Se non è chiaro da quale giorno, chiedi.
@@ -118,6 +119,7 @@ Azioni
   const DATA = /^\d{4}-\d{2}-\d{2}$/, taglia = (s, n) => String(s || '').trim().slice(0, n);
   const trova = id => tstore.tasks.find(x => x.id === id && !x.evento), uguale = (a, b) => norma(a) === norma(b);
   const oreDette = x => { const da = minuti(x.da), a = minuti(x.a); return da == null ? null : a != null && a > da ? { da: da, a: a } : { da: da }; };
+  const WEEKLY = l => (l || []).some(y => /^weekly/i.test(String(y).trim()));
   function una(x, ctx) {
     /* un punto senza giorno («sempre», «tutti i giorni»): il giorno aperto se ce l'ha, se no il primo da oggi che ce l'ha */
     const primoCon = id => [ctx.k].concat(Array.from({ length: 14 }, (_, n) => kPiu(oggiK(), n))).find(g => g && g >= oggiK() && puntoDi(g, id)) || '';
@@ -146,8 +148,8 @@ Azioni
         a.txt += ' → nella pool, senza data'; a.fai = () => crea(null); return a;
       }
       case 'task_cambia': {
-        const d = []; if (nome && nome !== tk.nome) d.push('«' + maiu(nome) + '»'); if (x.importanza) d.push('importanza ' + x.importanza); if (cl) d.push(cl.nome); if (ore && tk.giorno) d.push(oraT(ore)); if (testo) d.push('descrizione'); if (!d.length) return ko('«' + tk.nome + '»: cosa cambio?');
-        return { txt: '«' + tk.nome + '» → ' + d.join(' · '), fai: () => { const y = trova(tk.id); if (!y) return; if (nome) y.nome = maiu(nome); if (x.importanza) y.rank = x.importanza; if (cl) y.cliente = cl.id; if (ore && y.giorno) PV.orari[y.id] = ore; if (testo) y.desc = testo.slice(0, 2000); } };
+        const d = []; if (nome && nome !== tk.nome) d.push('«' + maiu(nome) + '»'); if (x.importanza) d.push('importanza ' + x.importanza); if (cl) d.push(cl.nome); if (ore && tk.giorno) d.push(oraT(ore)); if (testo) d.push('descrizione'); const wr = WEEKLY(x.elenco) ? 1 : WEEKLY(x.tolte) ? -1 : 0; if (wr) d.push(wr > 0 ? 'Weekly report' : 'tolta dal Weekly report'); if (!d.length) return ko('«' + tk.nome + '»: cosa cambio?');
+        return { txt: '«' + tk.nome + '» → ' + d.join(' · '), fai: () => { const y = trova(tk.id); if (!y) return; if (nome) y.nome = maiu(nome); if (x.importanza) y.rank = x.importanza; if (cl) y.cliente = cl.id; if (ore && y.giorno) PV.orari[y.id] = ore; if (testo) y.desc = testo.slice(0, 2000); if (wr) mettiSp('report', y.id, wr > 0); } };
       }
       case 'task_sposta': if (!k && !(tk.giorno && (x.punto || ore))) return ko('«' + tk.nome + '»: in che giorno?'); if (!k) return una(Object.assign({}, x, { giorno: tk.giorno }), ctx); if (!canSchedule(k)) return fuori(tk.nome, k);
         if (!t && ore) { const l = routineFor(k), s = l.find((y, j) => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(l, j)); if (s) return una(Object.assign({}, x, { punto: s.id }), ctx); }   /* ha detto solo l'ora: la sessione e' quella */
@@ -167,7 +169,7 @@ Azioni
       case 'cliente_cambia': { const y = CLIENTI.find(q => q.id === (x.id || (cl && cl.id))); if (!y) return ko('Quale cliente?'); if (nome && !uguale(nome, y.nome)) return { txt: 'Cliente ' + y.nome + ' → ' + maiu(nome), fai: () => FAI.cliente(y.id, { nome: nome }) };
         if (/^(?:report|check|visibilit)/i.test(testo)) { const v = testo.replace(/^(?:report|check)?\s*(?:di\s+)?(?:visibilit[àa])?\s*(?:fatto)?\s*:?\s*/i, ''); return { txt: y.nome + (v ? ', visibilità: ' + v : ': check visibilità fatto'), fai: () => mettiVis(y.id, v) }; } if (/^problema/i.test(testo)) { const v = testo.replace(/^problema[\s:]*/i, ''); return { txt: y.nome + ': problema' + (v ? ', ' + v : ''), fai: () => mettiProb(y.id, v) }; }
         const si = !/non|dis|stand|ferm/i.test(testo); return testo ? { txt: y.nome + (si ? ': attivo' : ': in stand-by'), fai: () => FAI.cliente(y.id, { attivo: si }) } : ko(y.nome + ': cosa cambio?'); }
-      case 'task_togli': return { txt: 'Elimino la task: ' + tk.nome, fai: () => { const y = trova(tk.id); if (y) { togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); } } };
+      case 'task_togli': return { txt: 'Elimino la task: ' + tk.nome, fai: () => { const y = trova(tk.id); if (y) { segnaCanc(y); togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); } } };
       case 'punto_cambia': return serve(nome || 'Punto', () => {
         const l = routineFor(k), i = l.findIndex(y => y.id === t.id), c = {}, d = [], da = minuti(x.da), a = minuti(x.a), fine = fineTappa(l, i);
         if (nome && nome !== nomeTappa(t)) { c.t = maiu(nome); d.push('«' + c.t + '»'); }
@@ -216,7 +218,7 @@ Azioni
   function righe(l, ctx, t) {
     /* il programma di un cliente: le task nuove per lui, dette nella stessa frase, entrano nel suo programma */
     ctx = Object.assign({}, ctx, l.length === 1 ? { frase: t } : {}, { piani: new Set(l.filter(x => x && x.tipo === 'cliente_piano').map(x => x.id).concat(ctx.tipo === 'piano' ? ctx.id : [])) });
-    const v = l.flatMap(x => una(x || {}, ctx)); if (v.length === 1 && v[0].rapporto) return v[0].rapporto;
+    const v = l.flatMap(x => { const r = una(x || {}, ctx); return x && x.tipo === 'task_nuova' && WEEKLY(x.elenco) ? conWeekly([].concat(r)) : r; }); if (v.length === 1 && v[0].rapporto) return v[0].rapporto;
     /* insieme ad altro, il resoconto e' un'azione sola */
     return conFrase(v.map(a => (a.rapporto ? { txt: 'Resoconto di ' + a.nome + ', ' + quandoP(a.k), fai: () => { for (const r of a.rapporto) if (r.fai) r.fai(); } } : a)), t);
   }
