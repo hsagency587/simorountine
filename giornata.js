@@ -1377,6 +1377,11 @@ function disSotto() {
   const figli = inOrdine(childrenOf(k)[i], l, i), box = el('div', 'stv');
   const salva = (muto) => { touch(); saveLocal(); salvaPV(); if (muto) { render(); paintDrawer(); } else tutto(); };
   const cas = (key, nome) => { const on = !!c0[key], b = bt('scas' + (on ? ' si' : ''), '✓', () => { riconta(k, (ch, q) => q.id === t.id, () => setCheck(k, key, !on)); salva(); }, null, nome); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.disabled = !spunta; return b; };
+  /* il rapporto sta in cima, sopra le task: si tocca e si detta */
+  if (lavoro(t) && spunta) {
+    const boz = bozzeR()[k + '|' + t.id], fatto = (PV.rapporti[k] || {})[t.id] || '', w = boz != null ? boz : fatto, q = bt('rapv' + (w ? '' : ' vuoto'), '', () => { chiudiSotto(); apriRapporto(k, t); }, 're', 'Rapporto di ' + nomeTappa(t)); q.appendChild(el('span', null, w || 'Detta o scrivi il rapporto'));
+    if (boz != null && boz !== fatto) q.appendChild(el('small', null, 'da salvare')); else if (c0[t.id]) q.appendChild(el('i', null, '✓')); c.appendChild(q);
+  } else if (lavoro(t) && (PV.rapporti[k] || {})[t.id]) c.appendChild(el('p', 'rapv', PV.rapporti[k][t.id]));
   if (descr(k, t)) c.appendChild(rigaDescr(k, t));
   for (const r of inVista(k, t)) { const d = el('div', 'sr'); d.appendChild(cas(chiaveNota(t.id, r), r)); d.appendChild(el('span', 'sn', r)); box.appendChild(d); }
   const mie = figli.filter(e => e.task);
@@ -1388,7 +1393,8 @@ function disSotto() {
     const apri = () => { a.ap = ap ? null : x.id; tutto(); };
     if (!ap) {
       const n = bt('sn', x.nome, apri); n.setAttribute('aria-expanded', false); if (c0[e.id]) d.classList.add('fatta'); d.appendChild(n);
-      const m = [clienteCorto(x.cliente), oraDi(x, l, i) && oraT(o)].filter(Boolean).join(' · '); if (m) d.appendChild(el('span', 'sm', m)); d.appendChild(rango(x.rank, x.id)); continue;
+      const m = [clienteCorto(x.cliente), oraDi(x, l, i) && oraT(o)].filter(Boolean).join(' · '); if (m) d.appendChild(el('span', 'sm', m)); d.appendChild(rango(x.rank, x.id));
+      if (lavoro(t) && isEditable(k)) d.appendChild(bt('tk canc', '×', () => { const f = foto(); levaTask(k, t, e); salvaTutto(); annullabile('Cancellata: ' + x.nome, f); }, null, 'Cancella ' + x.nome)); continue;
     }
     d.classList.add('ap'); const nm = el('input', 'sn'); nm.value = x.nome; nm.maxLength = 200; nm.setAttribute('aria-label', 'Nome'); nm.addEventListener('keydown', ev => { if (ev.key === 'Enter') nm.blur(); });
     nm.addEventListener('change', () => { const v = nm.value.trim(); if (!v) { nm.value = x.nome; return; } x.nome = v; salva(true); }); d.appendChild(nm); d.appendChild(bt('tk', '▴', apri, null, 'Chiudi'));
@@ -1399,7 +1405,7 @@ function disSotto() {
     const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
   }
-  c.appendChild(box); if (lavoro(t) && (PV.rapporti[k] || {})[t.id]) c.appendChild(el('p', 'strt rapv', PV.rapporti[k][t.id])); if (conRap(t) && k <= oggiK()) c.appendChild(lavoro(t) ? bt('pb rapb', 'Rapporto' + ((PV.rapporti[k] || {})[t.id] ? ' ✓' : ''), () => { chiudiSotto(); apriRapporto(k, t); }, 're') : resoconto(k, t));
+  c.appendChild(box); if (conRap(t) && !lavoro(t) && k <= oggiK()) c.appendChild(resoconto(k, t));
   postoSotto(); c.scrollTop = y0;
 }
 /* ---- l'editor a mano ----
@@ -2516,9 +2522,14 @@ function ordiniRap(v) {
 }
 /* la task con quel nome che sta nella pool, se c'e' */
 const poolCon = n => tstore.tasks.find(x => !x.evento && !x.giorno && !fattaMenu(x) && norma(x.nome) === norma(n));
+/* via da questa sessione; se sta anche in altre resta li', se no si cancella */
+function levaTask(k, t, e) {
+  const y = e.task, g = gwsDi(y.gws).filter(w => w !== t.gws); setCheck(k, e.id, false);
+  if (g.length) y.gws = g; else { tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } prCache = {};
+}
 function apriRapporto(k, t, detto) {
   const id = t.id, i = routineFor(k).findIndex(x => x.id === id), q = k + '|' + id; if (i < 0 || k > oggiK() || !isEditable(k)) return;
-  const salvato = (PV.rapporti[k] || {})[id] || '', boz = bozzeR()[q], mano = new Map(), ferme = new Set(), box = el('div', 'chiusura-box'), x = el('textarea', 'rapx'), ul = el('ul', 'vaz rvoci rapl'), st = el('p', 'rapst'), z = el('div', 'chiusura-btn'); let det = null, giro = 0, timer = null, attesa = null;
+  const salvato = (PV.rapporti[k] || {})[id] || '', boz = bozzeR()[q], mano = new Map(), ferme = new Set(), leva = new Set(), box = el('div', 'chiusura-box'), x = el('textarea', 'rapx'), ul = el('ul', 'vaz rvoci rapl'), st = el('p', 'rapst'), z = el('div', 'chiusura-btn'); let det = null, giro = 0, timer = null, attesa = null;
   x.value = [boz != null ? boz : salvato, detto].filter(Boolean).join('\n'); x.placeholder = 'Detta o scrivi cosa hai fatto'; x.setAttribute('aria-label', 'Rapporto di ' + nomeTappa(t));
   const prime = previste(k, i).map(y => norma(y.nome)), posto = r => { const n = prime.indexOf(r.c); return n < 0 ? 999 : n; };      /* l'elenco non si muove mentre parlo */
   /* come sara' la sessione dopo «Salva»: com'era, piu' quello che ho detto, e per ultimo quello che ho toccato a mano */
@@ -2528,15 +2539,17 @@ function apriRapporto(k, t, detto) {
     for (const r of l) { r.c = norma(r.nome); if (D && D.fatte.some(f => norma(f) === r.c)) r.on = true; }
     for (const n of o.togli) { const a = norma(n), r = l.find(y => y.c === a) || migliore(l, y => y.nome, n); if (r && !r.ferma && !r.fissa && !r.ev) r.togli = true; }
     for (const m of o.metti) { const c = norma(m.nome); if (!c) continue; const gia = l.find(y => y.c === c); if (gia) { gia.togli = false; if (m.fatta) gia.on = true; continue; } const p = poolCon(m.nome); l.push({ nome: p ? p.nome : maiu(m.nome.trim().slice(0, 200)), c: c, on: !!m.fatta, nuova: true, pool: p ? p.id : null }); }
-    for (const r of l) { if (mano.has(r.c)) { r.on = mano.get(r.c); if (r.on) r.togli = false; } if (ferme.has(r.c)) { r.togli = false; if (r.nuova) r.salta = true; } if (r.on) r.salt = false; if (r.togli) r.on = false; }
+    for (const r of l) { if (leva.has(r.c)) r.togli = true; if (mano.has(r.c)) { r.on = mano.get(r.c); if (r.on) r.togli = false; } if (ferme.has(r.c)) { r.togli = false; if (r.nuova) r.salta = true; } if (r.on) r.salt = false; if (r.togli) r.on = false; }
     return l.filter(r => !r.salta).sort((a, b) => posto(a) - posto(b));
   };
   const dis = () => {
     ul.textContent = ''; for (const r of righe()) {
-      const li = el('li', (r.on ? 'si' : '') + (r.togli ? ' via' : '')), b = bt('rv', '', () => { mano.set(r.c, !r.on); dis(); }); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', !!r.on); b.disabled = !!r.ferma; b.appendChild(el('i', null, '✓')); const s = el('span', null, r.nome); b.appendChild(s);
-      if (r.togli || r.nuova) s.appendChild(el('small', null, r.togli ? 'si cancella' : r.pool ? 'dalla pool' : 'nuova')); li.appendChild(b); if (r.togli || r.nuova) li.appendChild(bt('tk', r.togli ? '↺' : '×', () => { ferme.add(r.c); dis(); }, null, (r.togli ? 'Non cancellare ' : 'Non aggiungere ') + r.nome)); ul.appendChild(li);
+      const li = el('li', (r.on ? 'si' : '') + (r.togli ? ' via' : '')), b = bt('rv', '', () => { mano.set(r.c, !r.on); leva.delete(r.c); dis(); }); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', !!r.on); b.disabled = !!r.ferma; b.appendChild(el('i', null, '✓')); const s = el('span', null, r.nome); b.appendChild(s);
+      if (r.togli || r.nuova) s.appendChild(el('small', null, r.togli ? 'si cancella' : r.pool ? 'dalla pool' : 'nuova')); li.appendChild(b);
+      if (r.togli || r.nuova) li.appendChild(bt('tk', r.togli ? '↺' : '×', () => { ferme.add(r.c); leva.delete(r.c); dis(); }, null, (r.togli ? 'Non cancellare ' : 'Non aggiungere ') + r.nome));
+      else if (!r.ferma && !r.fissa && !r.ev) li.appendChild(bt('tk', '×', () => { leva.add(r.c); ferme.delete(r.c); mano.delete(r.c); dis(); }, null, 'Cancella ' + r.nome)); ul.appendChild(li);
     }
-    if (!ul.childNodes.length) ul.appendChild(el('li', 'nt', 'Nessuna task in questa sessione')); ok.disabled = !!attesa || (!x.value.trim() && !salvato && !dayChecks(k)[id]);
+    if (!ul.childNodes.length) ul.appendChild(el('li', 'nt', 'Nessuna task in questa sessione')); ok.disabled = !!attesa || (!x.value.trim() && !salvato && !dayChecks(k)[id] && !leva.size);
   };
   /* Claude dice solo cosa ho fatto, cosa cancellare e cosa aggiungere: il testo non lo tocca */
   let chiede = null; const claudeSi = () => window.VoceIA && VoceIA.capisce() && VoceIA.nominate;
@@ -2545,14 +2558,14 @@ function apriRapporto(k, t, detto) {
   const scrivi = () => { for (const r of righe()) {
     if (r.ferma) continue;
     if (r.nuova) { let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: null, creata: new Date().toISOString() }; tstore.tasks.push(y); } y.giorno = k; y.gws = [t.gws]; delete y.fatta; prCache = {}; if (r.on) setCheck(k, chiaveTask(y, t.gws), true); continue; }
-    if (r.togli) { const e = childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c), y = e && e.task; if (y) { setCheck(k, e.id, false); const g = gwsDi(y.gws).filter(w => w !== t.gws); if (g.length) y.gws = g; else { tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } prCache = {}; continue; } }
+    if (r.togli) { const e = childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c); if (e) { levaTask(k, t, e); continue; } }
     const era = previste(k, i).find(y => norma(y.nome) === r.c); if (era && !!era.on === !!r.on) continue; r.scrivi(r); prCache = {};
   } };
   const ok = bt('btn btn-ok', 'Salva', async () => {
     /* se Claude non ha ancora risposto lo aspetto poco: poi bastano le regole dell'app */
     if (timer && claudeSi()) chiedi(); if (chiede) { attesa = true; ok.textContent = 'Salvo…'; dis(); await Promise.race([chiede, new Promise(r => setTimeout(r, 5000))]); giro++; attesa = null; ok.textContent = 'Salva'; if (!dlgRap.open) return; }
     const f = foto(), v = x.value; rapSalva = true; try { scrivi(); mettiRap(k, id, v.trim() ? v : ''); setCheck(k, id, !!v.trim()); } finally { rapSalva = false; } if (PV.auto[k]) delete PV.auto[k][id];
-    bozzaR(q, null); salvaTutto(); dlgRap.close(); tutto(); annullabile(v.trim() ? 'Rapporto salvato' : 'Rapporto tolto', f);
+    bozzaR(q, null); salvaTutto(); dlgRap.close(); tutto(); annullabile(v.trim() ? 'Rapporto salvato' : salvato ? 'Rapporto tolto' : 'Salvato', f);
   });
   x.addEventListener('input', () => { bozzaR(q, x.value); ascolta(); dis(); });
   box.appendChild(el('h2', 'chiusura-tit', visto(k, t))); box.appendChild(el('p', 'chiusura-day', 'Rapporto' + (k === oggiK() ? '' : ' · ' + lungo(k)))); box.appendChild(x); box.appendChild(st); box.appendChild(ul); z.appendChild(bt('btn', 'Chiudi', () => dlgRap.close())); z.appendChild(ok); box.appendChild(z);
