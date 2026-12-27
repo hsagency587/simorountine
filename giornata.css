@@ -523,3 +523,5 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .piusb{margin-top:8px}.pius{flex:none;min-height:32px;margin-left:8px;padding:0 9px;border:1px solid var(--line);border-radius:8px;font-size:11.5px;color:var(--text-2);white-space:nowrap}
 /* parere del giorno, col tasto della storia a destra */
 .parr{display:flex;align-items:flex-start}.parr>:first-child{flex:1;min-width:0}.parr .stgp{flex:none;min-height:44px;padding:0 12px;white-space:nowrap}
+/* i cambi di un giorno, chiusi in una riga */
+.cgio{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px;text-align:left}.cgio b{flex:1;font-weight:600}.cgio span{font-size:13px;color:var(--muted)}.cgio i{font-style:normal;width:16px;text-align:center;color:var(--accent)}

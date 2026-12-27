@@ -1154,6 +1154,7 @@ function cambioP(x) {
   if (x.segno === '+') return [x.nome, 'nuovo, ' + x.ora]; if (x.segno === '-') return [x.nome, 'tolto, era ' + x.prima];
   return [x.nome, [era && 'prima si chiamava «' + era + '»', x.prima && x.ora + ', prima ' + x.prima].filter(Boolean).join(' · ')];
 }
+const cambAp = new Set();      /* i giorni aperti, solo finche' l'app resta aperta */
 function campoSett(c) {
   const id = '_sett', z = quadro('Aggiungi task o modifica la checklist', 'Aggiungi task o modifica i punti della checklist', () => {
     const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li' */
@@ -1168,7 +1169,11 @@ function campoSett(c) {
     const d = el('div', 'camb' + (x.segno === '-' ? ' via' : '')), p = el('p'), [n, t] = cambioP(x); p.appendChild(el('b', null, n)); p.appendChild(el('span', null, t + (x.giorni ? ' · ' + altriGiorni(x) : ''))); d.appendChild(p);
     d.appendChild(bt('tk', '×', () => { const f = foto(); x.via(); salvaTutto(); annullabile('Tornato com\'era', f); }, null, (x.segno === '+' ? 'Cancella: ' : 'Annulla il cambio: ') + n + ', ' + t)); box.appendChild(d);
   };
-  for (const k of [...new Set(r.map(x => x.k))].sort()) { box.appendChild(el('h3', null, maiu(lungo(k)))); for (const x of r) if (x.k === k) riga(x); }
+  /* chiusi, un giorno per riga: un tocco li apre e li richiude (Simone, 27 dicembre 2026) */
+  for (const k of [...new Set(r.map(x => x.k))].sort()) {
+    const v = r.filter(x => x.k === k), ap = cambAp.has(k), h = bt('cgio', '', () => { if (ap) cambAp.delete(k); else cambAp.add(k); tutto(); }); h.setAttribute('aria-expanded', ap); h.appendChild(el('b', null, maiu(lungo(k)))); h.appendChild(el('span', null, v.length === 1 ? '1 cambio' : v.length + ' cambi')); h.appendChild(el('i', null, ap ? '▴' : '▾')); box.appendChild(h);
+    if (ap) for (const x of v) riga(x);
+  }
   c.appendChild(box);
 }
 /* un impegno che sta in una sessione sola va nel suo quadretto; se ne tocca di piu', o e' fuori dalle sessioni, resta sotto il
