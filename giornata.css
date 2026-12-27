@@ -564,3 +564,8 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .gri.conrip .gr{grid-template-columns:50px var(--col) 16px}.gri .gr{column-gap:4px}.gri .gr.fitta{column-gap:3px}.rip{position:relative;justify-self:center;width:16px;font-size:14px}.rip::after{content:"";position:absolute;inset:-6px -8px -6px -3px}
 .gq.gimp .gn{display:block;white-space:nowrap;overflow:visible;padding:0;letter-spacing:-.015em}
 @media(max-width:999px){.gq.gimp .gn{font-size:min(11px,2.75vw)}.gr.fitta .gq.gimp .gn{font-size:min(11px,2.6vw)}}
+/* Programma, giorno aperto e Domani: «Dalla pool» con aria intorno, le righe respirano */
+.se>.pr{min-height:54px;gap:0;padding:8px 10px 8px 14px;box-sizing:border-box}.se>.pr>.pnome{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.25}.se>.pr>.ptime{margin:0 12px 0 10px}.se>.pr>.tks{display:flex;align-items:center;gap:8px}.se .dpool{height:34px;min-height:34px;margin:0;padding:0 11px}.se>.pr .tk{flex:0 0 34px;width:34px;height:34px}
+.se>.bul{padding:0 10px 10px 14px;margin:0}.se .bul li.tt .canc{margin:0;width:34px;flex-basis:34px}
+@media(max-width:379px){.se>.pr{padding-left:12px;padding-right:6px}.se>.pr>.ptime{margin:0 8px 0 6px}.se .dpool{padding:0 8px}.se>.pr>.tks{gap:6px}.se>.pr .tk{flex-basis:30px;width:30px}}
+.gap>.apri{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:0 14px;border-top:1px solid var(--line);text-align:left}
