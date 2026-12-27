@@ -722,11 +722,15 @@ function mettiSessioni(id, sel) {
 menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento) return openEditor(id); apriTendina(b, [{ k: 'sess', lab: 'Metti nelle sessioni' }, { k: 'modifica', lab: 'Modifica' }, { k: 'elimina', lab: 'Elimina', rosso: true }], v => { if (v === 'sess') scegliSessioni(id); else if (v === 'modifica') openEditor(id); else if (v === 'elimina') eliminaTask(id); }); };
 /* da dentro la task le sessioni si toccano subito, senza altre finestre: anche piu' d'una e in giorni diversi (Simone, 27 dicembre 2026) */
 {
-  const z = el('div', 'edsess'), F = $('editorForm'), _oe = openEditor; let sel = null, chi = null; $('tGiorno').hidden = true; $('tGiorno').after(z); { const t = $('tCampiGiorno').querySelector('.commento-lab'); if (t) t.textContent = 'Sessioni'; }
+  const z = el('div', 'edsess'), F = $('editorForm'), _oe = openEditor; let sel = null, chi = null; $('tGiorno').hidden = true; $('tGiorno').after(z); 
+  /* una riga sola: a sinistra il cliente, a destra «Sessioni» con la freccia verso le sessioni qui sotto (Simone, 27 dicembre 2026) */
+  { const t = $('tCampiGiorno').querySelector('.commento-lab'), c = $('tCliente'), lc = c.previousElementSibling, r = el('div', 'clse'); lc.before(r); r.appendChild(lc); r.appendChild(c); t.textContent = 'Sessioni'; t.className = 'commento-lab slab'; t.appendChild(el('i', null, '↓')).setAttribute('aria-hidden', 'true'); r.appendChild(t); }
   const pieni = () => [...sel].filter(([, v]) => v.size);
+  /* qui il cliente sta senza etichetta: «Nessuno» da solo non si capirebbe */
+  const clDetto = () => { const c = $('tCliente'); if (ed && !ed.cliente) c.textContent = $('tCampiGiorno').classList.contains('diretta') ? 'Nessuno' : 'Nessun cliente'; }, _pe = paintEditor; paintEditor = () => { _pe(); clDetto(); };
   openEditor = (id, q) => {
     const diretta = !id && !!q && q.gws != null;      /* nuova, dal + di una sessione: va li', senza chiedere altro */
-    _oe(id, q); $('tCampiGiorno').classList.toggle('diretta', diretta); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
+    _oe(id, q); $('tCampiGiorno').classList.toggle('diretta', diretta); clDetto(); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
     z.appendChild(grigliaSess(sel, () => { const p = pieni(), mio = p.find(([k]) => k === ed.giorno) || p[0]; ed.giorno = mio ? mio[0] : null; ed.gws = mio ? [...mio[1]].sort((a, b) => a - b) : []; paintEditor(); }, true));
   };
   F.addEventListener('submit', () => { chi = sel && ed && !ed.evento ? { id: ed.id, n: tstore.tasks.length, sel: sel } : null; }, true);
