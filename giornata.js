@@ -1553,11 +1553,12 @@ const cambiato = (k, id) => { const c = ((PV.date[k] || {}).cam || {})[id], b = 
 /* un punto accorciato o tolto da un impegno: rimesso a mano, togliendo l'impegno non si tocca piu' */
 const fuoriCop = (k, id) => { for (const o of Object.values(PV.cop || {})) if (o.k === k && o.l) o.l = o.l.filter(m => m.id !== id); };
 const rimettiP = (k, id, v) => { for (const g of [...new Set([k].concat(conPunto(k, id, v)))]) { fuoriCop(g, id); const c = (PV.date[g] || {}).cam; if (c) delete c[id]; for (const q in PV.nomiO) if (q === 'p:' + g + '|' + id) delete PV.nomiO[q]; } prCache = {}; };
+const dopoNome = () => setTimeout(() => { if ($('stbv') || modL) tutto(); }, 260);
 const nomeVero = x => { const o = PV.nomiO['t' + x.id]; return o && o !== x.nome ? o : ''; };
 const nomeNuovoT = (x, v) => { const o = PV.nomiO['t' + x.id] || x.nome; for (const y of serieDi(x.id)) { y.nome = v; if (o === v) delete PV.nomiO['t' + y.id]; else PV.nomiO['t' + y.id] = o; } };
 function blocco(k, i, st, rad) {
   const l = routineFor(k), t = l[i], b = el('div', 'eb'), h = el('div', 'eh'), z = el('div', 'elis'), v = () => quale(k), n = nomeTappa(t); b._t = t;
-  h.appendChild(campoE('en', n, 'Nome del punto', x => { cambiaV(k, t.id, { t: maiu(x) }, v()); salvaEd(true); }));
+  h.appendChild(campoE('en', n, 'Nome del punto', x => { cambiaV(k, t.id, { t: maiu(x) }, v()); salvaEd(true); dopoNome(); }));      /* si ridisegna: compare «Ripristina» */
   const ora = (lab, m) => { const w = oraE(lab + ' ' + n, m), q = w.campo; q.addEventListener('change', () => {
     const s = minV(da.value); let e = minV(al.value); if (s == null) { da.value = oreV(t.da); wa.dis(); return; } if (q === da && !t.linea && e != null && e <= s) e = Math.min(1439, s + fineTappa(l, i) - t.da); if (e != null && e <= s) e = null;
     cambiaV(k, t.id, { da: s, a: e || s, linea: !e }, v()); salvaEd(true); setTimeout(() => { if ($('stbv') || pagina || modL) tutto(); }, 260); }); return w; };
@@ -1586,7 +1587,7 @@ function blocco(k, i, st, rad) {
       salvaEd(); annullabile('Spostata', f);
     }));
     d.appendChild(campoE('en', o.x ? o.x.nome : o.r, 'Nome', (x, era) => {
-      if (o.x) { nomeNuovoT(o.x, x); setTimeout(() => { if ($('stbv') || modL) tutto(); }, 260); } else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
+      if (o.x) { nomeNuovoT(o.x, x); dopoNome(); } else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; dopoNome(); } salvaEd(true); }));
     if (o.x && nomeVero(o.x)) { const v0 = nomeVero(o.x); d.appendChild(bt('ripn', 'Ripristina', () => { const f = foto(); nomeNuovoT(o.x, v0); salvaEd(); annullabile('Di nuovo «' + v0 + '»', f); }, null, 'Ripristina il nome: ' + v0)); }
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
     if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
