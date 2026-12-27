@@ -1238,7 +1238,8 @@ function giornoRev(k, x, dom) {
   if (dom) r.appendChild(bt('tk', '×', () => { PV.revDom[revLun()] = false; salvaPV(); tutto(); }, null, 'Togli ' + lungo(k))); box.appendChild(r);
   const v = x.punti.map(p => p.nome).concat(x.cose);
   if (ap) box.appendChild(corpoGiorno(k)); else if (v.length) { const p = bt('revm', '', apri, null, 'Mancati: ' + v.join(', ')); for (const n of v.slice(0, v.length > 7 ? 6 : 7)) p.appendChild(el('span', null, '○ ' + n)); if (v.length > 7) p.appendChild(el('span', null, '+' + (v.length - 6))); box.appendChild(p); }
-  box.appendChild(campoPar('parx', 'Il mio parere di ' + lungo(k), 'Il mio parere', 'pareri', k)); box.appendChild(storieGiorno(k, true)); return box;
+  /* il tasto della storia sta a destra del parere; quelle collegate, sotto (Simone, 27 dicembre 2026) */
+  const pr = el('div', 'parr'), st = storieGiorno(k, true); pr.appendChild(campoPar('parx', 'Il mio parere di ' + lungo(k), 'Il mio parere', 'pareri', k)); pr.appendChild(st.querySelector('.stgp')); box.appendChild(pr); if (st.childNodes.length) box.appendChild(st); return box;
 }
 /* la procedura: i passi che faccio per la review. Con la matita si cambiano, uno per riga */
 const PASSI = ['Guardo quello che ho fatto nella settimana', 'Scrivo il parere sui giorni e sulla settimana', 'Controllo i clienti: task, visibilità, problemi', 'Organizzo la settimana dopo'];
@@ -1843,7 +1844,7 @@ function storieGiorno(k, cambia) {
     const r = el('div', 'stgr'), b = bt('stgn', '', () => apriStoriaDa(s.id), null, 'Apri la storia: ' + nomeSt(s)); b.appendChild(el('small', null, 'Storia')); b.appendChild(el('span', null, nomeSt(s))); r.appendChild(b);
     if (cambia) r.appendChild(bt('tk', '×', () => { const f = foto(); delete s.gg[k]; if (!Object.keys(s.gg).length) delete s.gg; salvaPV(); tutto(); annullabile('Storia scollegata', f); }, null, 'Scollega la storia: ' + nomeSt(s))); z.appendChild(r);
   }
-  if (cambia) z.appendChild(bt('stgp', l.length ? '+ Altra storia' : '+ Storia', ev => {
+  if (cambia) z.appendChild(bt('stgp', '+ Storia', ev => {
     /* prima una nuova, poi quelle scritte piu' vicino a quel giorno */
     const lon = s => Math.abs(giorniTra(s.q || k, k)), v = PV.storie.filter(s => !(s.gg && s.gg[k])).sort((a, b) => lon(a) - lon(b)); if (!v.length) return nuovaStoria('', 'scritta', null, k);
     dlgTend.classList.add('lunga');      /* prima di aprirla: cosi' si mette accanto al tasto */

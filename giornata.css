@@ -521,3 +521,5 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* una task in piu' sessioni */
 .psl{max-height:min(56vh,520px);overflow-y:auto;margin:4px 0 0}.psr{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}.psr>b{font-size:13.5px;padding-top:9px}.psc{display:flex;flex-wrap:wrap;gap:6px}.psc .chip{min-height:36px;padding:0 11px;font-size:13px}.psc .sel{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
 .piusb{margin-top:8px}.pius{flex:none;min-height:32px;margin-left:8px;padding:0 9px;border:1px solid var(--line);border-radius:8px;font-size:11.5px;color:var(--text-2);white-space:nowrap}
+/* parere del giorno, col tasto della storia a destra */
+.parr{display:flex;align-items:flex-start}.parr>:first-child{flex:1;min-width:0}.parr .stgp{flex:none;min-height:44px;padding:0 12px;white-space:nowrap}
