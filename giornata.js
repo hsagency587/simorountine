@@ -685,9 +685,11 @@ function scegliSessioni(id, prima) {
   z.appendChild(bt('btn', 'Annulla', () => dlgPS.close())); z.appendChild(si); box.appendChild(z); conta(); dlgPS.textContent = ''; dlgPS.appendChild(box); dlgPS.showModal();
 }
 /* le task gia' messe in altre sessioni e non ancora spuntate: si possono mettere anche in questa */
+/* all'inizio solo le mie generali; quelle dei clienti, col report ai clienti, stanno sotto «Clients», quelle delle attivita' sotto «My bus.» */
+const dove_ = (x, solo) => { const c = CLIENTI.find(y => y.id === x.cliente), rep = /^report-\d{4}/.test(x.id); return solo === 'cli' ? rep || !!(c && !c.mia) : solo === 'mie' ? !!(c && c.mia) : solo ? x.cliente === solo : !c && !rep; };
 function giaMesse(k, g, solo) {
   const viste = new Set(), o = oggiK();
-  return tstore.tasks.filter(x => !x.evento && x.giorno && x.giorno >= o && !taskFatta(x, dayChecks(x.giorno)) && (solo == null || (solo === 'cli' || solo === 'mie' ? !!(CLIENTI.find(y => y.id === x.cliente) || { mia: null }).mia === (solo === 'mie') && !!x.cliente : solo ? x.cliente === solo : !x.cliente)) && !serieDi(x.id).some(y => y.giorno === k && gwsDi(y.gws).includes(g)))
+  return tstore.tasks.filter(x => !x.evento && x.giorno && x.giorno >= o && !taskFatta(x, dayChecks(x.giorno)) && dove_(x, solo) && !serieDi(x.id).some(y => y.giorno === k && gwsDi(y.gws).includes(g)))
     .sort((a, b) => (a.giorno < b.giorno ? -1 : a.giorno > b.giorno ? 1 : a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).filter(x => { const q = PV.serie[x.id] || x.id; return !viste.has(q) && viste.add(q); });
 }
 const doveSta = x => serieDi(x.id).filter(y => y.giorno && y.giorno >= oggiK()).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)).map(y => (y.giorno === oggiK() ? 'oggi' : y.giorno === kPiu(oggiK(), 1) ? 'domani' : corto(y.giorno).split(' ').slice(0, 2).join(' ')) + ' ' + gwsDi(y.gws).map(g => { const t = routineFor(y.giorno).find(q => q.gws === g); return t ? corteS(nomeTappa(t)) : ''; }).filter(Boolean).join(', ')).join(' · ');
@@ -1123,9 +1125,9 @@ function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) 
 function sessGiorno(k) {
   const l = routineFor(k), ch = childrenOf(k), box = el('div', 'sess');
   l.forEach((t, i) => {
-    /* anche i punti nuovi o cambiati solo quel giorno si vedono, con scritto cosa sono */
-    const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length && !nuovo && !camb) return;
-    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo ? ' blocco' : '')), r = el('div', 'pr');
+    /* qui si mettono le task: solo Golden Hour e G Work. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo (Simone, 27 dicembre 2026) */
+    const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length) return;
+    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (ch[i].length ? '' : lavoro(t) ? ' vuota' : nuovo && !notoB(t.t) ? ' blocco' : '')), r = el('div', 'pr');
     r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
     if (nuovo) r.appendChild(bt('tk', '×', () => { const f = foto(); togliV(k, t.id, 'g'); salvaEd(); annullabile(nomeTappa(t) + ': tolto ' + quandoP(k), f); }, null, 'Togli ' + nomeTappa(t)));
     if (lavoro(t)) { const z = el('span', 'tks'); z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + nomeTappa(t))); z.prepend(bt('pb dpool', 'Dalla pool', () => openPesca(t.gws, k), null, 'Metti task dalla pool in ' + nomeTappa(t))); r.appendChild(z); }
@@ -1180,6 +1182,11 @@ function cambioP(x) {
   if (x.segno === '+') return [x.nome, 'nuovo, ' + x.ora]; if (x.segno === '-') return [x.nome, 'tolto, era ' + x.prima];
   return [x.nome, [era && 'prima si chiamava «' + era + '»', x.prima && x.ora + ', prima ' + x.prima].filter(Boolean).join(' · ')];
 }
+/* via tutti i cambi di quel giorno, insieme. Le task restano; quelle in una sessione che nella base non c'e' tornano nella pool */
+function ripristina(k) {
+  const f = foto(), d = PV.date[k]; if (!d) return; for (const n of ['cam', 'via', 'agg']) delete d[n]; if (!Object.keys(d).length) delete PV.date[k]; for (const id in PV.cop || {}) if (PV.cop[id].k === k) delete PV.cop[id];
+  salvaTutto(); annullabile(maiu(lungo(k)) + ': come nella Routine fissa', f);
+}
 const cambAp = new Set();      /* i giorni aperti, solo finche' l'app resta aperta */
 function campoSett(c) {
   const id = '_sett', z = quadro('Aggiungi task o modifica la checklist', 'Aggiungi task o modifica i punti della checklist', () => {
@@ -1217,18 +1224,18 @@ function griglia(c) {
   const breve = n => n.replace(/^G-?Work (?=Session)/i, '').replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?Work Session$/i, 'Easiest').replace(/ Sess(?:ion)?\.?$/i, '');
   gg.forEach(k => {
     const l = routineFor(k), ch = childrenOf(k), r = bt('gr' + (settAperto === k ? ' on' : ''), '', () => { settAperto = settAperto === k ? null : k; tutto(); }), ev = ch.flat().filter(e => !e.task && !e.mancata), messi = new Set(), w = el('span', 'gg');
-    r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8))); r.appendChild(w);
-    /* un impegno aggiunto quel giorno ha il suo quadretto, al suo posto fra le sessioni */
-    const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => t.g == null && !t.linea).map(t => t.id)), mie = l.filter(t => lavoro(t) || nuovi.has(t.id)); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
+    r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8)));
+    /* solo se quel giorno ha dei cambi: lo rimette come nella Routine fissa (Simone, 27 dicembre 2026) */
+    if (aMano(k)) { const q = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); w.appendChild(q); }
+    r.appendChild(w);
+    const mie = l.filter(lavoro); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
     for (const T of mie) {
-      if (!lavoro(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); r.appendChild(q); continue; }
       const g = T.gws;
       const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
       for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
     }
     z.appendChild(r);
     for (const e of ev) if (!messi.has(e)) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
-    if (settAperto !== k) for (const t of (PV.date[k] || {}).agg || []) if (t.g == null && t.linea) { const p = el('p', 'gev nuo'); p.appendChild(el('b', null, oreP(t.da, t.linea ? t.da : t.a))); p.appendChild(document.createTextNode(' ' + t.t)); z.appendChild(p); }
     if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
   });
   c.appendChild(z); 
@@ -1409,8 +1416,29 @@ function incastra(k, t, da, a) {
 /* un punto aggiunto col nome di una sessione e' una sessione vera, con le task (Simone, 27 dicembre 2026). Il numero e' quello che ha negli
    altri giorni; se quel giorno e' gia' preso, il primo libero */
 const NOMES = /(?<![a-zà-ú])(?:g\s*-?\s*work|golden\s*hours?)(?![a-zà-ú])/i;
+/* un punto aggiunto che nella routine c'e' gia' (Cena, Wing Chun) non e' un impegno nuovo (Simone, 27 dicembre 2026): se quel giorno ce l'ha
+   si sposta il suo, se no prende colore e righe da quello degli altri giorni. Cosi' non finisce nella griglia della settimana */
+const baseDi = k => (haWC(k) ? PV.gioWC : settimana().sess).filter(x => x.day === wdDi(k)), notoB = t => { const n = norma(t); return settimana().sess.concat(PV.gioWC).find(x => norma(x.t) === n); };
+function puntiNoti() {
+  let si = false;
+  for (const k in PV.date) if (k >= oggiK()) {
+    const d = PV.date[k];
+    for (const x of (d.agg || []).slice()) {
+      if (x.linea) continue; const v = baseDi(k).filter(y => !y.linea && norma(y.t) === norma(x.t)), id = v.length === 1 && idS(v[0]);
+      if (id && !d.agg.some(y => y !== x && norma(y.t) === norma(x.t))) {
+        d.agg = d.agg.filter(y => y !== x); if (!d.agg.length) delete d.agg; if (d.via) { d.via = d.via.filter(y => y !== id); if (!d.via.length) delete d.via; }
+        const z = { da: x.da, a: x.a, linea: false }; if (v[0].da === x.da && v[0].a === x.a) { if (d.cam) { delete d.cam[id]; if (!Object.keys(d.cam).length) delete d.cam; } } else (d.cam = d.cam || {})[id] = z;
+        if (PV.cop) { delete PV.cop[x.id]; for (const o of Object.values(PV.cop)) if (o.k === k) o.l = o.l.filter(m => m.id !== id); } if (x.g != null && v[0].g != null && x.g !== v[0].g) for (const t of tstore.tasks) if (t.giorno === k && gwsDi(t.gws).includes(x.g)) t.gws = gwsDi(t.gws).map(q => (q === x.g ? v[0].g : q));
+        prCache = {}; si = true; continue;
+      }
+      const b = notoB(x.t); if (b && !x.cat && b.cat) { x.cat = b.cat; if (!x.nota && b.nota) x.nota = b.nota; prCache = {}; si = true; }
+    }
+    if (!Object.keys(d).length) delete PV.date[k];
+  }
+  return si;
+}
 function sessioniAgg() {
-  let si = false; const base = settimana().sess.concat(PV.gioWC).filter(x => x.g != null), n0 = t => norma(t).replace(/^\d+\s+/, '');
+  let si = puntiNoti(); const base = settimana().sess.concat(PV.gioWC).filter(x => x.g != null), n0 = t => norma(t).replace(/^\d+\s+/, '');
   for (const k in PV.date) if (k >= oggiK()) for (const x of PV.date[k].agg || []) {
     if (x.g != null || x.linea) continue; const b = base.find(y => norma(y.t) === norma(x.t)); if (!b && !NOMES.test(x.t)) continue;
     const usati = new Set(routineFor(k).filter(lavoro).map(t => t.gws)); let g = b ? b.g : null; if (g == null || usati.has(g)) for (g = 4; usati.has(g) || (!b && base.some(y => y.g === g)); g++) if (g > 22) break; if (g > 23) continue;
@@ -1420,6 +1448,7 @@ function sessioniAgg() {
 }
 /* «mercoledì dalle 17:30 come lunedì»: da quell'ora in poi il giorno diventa uguale all'altro, con le stesse sessioni. `nomi` = quelli da
    cambiare. Vale solo per quella data */
+const primoCambio = k => { const d = PV.date[k] || {}, ids = new Set(Object.keys(d.cam || {}).concat((d.agg || []).map(x => x.id))), v = routineFor(k).filter(t => ids.has(t.id)).map(t => t.da).concat(baseDi(k).filter(x => (d.via || []).includes(idS(x))).map(x => x.da), Object.keys(d.cam || {}).map(i => (baseDi(k).find(x => idS(x) === i) || { da: 1440 }).da)); return v.length ? Math.min(...v) : null; };
 function comeGiorno(k, da, dal, nomi) {
   const src = routineFor(da), l = routineFor(k), wd = wdDi(k), nella = id => (haWC(k) ? PV.gioWC : settimana().sess).some(x => x.day === wd && idS(x) === id), d = diData(k), presi = src.map((t, i) => ({ t: t, fine: fineTappa(src, i) })).filter(o => o.t.da >= dal);
   l.forEach((t, i) => { const e = t.linea ? t.da : fineTappa(l, i); if (t.da >= dal) { if ((d.agg || []).some(x => x.id === t.id)) d.agg = d.agg.filter(x => x.id !== t.id); else if (!(d.via || []).includes(t.id)) (d.via = d.via || []).push(t.id); } else if (e > dal) cambiaUno(k, t.id, { da: t.da, a: dal, linea: false }); });
@@ -2873,8 +2902,8 @@ function disCampo() {
 /* col + di una sessione, le prime tre della pool: un tocco e sono dentro */
 function disPool(c) {
   cmS.textContent = ''; const t = c && puntoDi(c.k, c.id); if (!t) return;
-  const v = tstore.tasks.filter(x => !x.giorno && !x.evento && !fattaMenu(x)).map((x, i) => [x, i]).sort((a, b) => (a[0].rank < b[0].rank ? -1 : a[0].rank > b[0].rank ? 1 : a[1] - b[1])).map(x => x[0]), gm = giaMesse(c.k, t.gws, null); if (!v.length && !gm.length) return;
-  const h = el('div', 'cmsh'); h.appendChild(el('span', null, v.length ? 'Dalla pool' : 'Già in altre sessioni')); if (v.length > 3 || gm.length > 2) h.appendChild(bt('', 'Tutte ' + (v.length + gm.length), () => { chiudiPiu(); openPesca(t.gws, c.k); })); cmS.appendChild(h);
+  const v0 = tstore.tasks.filter(x => !x.giorno && !x.evento && !fattaMenu(x)), v = v0.filter(x => dove_(x, '')).map((x, i) => [x, i]).sort((a, b) => (a[0].rank < b[0].rank ? -1 : a[0].rank > b[0].rank ? 1 : a[1] - b[1])).map(x => x[0]), gm = giaMesse(c.k, t.gws, ''), tutte = v0.length + gm.length; if (!v0.length && !gm.length) return;
+  const h = el('div', 'cmsh'); h.appendChild(el('span', null, v.length ? 'Dalla pool' : 'Già in altre sessioni')); if (v0.length > 3 || gm.length > 2 || !v.length) h.appendChild(bt('', 'Tutte ' + tutte, () => { chiudiPiu(); openPesca(t.gws, c.k); })); cmS.appendChild(h);
   for (const x of v.slice(0, 3)) {
     const b = bt('', '', () => {
       const y = findTask(x.id), g = nuovoGiro(c, ''); if (!y) return; y.giorno = c.k; y.gws = [t.gws]; delete y.fatta; riapriSessione(y); salvaTutto(); mostraGiro(g);
@@ -2962,9 +2991,10 @@ function regole(ctx, t) {
 const ASSENTE = /^(?:(?:io|e|ma|che|poi)\s+)*(?:non\s+(?:ci\s+)?(?:sono|sar[òo])(?:\s+disponibile)?|(?:(?:sono|sar[òo]|sto|star[òo]|resto|devo\s+essere)\s+)?(?:via|fuori|assente|impegnat[oa]|occupat[oa]|in\s+viaggio))(?![a-zà-ú])/i;
 /* senza Claude: «mercoledì dalle 17:30 come lunedì» si fa; se manca il giorno da copiare o l'ora si chiede, e non diventa una task */
 function giornoCome(ctx, t) {
-  if (ctx.base || ctx.solo || ['rapporto', 'storia', 'storie', 'dieta', 'workout'].includes(ctx.tipo)) return null; const G = '(?:' + GG.join('|') + ')(?:\\s+\\d{1,2})?', m = new RegExp('(?:\\bcome\\s+(?:il\\s+|di\\s+)?|\\b(?:uguale|identic[oa])\\s+a(?:l)?\\s+|\\b(?:riprend\\w*|copia\\w*|rifa\\w*)\\s+(?:la\\s+)?(?:routine|giornata|checklist)\\s+di\\s+)(' + G + ')(?![a-zà-ú])', 'i').exec(t);
+  if (ctx.base || ctx.solo || ['rapporto', 'storia', 'storie', 'dieta', 'workout'].includes(ctx.tipo)) return null; const G = '(?:' + GG.join('|') + ')(?:\\s+\\d{1,2})?', m = new RegExp('(?:\\bcome\\s+(?:il\\s+|di\\s+)?|\\b(?:uguale|identic[oa])\\s+a(?:l)?\\s+|\\b(?:riprend\\w*|copia\\w*|rifa\\w*)\\s+(?:la\\s+)?(?:routine|giornata|checklist)\\s+di\\s+|\\b(?:la\\s+)?stess[ao]\\s+(?:cosa|modifica|routine|giornata|programma)\\s+(?:di|del|che\\s+(?:c\'è|ho\\s+fatto|hai\\s+fatto))\\s+)(' + G + ')(?![a-zà-ú])', 'i').exec(t);
   if (!m) return /(?<![a-zà-ú])(?:riprend\w*|copia|rifa\w*)\s+(?:la\s+)?(?:routine|giornata|checklist)(?![a-zà-ú])/i.test(t) ? [ko('Quale giorno copio, e da che ora?')] : null;
   const r = t.replace(m[0], ' '), q = giornoIn(r), da = giornoIn(m[1]), o = oreIn(r) || (x => x && { da: minu(x[1], x[2], x[3], true) })(new RegExp('\\bdall[ea]\\s+' + ORA, 'i').exec(r)), k = q ? q.k : ctx.k; if (!k || k < oggiK() || !da || da.k === k) return null;
+  const pc = o ? null : primoCambio(da.k); if (!o && pc != null) return [{ txt: maiu(lungo(k)) + ' dalle ' + oraDa(pc) + ' come ' + lungo(da.k), inc: true, fai: () => comeGiorno(k, da.k, pc) }];
   if (!o) return [ko(maiu(lungo(k)) + ' come ' + lungo(da.k).split(' ')[0] + ': da che ora?')]; return [{ txt: maiu(lungo(k)) + ' dalle ' + oraDa(o.da) + ' come ' + lungo(da.k).split(' ')[0], inc: true, fai: () => comeGiorno(k, da.k, o.da) }];
 }
 /* «togli Pavia martedì»: una cosa aggiunta a mano o un appuntamento scritto qui, anche dicendo solo una parte del nome */
