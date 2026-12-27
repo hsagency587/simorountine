@@ -6,7 +6,7 @@
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwork-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwork-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -73,7 +73,7 @@ const fGc = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric',
 const lungo = k => fG.format(new Date(k + 'T00:00:00'));
 const IC = {
   su: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', gr: '<path d="M3.5 19.5H8v-4.7h4.3v-4.7h4.2V5.4h4"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   li: '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-4a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h4z"/>',
   pe: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', re: '<path d="M6 3.5h8.5L19 8v12.5H6zM9 10h5M9 13.5h7M9 17h7"/>', pi: '<path d="M12 5v14M5 12h14"/>',
   lu: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', pa: '<path d="M8 5v14M16 5v14"/>',
@@ -340,11 +340,7 @@ window.RoutineWeek.modifica = modificaFisso;
 function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), 2600); }
 /* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
 const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
-function rigaAMano(k) {
-  const a = el('li', 'avviso amano'); a.appendChild(el('span', null, 'Cambiata a mano'));
-  a.appendChild(bt('pb', 'Torna alla base', () => { const f = JSON.stringify(PV.date[k]); for (const n of ['cam', 'via', 'agg']) delete PV.date[k][n]; salvaPV(); prCache = {}; tutto(); mostraUndo('Tornata alla base', () => { PV.date[k] = JSON.parse(f); salvaPV(); prCache = {}; tutto(); }); $('undo').querySelector('.undob').textContent = 'Annulla'; }));
-  return a;
-}
+/* la riga «Cambiata a mano» in cima alla checklist non c'e' piu': i cambi di un giorno si vedono e si tolgono da Programma, Settimana (Simone) */
 /* una volta sola: i cambi fatti alla settimana quando l'editor non toccava ancora la seconda versione del giovedi' passano
    anche li', dove il punto era rimasto com'era all'inizio */
 function allineaSeconda(prima) {
@@ -479,7 +475,7 @@ render = function () {
   if (modL && !puoEd(k)) modL = null;
   /* mentre scrive, la riga sotto le dita non si ridisegna */
   const fermo = modL && modL.k === k && (modL.zitto || scriveIn(list)); if (fermo) modL.dopo = modL.dopo || !modL.zitto;
-  else { list.className = 'list cal' + (modL ? ' edl' : ''); list.textContent = ''; rows = []; if (modL) giornataMod(k, l, g, list); else if (!ro && aMano(k)) list.appendChild(rigaAMano(k)); }
+  else { list.className = 'list cal' + (modL ? ' edl' : ''); list.textContent = ''; rows = []; if (modL) giornataMod(k, l, g, list); }
   if (!modL) l.forEach((t, i) => {
     const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
     const r = el('div', 'pr'); r.appendChild(casella(k, t, !isEditable(k))); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); r.appendChild(pn); pn.appendChild(el('span', 'ptime', orario(l, i)));
@@ -663,6 +659,47 @@ function vistaPool(box, solo, scegli, bolle, disegna, pick) {
 }
 paintDrawer = () => { soloCl = vistaPool($('drawerList'), soloCl, scegliSolo, bolleT, _pool, false); };
 paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => paintLista(b, { pick: true, tutte: false, cal: false, riga: true }), true); };
+/* ---- una task in piu' sessioni, anche di giorni diversi ----
+   Si toccano tutte quelle che servono e si conferma. Nello stesso giorno resta una task sola, con una spunta per sessione. Per ogni altro
+   giorno c'e' una copia: PV.serie[id] = gruppo dice che sono la stessa cosa, cosi' riaprendo la scelta si vedono tutte accese */
+const dlgPS = (() => { const d = el('dialog', 'chiusura'); d.id = 'piusess'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
+const serieDi = id => { const g = PV.serie[id]; return g ? tstore.tasks.filter(x => PV.serie[x.id] === g) : tstore.tasks.filter(x => x.id === id); };
+function scegliSessioni(id, prima) {
+  const x = findTask(id); if (!x || x.evento) return; const o = oggiK(), gg = [0, 1, 2, 3, 4, 5, 6, 7].map(n => kPiu(o, n)).filter(canSchedule), sel = new Map(gg.map(k => [k, new Set()]));
+  for (const y of serieDi(id)) if (y.giorno && sel.has(y.giorno)) for (const g of gwsDi(y.gws)) sel.get(y.giorno).add(g); if (prima && sel.has(prima.k)) sel.get(prima.k).add(prima.g);
+  const box = el('div', 'chiusura-box'), l = el('div', 'psl'), z = el('div', 'chiusura-btn'), si = bt('btn btn-ok', '', () => { dlgPS.close(); mettiSessioni(id, sel); });
+  const conta = () => { const n = [...sel.values()].reduce((a, v) => a + v.size, 0); si.textContent = n ? 'Metti in ' + n + (n === 1 ? ' sessione' : ' sessioni') : 'Rimetti nella pool'; };
+  box.appendChild(el('h2', 'chiusura-tit', x.nome)); box.appendChild(el('p', 'chiusura-day', 'Tocca tutte le sessioni che vuoi'));
+  for (const k of gg) {
+    const v = routineFor(k).filter(lavoro); if (!v.length) continue; const r = el('div', 'psr'), w = el('div', 'psc'); r.appendChild(el('b', null, k === o ? 'Oggi' : k === kPiu(o, 1) ? 'Domani' : maiu(corto(k).split(' ').slice(0, 2).join(' '))));
+    for (const t of v) { const b = bt('chip', nomeTappa(t).replace(/^G-?Work (?=Session)/i, ''), () => { const q = sel.get(k); if (q.has(t.gws)) q.delete(t.gws); else q.add(t.gws); dis(); conta(); }, null, nomeTappa(t) + ', ' + lungo(k)), dis = () => { const su = sel.get(k).has(t.gws); b.classList.toggle('sel', su); b.setAttribute('aria-pressed', su); }; dis(); w.appendChild(b); }
+    r.appendChild(w); l.appendChild(r);
+  }
+  box.appendChild(l); z.appendChild(bt('btn', 'Annulla', () => dlgPS.close())); z.appendChild(si); box.appendChild(z); conta(); dlgPS.textContent = ''; dlgPS.appendChild(box); dlgPS.showModal(); l.scrollTop = 0;
+}
+function mettiSessioni(id, sel) {
+  const x = findTask(id); if (!x) return; const f = foto(), l = serieDi(id).filter(y => !y.giorno || sel.has(y.giorno)), via = y => { togliSpunte(y); delete PV.orari[y.id]; delete PV.ordine[y.id]; }, libere = []; let n = 0; const usate = [];
+  for (const y of l) if (!y.giorno || !sel.get(y.giorno).size) { via(y); y.giorno = null; y.gws = null; delete y.fatta; if (y.id === id) libere.unshift(y); else libere.push(y); }      /* si riusano per i giorni nuovi, prima quella toccata */
+  for (const [k, g] of sel) {
+    if (!g.size) continue; const gws = [...g].sort((a, b) => a - b); n += gws.length; let y = l.find(q => q.giorno === k);
+    if (y) for (const q of gwsDi(y.gws)) { if (!g.has(q)) setCheck(k, chiaveTask(y, q), false); }
+    else if ((y = libere.shift())) y.giorno = k; else { y = { id: newId(), nome: x.nome, desc: x.desc || '', rank: x.rank, cliente: x.cliente || null, giorno: k, gws: null, creata: new Date().toISOString() }; tstore.tasks.push(y); }
+    y.gws = gws; delete y.fatta; riapriSessione(y); usate.push(y);
+  }
+  /* avanzate: se non ne resta nessuna una torna nella pool, le altre erano copie */
+  if (!usate.length && libere.length) usate.push(libere.shift()); for (const y of libere) { tstore.tasks = tstore.tasks.filter(q => q !== y); delete PV.serie[y.id]; }
+  const gr = PV.serie[id] || 's' + newId(), tutte = new Set(usate.concat(serieDi(id)).map(y => y.id)); for (const q of tutte) { if (tutte.size > 1) PV.serie[q] = gr; else delete PV.serie[q]; }
+  salvaTutto(); annullabile(n ? 'Messa in ' + n + (n === 1 ? ' sessione' : ' sessioni') : 'Rimessa nella pool', f);
+}
+/* dai tre puntini di una task */
+menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento) return openEditor(id); apriTendina(b, [{ k: 'sess', lab: 'Metti nelle sessioni' }, { k: 'modifica', lab: 'Modifica' }, { k: 'elimina', lab: 'Elimina', rosso: true }], v => { if (v === 'sess') scegliSessioni(id); else if (v === 'modifica') openEditor(id); else if (v === 'elimina') eliminaTask(id); }); };
+/* da dentro la task: prima si salva quello che c'e' scritto, poi si scelgono le sessioni */
+{
+  let dopo = false; const F = $('editorForm'), b = bt('campo tendina piusb', 'Più sessioni', () => { if (!ed || ed.evento) return; dopo = true; const era = ed.id, n = tstore.tasks.length; F.requestSubmit(); setTimeout(() => { if (!dopo) return; dopo = false; if (dlgEd.open || ed) return; const x = era ? findTask(era) : tstore.tasks.length > n ? tstore.tasks[tstore.tasks.length - 1] : null; if (x) scegliSessioni(x.id); }, 60); });
+  b.type = 'button'; $('tGiorno').after(b);
+}
+/* dalla finestra «Aggiungi alla sessione»: un tocco sulla task la mette li', «Più sessioni» apre la scelta con quella gia' accesa */
+{ const _pp = paintPesca; paintPesca = () => { _pp(); for (const li of $('pescaList').querySelectorAll('.trow[data-task]')) { const x = findTask(li.dataset.task); if (!x || x.evento) continue; li.appendChild(bt('pius', 'Più sessioni', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); scegliSessioni(x.id, { k: k, g: g }); }, null, 'Metti in più sessioni: ' + x.nome)); } }; }
 { const _op = openPesca; openPesca = (g, k) => { soloP = ''; _op(g, k); $('pescaList').scrollTop = 0; }; }
 
 /* ------------------------------------------------- calendario, per finta --- */
@@ -696,14 +733,17 @@ if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; p
   const nav = el('nav', 'pnav'); nav.id = 'pnav';
   const v = (id, t, i, fn) => { const b = bt('', t, fn, i); b.dataset.v = id; nav.appendChild(b); return b; };
   v('wo', 'Workout', 'wo', () => { if ($('wdrawer').classList.contains('open')) { chiudiTutto(); paintNav(); } else { setTab('w'); apriPagWk(); } });
-  v('storico', 'Storico', 'st', () => cambia('storico'));
+  v('prog', 'Programma', 'gr', () => { if (pagina && PROG.includes(pagina.n)) { chiudiTutto(); return paintNav(); } chiudiTutto(); vai(progr); });
   v('storie', 'Storie', 'li', () => cambia('storie'));
   v('ta', 'Task', 'ta', () => { const on = !$('drawer').classList.contains('open'); chiudiTutto(); if (on) openMenu(true); paintNav(); });
   document.body.appendChild(nav);
 })();
+/* «Programma»: la settimana e le task di domani, in due linguette. Si riapre sull'ultima guardata (Simone, 27 dicembre 2026) */
+const PROG = ['settimana', 'domani']; let progr = 'settimana';
+function linguette(c, q) { progr = q; const z = el('div', 'viste due'); for (const [n, t] of [['settimana', 'Settimana'], ['domani', 'Domani']]) { const b = bt(q === n ? 'on' : '', t, () => { if (q !== n) { vai(n); $('pag').querySelector('.pagc').scrollTop = 0; } }); b.setAttribute('aria-pressed', q === n); z.appendChild(b); } c.appendChild(z); }
 const cambia = n => { const era = pagina && pagina.n === n; chiudiTutto(); if (!era) vai(n); };
 function paintNav() {
-  const q = pagina ? pagina.n : $('wdrawer').classList.contains('open') ? 'wo' : $('drawer').classList.contains('open') ? 'ta' : '';
+  const q = pagina ? (PROG.includes(pagina.n) ? 'prog' : pagina.n) : $('wdrawer').classList.contains('open') ? 'wo' : $('drawer').classList.contains('open') ? 'ta' : '';
   for (const b of document.querySelectorAll('#pnav [data-v]')) b.classList.toggle('on', b.dataset.v === q);
   const m = $('vpc'); if (m) for (const b of m.children) b.setAttribute('aria-pressed', b.dataset.m === (!fissa ? 'lista' : vista));
   document.body.classList.toggle('pan', !!q); document.body.classList.toggle('edi', q === 'modifica' || q === 'fissa');
@@ -726,7 +766,7 @@ function apriMenu() {
     for (const [k, n] of [['day', 'Giorno'], ['week', 'Settimana']]) vis(n, vista === k, () => modoFissa(true, k)).classList.add('vsub');
     v('Editor', () => apriRoutine(null)).classList.add('vsub', 'ultimo');
   }
-  v('Task per domani', () => cambia('domani')); v('La settimana', () => cambia('settimana')); v('Weekly Review', () => { revPasso = 0; cambia('review'); });
+  v('Storico', () => cambia('storico')); v('Weekly Review', () => { revPasso = 0; cambia('review'); });
   v('Clienti', () => cambia('clienti'));
   v('Impostazioni', () => cambia('impostazioni'));
   document.body.appendChild(m);
@@ -923,12 +963,12 @@ const PAGINE = {
     x.addEventListener('change', () => { if (x.value.trim() && !t.value.trim()) { s.titolo = t.value = titoloDa(x.value); s.proposto = true; salvaPV(); } controllaStoria(s.id); });
   },
   domani() {
-    const k = kPiu(oggiK(), 1), c = foglio('Task per domani');
+    const k = kPiu(oggiK(), 1), c = foglio('Programma'); linguette(c, 'domani');
     const n = contoG(k); c.appendChild(numeri([[n.task, 'task'], [n.a, 'importanti (A)'], [n.ev, n.ev === 1 ? 'incontro' : 'incontri']]));
     const q = el('p', 'nt vgr', lungo(k)); if (PV.ver[wdDi(k)]) q.appendChild(tastoWC(k)); c.appendChild(q);
     c.appendChild(sessGiorno(k));
   },
-  settimana() { const c = foglio('La settimana'); griglia(c); campoSett(c); },
+  settimana() { const c = foglio('Programma'); linguette(c, 'settimana'); griglia(c); campoSett(c); },
   review() {
     const c = foglio('Weekly Review'), z = el('div', 'viste rev');
     for (const [n, i] of [['Procedura di review', 2], ['Com\'è andata', 0], ['Clienti', 1]]) { const b = bt(revPasso === i ? 'on' : '', n, () => { revPasso = i; procMod = false; tutto(); $('pag').querySelector('.pagc').scrollTop = 0; }); b.setAttribute('aria-pressed', revPasso === i); z.appendChild(b); }
@@ -1458,7 +1498,7 @@ function matita() {
 }
 function giornataMod(k, l, g, list) {
   if (modL.k !== k) modL = { k: k, ap: null }; modL.dopo = false;
-  const h = el('li', 'edv'); h.appendChild(valePer(k)); list.appendChild(h); if (aMano(k)) list.appendChild(rigaAMano(k));
+  const h = el('li', 'edv'); h.appendChild(valePer(k)); list.appendChild(h);
   l.forEach((t, i) => {
     const li = el('li', 'edp'), b = blocco(k, i, modL, radL), v = visto(k, t); li.dataset.tappa = t.id; if (norma(v) !== norma(nomeTappa(t))) b.querySelector('.eh').after(el('p', 'edn', v));
     li.appendChild(b); list.appendChild(li); rows.push({ t: t, el: li, evs: g[i] });
