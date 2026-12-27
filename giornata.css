@@ -89,7 +89,24 @@ body.tasti .pnav{display:none}
 .azs .pb{justify-content:center;padding:0 4px}
 .storia{display:block;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
 .storia b{font-size:15px}.storia p{margin:2px 0 0;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pagc textarea.commento{width:100%;min-height:44vh}.stost:not(:empty){display:flex;margin-top:8px}
+.stost:not(:empty){display:flex;margin:0 0 10px}
+/* una storia: letta a tutta pagina, scritta a tutto schermo */
+.sttas{display:flex;gap:6px}
+.lett{max-width:680px;margin:0 auto;padding:6px 4px 24px;font-size:17px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
+.lett h1{margin:0 0 12px;font-size:25px;line-height:1.25;font-weight:700}
+.lett h2,.lett p,.lett blockquote,.lett .st-el,.lett li,.lett hr{margin:calc(var(--v,0)*.85em) 0 0}
+.lett p,.lett blockquote,.lett li{white-space:pre-wrap}
+.lett h2{font-size:19px;line-height:1.35;font-weight:700;padding-top:3px}
+.lett h1+h2,.lett .stost+h2{padding-top:0}
+.lett .st-el{list-style:none;padding:3px 0}.lett li{position:relative;padding:2px 0 2px 30px;margin-left:calc(var(--l,0)*26px)}
+.lett li::before{content:"";position:absolute;left:11px;top:calc(2px + .8em - 3px);width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.lett li.num::before{content:attr(data-n);left:0;top:2px;width:auto;min-width:24px;height:auto;border-radius:0;background:none;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lett blockquote{padding:2px 0 2px 14px;border-left:3px solid var(--accent);color:var(--text-2)}.lett hr{border:0;border-top:1px solid var(--line);padding-top:.85em}
+.pagc.scr{display:flex;flex-direction:column;padding-bottom:10px}.pagc.scr>*{flex:none;width:100%;max-width:760px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+.pagc.scr>img{width:auto;max-height:24vh;align-self:center}
+.pagc.scr>textarea.commento{flex:1 0 auto;height:0;min-height:max(160px,40%);margin-top:0;margin-bottom:0;resize:none;font-size:17px;line-height:1.6}
+body.stsc{--tab:0px;--cmp:0px}body.stsc .pnav,body.stsc .cmp{visibility:hidden}body.stsc::after{content:none}body.stsc .pag{padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:1000px){body.edi.stsc .pag.edi{padding-bottom:0}}
 .pagc img{max-width:100%;border-radius:6px;margin:6px 0}
 /* l'editor: una pagina intera con la cornice; il campo resta sotto */
 .pag.edi{padding-top:env(safe-area-inset-top)}.pag.edi .rtframe{flex:1;min-height:0;width:100%;height:auto;border:0;background:var(--bg)}
@@ -584,3 +601,7 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 #editorForm .clse:has(+#tCampiGiorno.diretta)>#tCliente,#editorForm .clse:has(+#tCampiGiorno[hidden])>#tCliente{grid-area:1/2;padding-right:20px}
 #editorForm .clse:has(+#tCampiGiorno.diretta)>.commento-lab:not(.slab){display:flex;align-items:center;padding:0;height:46px}#editorForm .clse:not(:has(+#tCampiGiorno.diretta)):not(:has(+#tCampiGiorno[hidden]))>#tCliente{margin-right:12px}
 a.imp{color:inherit;text-decoration:none}.svil[hidden]{display:none}
+/* i colori pregiati: la sfumatura sui pieni, con la scritta scura sopra. Nella Versione 2 lo fa stile-gab.css */
+.tinte.preg{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+html[data-sf]:not([data-stile=gab]) :is(.btn-ok,.salva,.chip.sel,.vista button[aria-pressed="true"],.dragghost:not(.via),.schapri .grpeti:active,.vgb.on,.pb.pieno,.altg .on,.rvoci .si .rv i,.drawer>.switches .switch:has(input:checked),.drawer>.switches .switch.on,.settg .pieno i,.chk.si:not(.ros) i,.esb.on:not(.no),.scas.si,.vale .on,.mat.si,.pbolle .on,.psc .sel,.crap i){background:var(--sf);border-color:transparent;color:var(--su-sf)}
+html[data-sf]:not([data-stile=gab]) :is(.prog-fill,.str i){background:var(--sf)}html[data-sf]:not([data-stile=gab]) .quii::before{background:var(--sf)}html[data-sf]:not([data-stile=gab]) .cmi::before{background:var(--sf)}html[data-sf]:not([data-stile=gab]) .cmi svg{color:var(--su-sf)}

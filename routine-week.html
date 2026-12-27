@@ -379,6 +379,10 @@ body:not(.guarda) #week-wrap{display:none!important}
 .witems li.altre{opacity:.75;font-weight:700}
 .wempty{margin:24px auto;max-width:420px;text-align:center;color:var(--muted)}
 
+/* «Altezza schede» diversa da 50: le ore non sono tutte alte uguali, righe e altezza le scrive il codice */
+.scala .col,.scala .gutter{height:var(--alto)}.scala .col{background-image:var(--righe);background-size:auto}
+.scala .mini{padding-block:0;border-radius:6px}.scala .mini .t-title{font-size:10.5px;line-height:1.15}.scala .task.mini{align-items:center}.scala .task.mini .t-time{font-size:9.5px;line-height:1}
+.scala .wses.bassa{justify-content:center;padding-block:0}.scala .wses.conlinea{justify-content:flex-start;padding-top:2px}.scala .wses:is(.conlinea,.unariga) .t-title{-webkit-line-clamp:1}.scala .wses.bassa .wtop{align-items:center}.scala .wses.bassa .wpiu{width:17px;height:17px;margin:0 -2px 0 0;box-shadow:none}
 /* Fold aperto e tablet: 7 colonne strette, testi un po' piu' piccoli */
 @media (max-width:1000px){
   .board{--gut:44px}
@@ -423,6 +427,8 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
 .task.compact .t-todos.cose{display:none}
 .task.qui,.mark.qui .mark-label{animation:qui 2.4s ease-out}@keyframes qui{0%,50%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
 @media (min-width:1000px){body.date .modo button{padding:0 14px}body.date .d-nav{flex:0 1 auto}body.date .d-nav .spacer{flex:0 0 18px}}
+/* i colori pregiati: la sfumatura sui pieni, con la scritta scura sopra (Versione 1) */
+html[data-sf]:not([data-stile=gab]) :is(.btn-primary,.daytabs button[aria-pressed="true"],.daytabs button[aria-pressed="true"] b,.seg button[aria-pressed="true"],.daypick button[aria-pressed="true"],.modo button[aria-pressed="true"]){background:var(--sf);border-color:transparent;color:var(--su-sf)}html[data-sf]:not([data-stile=gab]) body .daytabs button[aria-pressed="true"] b{background:none}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -792,6 +798,19 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
   if (D) D.giorni.forEach(function(g, i){ if (g.k === D.k) activeDay = i; });
   function puo(d){ return !D || D.giorni[d].puo; }
 
+  /* «Altezza schede»: la scala delle ore la da' l'app (scalaOre in prova.js). SC e wSC restano vuoti a 50, con «Il mio» e da sola: vale HOUR, come sempre */
+  var SC = null, wSC = null;
+  function scala(b, r, blocchi, w, h){
+    var s = null, sotto = 0;
+    try { sotto = Math.max(0, w.getBoundingClientRect().bottom + window.frameElement.getBoundingClientRect().top - window.parent.cimaCampo()); s = window.parent.scalaOre({ base:HOUR, cima:73, minimo:16, blocchi:blocchi, da:r.s * 60, a:r.e * 60, posto:w.clientHeight - h.offsetHeight - 26 - sotto }); } catch (e) { s = null; }
+    b.classList.toggle("scala", !!s); if (!s) { ["--hour", "--righe", "--alto"].forEach(function(k){ b.style.removeProperty(k); }); return null; }
+    var st = [], y, c;
+    for (var m = r.s * 60; m < r.e * 60; m += 30) { y = s.y(m).toFixed(2); c = m % 60 ? "var(--line-soft)" : "var(--line)"; st.push("transparent " + y + "px", c + " " + y + "px", c + " calc(" + y + "px + 1px)", "transparent calc(" + y + "px + 1px)"); }
+    b.style.setProperty("--hour", s.px + "px"); b.style.setProperty("--righe", "linear-gradient(to bottom," + st.join(",") + ")"); b.style.setProperty("--alto", s.alto + "px"); return s;
+  }
+  function conLinea(d, x){ return d.sess.some(function(y){ return y.linea && y.da > x.da && y.da <= x.a && x.a - y.da <= 15; }); }
+  function yDi(m){ return SC ? SC.y(m) : (m - rng.s * 60) / 60 * HOUR; }
+
   function range(){
     var s = state.settings.startHour, e = state.settings.endHour;
     state.tasks.forEach(function(t){ s = Math.min(s, Math.floor(t.start / 60)); e = Math.max(e, Math.ceil(t.end / 60)); });
@@ -815,13 +834,14 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
 
   function taskEl(t, l){
     var dur = t.end - t.start;
-    var cls = "task k" + colorOf(t) + (dur <= 30 ? " compact" : "");
+    var px = SC ? yDi(t.end) - yDi(t.start) : 0, una = dur <= 30 || (SC && px < 36);
+    var cls = "task k" + colorOf(t) + (una ? " compact" : "") + (SC && px < 20 ? " mini" : "");
     if (ptr && ptr.id === t.id && ptr.moved) cls += " dragging";
     if (editingId === t.id) cls += " editing";
     var b = el("div", cls);
     b.dataset.id = t.id; b.tabIndex = 0; b.setAttribute("role", "button");
-    b.style.top = ((t.start - rng.s * 60) / 60 * HOUR) + "px";
-    b.style.height = Math.max(dur / 60 * HOUR - 2, 12) + "px";
+    b.style.top = yDi(t.start) + "px";
+    b.style.height = Math.max((SC ? px : dur / 60 * HOUR) - 2, 12) + "px";
     b.style.left = "calc(" + (l.col / l.cols * 100) + "% + 2px)";
     b.style.width = "calc(" + (100 / l.cols) + "% - 4px)";
     var title = el("span", "t-title"); title.textContent = titleOf(t);
@@ -830,7 +850,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     // task settimanali e bisettimanali assegnate a questa sessione
     var tds = state.todos.filter(function(o){ return o.slots.some(function(s){ return s.sid === t.id; }); });
     if (tds.length) {
-      if (dur <= 30) {
+      if (una) {
         var cnt = el("span", "t-check"); cnt.textContent = tds.length + " task"; b.append(cnt);
       } else {
         var tl = el("ul", "t-todos");
@@ -849,8 +869,8 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       b.append(ce);
     }
     var note = t.notes.trim();
-    if (dur >= 60 && note) { var n = el("span", "t-notes"); n.textContent = note.split("\n")[0]; b.append(n); }
-    if (dur >= 45 && t.checklist.length) {
+    if (dur >= 60 && (!SC || px >= 50) && note) { var n = el("span", "t-notes"); n.textContent = note.split("\n")[0]; b.append(n); }
+    if (dur >= 45 && !(SC && una) && t.checklist.length) {
       var done = t.checklist.filter(function(x){ return x.done; }).length;
       var c = el("span", "t-check"); c.textContent = done + "/" + t.checklist.length + " passi"; b.append(c);
     }
@@ -865,7 +885,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     if (editingId === t.id) cls += " editing";
     var m = el("div", cls);
     m.dataset.id = t.id; m.tabIndex = 0; m.setAttribute("role", "button");
-    m.style.top = ((t.start - rng.s * 60) / 60 * HOUR) + "px";
+    m.style.top = yDi(t.start) + "px";
     var lab = el("span", "mark-label"), tm = el("b"), tx = el("span");
     tm.textContent = fmt(t.start); tx.textContent = titleOf(t);
     lab.append(tm, tx); m.append(lab);
@@ -874,7 +894,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
   }
 
   function render(){
-    rng = range();
+    var era = rng; rng = range();
     board.style.setProperty("--rows", rng.e - rng.s);
     board.classList.toggle("single", single);
     $("daytabs").classList.toggle("on", single);
@@ -890,11 +910,14 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       h.append(nm); versioniEl(d, h); h.append(sm); head.append(h);
     }
 
+    renderTabs(); if (D) renderDate(); else renderSummary();      /* prima di misurare quanto posto resta */
+    /* mentre si trascina la scala resta quella: le ore non si muovono sotto il dito */
+    if (!(ptr && ptr.moved && era.s === rng.s && era.e === rng.e)) SC = scala(board, rng, state.tasks.filter(function(t){ return t.kind !== "line" && (!single || t.day === activeDay); }).map(function(t){ return [t.start, t.end]; }), wrap, head);
     var gut = el("div", "gutter");
     for (var mm = rng.s * 60; mm <= rng.e * 60; mm += 30) {
-      var half = mm % 60 !== 0;
+      var half = mm % 60 !== 0; if (half && SC && SC.px < 34) continue;
       var lb = el("span", "hlabel" + (half ? " half" : ""));
-      lb.style.top = ((mm - rng.s * 60) / 60 * HOUR) + "px"; lb.textContent = fmt(mm); gut.append(lb);
+      lb.style.top = yDi(mm) + "px"; lb.textContent = fmt(mm); gut.append(lb);
     }
     body.replaceChildren(gut);
     for (var dd = 0; dd < 7; dd++) {
@@ -909,7 +932,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
         .forEach(function(t){ col.append(markEl(t)); });
       body.append(col);
     }
-    renderNow(); renderTabs(); if (D) renderDate(); else renderSummary();
+    renderNow();
   }
 
   /* le due versioni di un giorno: in vista Giorno tutte e due e il nome da scrivere, in Settimana un tasto solo che le alterna */
@@ -956,7 +979,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     var now = new Date(), m = now.getHours() * 60 + now.getMinutes();
     if (m < rng.s * 60 || m > rng.e * 60) return;
     var col = body.querySelector('.col[data-day="' + todayIdx() + '"]'); if (!col) return;
-    var line = el("div", "nowline"); line.style.top = ((m - rng.s * 60) / 60 * HOUR) + "px"; col.append(line);
+    var line = el("div", "nowline"); line.style.top = yDi(m) + "px"; col.append(line);
   }
 
   function renderSummary(){
@@ -1003,7 +1026,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
   function byId(id){ for (var i = 0; i < state.tasks.length; i++) if (state.tasks[i].id === id) return state.tasks[i]; return null; }
   function minuteAt(y, col){
     var r = col.getBoundingClientRect();
-    var m = rng.s * 60 + (y - r.top) / HOUR * 60;
+    var m = SC ? SC.m(y - r.top) : rng.s * 60 + (y - r.top) / HOUR * 60;
     return Math.max(rng.s * 60, Math.min(rng.e * 60, m));
   }
   function snap(m){ return Math.round(m / SNAP) * SNAP; }
@@ -1018,7 +1041,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     if (!col || e.target.closest(".task, .mark") || !puo(+col.dataset.day)) return hideHover();
     var b = block(minuteAt(e.clientY, col));
     if (!hoverEl || hoverEl.parentNode !== col) { hideHover(); hoverEl = el("div", "hover-slot"); col.append(hoverEl); }
-    hoverEl.style.top = ((b - rng.s * 60) / 60 * HOUR) + "px";
+    hoverEl.style.top = yDi(b) + "px";
     hoverEl.textContent = fmt(b) + "–" + fmt(b + SNAP);
   }
   body.addEventListener("pointerleave", hideHover);
@@ -1101,8 +1124,8 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       ptr.range = [a, b];
       var g = ptr.col.querySelector(".sel-preview");
       if (!g) { g = el("div", "sel-preview"); ptr.col.append(g); }
-      g.style.top = ((a - rng.s * 60) / 60 * HOUR) + "px";
-      g.style.height = ((b - a) / 60 * HOUR - 2) + "px";
+      g.style.top = yDi(a) + "px";
+      g.style.height = ((SC ? yDi(b) - yDi(a) : (b - a) / 60 * HOUR) - 2) + "px";
       g.textContent = fmt(a) + "–" + fmt(b);
       return;
     }
@@ -1821,7 +1844,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     days.forEach(function(d){ d.sess.forEach(function(x){ s = Math.min(s, Math.floor(x.da / 60)); e = Math.max(e, Math.ceil(x.a / 60)); }); });
     wRng = { s:s, e:Math.min(24, e) };
     wboard.style.setProperty("--rows", wRng.e - wRng.s);
-    var y = function(m){ return (m - wRng.s * 60) / 60 * HOUR; };
+    var y = function(m){ return wSC ? wSC.y(m) : (m - wRng.s * 60) / 60 * HOUR; };
     var nomi = stretto() ? SHORT : DAYS, tot = 0;
 
     wHead.replaceChildren(el("div", "corner"));
@@ -1843,6 +1866,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     });
     $("sub").textContent = tot + " task nei prossimi 7 giorni";
 
+    wSC = scala(wboard, wRng, [].concat.apply([], days.map(function(d){ return d.sess.filter(function(x){ return !x.linea; }).map(function(x){ return [x.da, x.a, conLinea(d, x) ? 38 : 0]; }); })), wWrap, wHead);
     var gut = el("div", "gutter");
     for (var mm = wRng.s * 60; mm <= wRng.e * 60; mm += 60) {
       var lb = el("span", "hlabel"); lb.style.top = y(mm) + "px"; lb.textContent = fmt(mm); gut.append(lb);
@@ -1856,8 +1880,10 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       blocchi.forEach(function(x){
         var l = lay[x.sid] || { col:0, cols:1 }, dur = x.a - x.da;
         var posa = x.gws != null && d.posa;
-        var b = el("div", "wses k" + x.col + (dur <= 30 ? " corta" : "") + (x.fatta ? " fatta" : "") + (posa ? " posa" : ""));
-        var h = Math.max(dur / 60 * HOUR - 2, 14);
+        /* con l'altezza cambiata: quanto posto c'e' sopra l'etichetta della prima linea che cade nel blocco */
+        var primaL = wSC ? d.sess.reduce(function(m, z){ return z.linea && z.da > x.da && z.da <= x.a ? Math.min(m, y(z.da) - y(x.da) - 18) : m; }, 999) : 999;
+        var h = Math.max((wSC ? y(x.a) - y(x.da) : dur / 60 * HOUR) - 2, 14);
+        var b = el("div", "wses k" + x.col + (dur <= 30 || (wSC && h < 38) ? " corta" : "") + (wSC && h < 30 ? " bassa" : "") + (wSC && h < 19 ? " mini" : "") + (wSC && h < 38 && conLinea(d, x) ? " conlinea" : "") + (primaL < 30 ? " unariga" : "") + (x.fatta ? " fatta" : "") + (posa ? " posa" : ""));
         b.style.top = y(x.da) + "px"; b.style.height = h + "px";
         b.style.left = "calc(" + (l.col / l.cols * 100) + "% + 2px)";
         b.style.width = "calc(" + (100 / l.cols) + "% - 4px)";
@@ -1871,7 +1897,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
           top.append(piu);
         }
         var dt = el("div", "wdt"); b.append(dt); dt.append(top);
-        if (dur >= 60) { var tm = el("span", "t-time"); tm.textContent = fmt(x.da) + "–" + fmt(x.a); dt.append(tm); }
+        if (dur >= 60 && !(wSC && (h < 38 || primaL < (x.nome.length > (stretto() ? 11 : 24) ? 44 : 28)))) { var tm = el("span", "t-time"); tm.textContent = fmt(x.da) + "–" + fmt(x.a); dt.append(tm); }
         if (cose) {
           var ul = el("ul", "witems"), righe = [];
           x.eventi.forEach(function(v){ righe.push(wItem("ev", v.ora.slice(0, 5) + " " + v.t, v.ora + " " + v.t)); });
@@ -1898,6 +1924,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
       wBody.append(col);
     });
     /* quante righe ci stanno si misura: le altre diventano «+2», e se non ne entra nessuna resta il numero accanto al nome */
+    if (wSC) wBody.querySelectorAll(".wdt>.t-time").forEach(function(t){ var q = t.parentNode, h = t.offsetTop + t.offsetHeight; if (h + 2 > q.parentNode.clientHeight) t.remove(); });      /* l'orario a meta' no: si legge a sinistra */
     piene.forEach(function(p){
       for (var n = p[2].length; n >= 0; n--) {
         p[1].replaceChildren.apply(p[1], p[2].slice(0, n)); if (n < p[2].length) p[1].append(wItem("altre", "+" + (p[2].length - n)));
@@ -1909,7 +1936,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
 
   function scrollWeek(){
     var now = new Date(), m = now.getHours() * 60 + now.getMinutes() - 60;
-    wWrap.scrollTop = Math.max(0, (Math.max(m, wRng.s * 60) - wRng.s * 60) / 60 * HOUR);
+    m = Math.max(m, wRng.s * 60); wWrap.scrollTop = Math.max(0, wSC ? wSC.y(m) : (m - wRng.s * 60) / 60 * HOUR);
   }
 
   wBody.addEventListener("click", function(e){
@@ -1960,7 +1987,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     /* aperto da un orario: quel punto sta in vista, e si accende un attimo */
     var q = D && D.id && byId(D.k + "|" + D.id); if (q) { target = Math.max(rng.s * 60, q.start - 90); var bq = body.querySelector('[data-id="' + q.id + '"]'); if (bq) bq.classList.add("qui"); }
     else if (D && todayIdx() === activeDay) { var ad = new Date(); target = Math.max(target, ad.getHours() * 60 - 60); }
-    wrap.scrollTop = Math.max(0, (target - rng.s * 60) / 60 * HOUR - 16);
+    wrap.scrollTop = Math.max(0, yDi(target) - 16);
   })();
   setInterval(renderNow, 60000);
   setStatus(P ? "Collegata all'app" : "Aperta da sola: niente si salva", P ? "ok" : "err");

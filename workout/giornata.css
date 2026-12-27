@@ -122,3 +122,6 @@
 #wlist .mscelta>:not(.schcapo):not(.medq){display:none!important}
 #wlist .medq{padding:10px;border-top:1px solid var(--line)}#wlist .medq p{margin:0 0 9px;font-size:16px;font-weight:600;color:var(--text)}
 #wlist .medv{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin:0 0 8px;padding:9px 12px;border:1px solid var(--accent);border-radius:9px;background:none;text-align:left;font:inherit;font-size:17.5px;font-weight:600;color:var(--text);cursor:pointer}#wlist .medv:last-child{margin:0}#wlist .medv small{flex:0 0 62px;font-size:14px;font-weight:700;color:var(--accent)}#wlist .medv:active{background:var(--surface-2,rgba(128,140,155,.16))}
+/* i colori pregiati: la sfumatura sui pieni, con la scritta scura sopra (Versione 1; nella 2 lo fa stile-gab-cornici.css) */
+html[data-sf]:not([data-stile=gab]) :is(.btn-ok,.salva:not(.fatto):not(.err),.chip.sel,.tavvia,.vlink,.prossima-btn,.ed-ok,.ed-pross.si,.ed-cal-g.si,.schapri .grpeti:active,.med.on){background:var(--sf);border-color:transparent;color:var(--su-sf)}
+html[data-sf]:not([data-stile=gab]) .ed .salva.pubblica.fatto{background:none}html[data-sf]:not([data-stile=gab]) #wlist .med.on{background:var(--sf);border-color:transparent;color:var(--su-sf)}
