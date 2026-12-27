@@ -1140,7 +1140,8 @@ function sessGiorno(k) {
       li.appendChild(el('span', 'x', e.task ? e.task.nome : e.mancata ? e.mancata.nome : e.title)); if (!e.task && !e.mancata) li.appendChild(el('b', 'ptime', txtB(e.txt.split('–')[0])));
       if (o) li.appendChild(el('b', 'ptime', oraT(o)));
       if (e.task) {
-        li.addEventListener('click', () => apriSotto(k, t.id));
+        /* la task si apre subito nel suo editor, senza passare dalla finestra della sessione (Simone, 27 dicembre 2026) */
+        li.addEventListener('click', () => openEditor(e.task.id));
         const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
       }
       const mio = !e.task && !e.mancata && PV.eventi.find(y => y.id === e.evId); if (mio) li.appendChild(bt('tk canc', '×', ev => { ev.stopPropagation(); togliImpegno(mio.id); }, null, 'Togli ' + mio.title));
