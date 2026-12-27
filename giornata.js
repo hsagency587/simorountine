@@ -721,7 +721,8 @@ menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento)
   const z = el('div', 'edsess'), F = $('editorForm'), _oe = openEditor; let sel = null, chi = null; $('tGiorno').hidden = true; $('tGiorno').after(z); { const t = $('tCampiGiorno').querySelector('.commento-lab'); if (t) t.textContent = 'Sessioni'; }
   const pieni = () => [...sel].filter(([, v]) => v.size);
   openEditor = (id, q) => {
-    _oe(id, q); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
+    const diretta = !id && !!q && q.gws != null;      /* nuova, dal + di una sessione: va li', senza chiedere altro */
+    _oe(id, q); $('tCampiGiorno').classList.toggle('diretta', diretta); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
     z.appendChild(grigliaSess(sel, () => { const p = pieni(), mio = p.find(([k]) => k === ed.giorno) || p[0]; ed.giorno = mio ? mio[0] : null; ed.gws = mio ? [...mio[1]].sort((a, b) => a - b) : []; paintEditor(); }, true));
   };
   F.addEventListener('submit', () => { chi = sel && ed && !ed.evento ? { id: ed.id, n: tstore.tasks.length, sel: sel } : null; }, true);
@@ -733,7 +734,7 @@ menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento)
 }
 /* dalla finestra «Aggiungi alla sessione»: un tocco sulla task la mette li', «Più sessioni» apre la scelta con quella gia' accesa */
 { const _pp = paintPesca; paintPesca = () => { _pp(); const box = $('pescaList'), v = giaMesse(pescaKey, pescaGws, soloP); if (v.length) { box.appendChild(el('div', 'clin giam')).appendChild(el('b', null, 'Già in altre sessioni')); const u = el('ul', 'trows'); for (const x of v) { const li = el('li', 'trow'); li.appendChild(rango(x.rank, x.id)); li.appendChild(el('span', 'tname', x.nome)); li.appendChild(el('span', 'twhen', doveSta(x))); li.addEventListener('click', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); ancheQui(x.id, k, g); }); u.appendChild(li); } box.appendChild(u); }
-  for (const li of $('pescaList').querySelectorAll('.trow[data-task]')) { const x = findTask(li.dataset.task); if (!x || x.evento) continue; li.appendChild(bt('pius', 'Più sessioni', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); scegliSessioni(x.id, { k: k, g: g }); }, null, 'Metti in più sessioni: ' + x.nome)); } }; }
+  }; }      /* un tocco sulla riga e la task entra nella sessione: le altre sessioni si scelgono poi, dalla task */
 { const _op = openPesca; openPesca = (g, k) => { soloP = ''; _op(g, k); $('pescaList').scrollTop = 0; }; }
 
 /* ------------------------------------------------- calendario, per finta --- */
