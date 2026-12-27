@@ -204,6 +204,11 @@ Azioni
   function righe(l, ctx, t) {
     /* il programma di un cliente: le task nuove per lui, dette nella stessa frase, entrano nel suo programma */
     ctx = Object.assign({}, ctx, { piani: new Set(l.filter(x => x && x.tipo === 'cliente_piano').map(x => x.id).concat(ctx.tipo === 'piano' ? ctx.id : [])) });
+    /* col + di una sessione quello che detta resta in quella sessione, anche se il modello la metterebbe altrove o vorrebbe chiedere */
+    const R = restaQui(ctx, t); if (R) l = l.map(x => {
+      if (!x || !['task_nuova', 'punto_nuovo', 'appuntamento_nuovo', 'domanda'].includes(x.tipo) || !x.nome || (x.tipo === 'punto_nuovo' && ASSENTE.test(x.nome))) return x;
+      const k = R.giorno && x.giorno ? x.giorno : R.k, id = puntoDi(k, R.id) ? R.id : '', o = oreDette(x), n = o && id && oraNome(taglia(x.nome, 200), k, id, o.da, o.a); return Object.assign({}, x, { tipo: 'task_nuova', giorno: k, punto: id, testo: x.tipo === 'domanda' ? '' : x.testo }, n ? { nome: n, da: '', a: '' } : {});
+    });
     const v = l.flatMap(x => una(x || {}, ctx)); if (v.length === 1 && v[0].rapporto) return v[0].rapporto;
     /* insieme ad altro, il resoconto e' un'azione sola */
     return conFrase(v.map(a => (a.rapporto ? { txt: 'Resoconto di ' + a.nome + ', ' + quandoP(a.k), fai: () => { for (const r of a.rapporto) if (r.fai) r.fai(); } } : a)), t);
@@ -231,5 +236,5 @@ In testo metti la storia corretta, tutta. In titolo un titolo breve, da 2 a 6 pa
     if (r.ko) return r; if (r.j.stop_reason !== 'end_turn') return { ko: 'risposta non completa' };
     try { const x = JSON.parse(r.j.content.filter(b => b.type === 'text').pop().text), v = String(x.testo || '').trim(), q = v.length / t.trim().length; return q < .8 || q > 1.25 ? { ko: 'la correzione cambiava troppo il testo' } : { testo: v, titolo: maiu(taglia(x.titolo, 80)) }; } catch (e) { return { ko: 'risposta non valida' }; }
   }
-  window.VoceIA = { pronta: () => !!chiave('anthropic'), capisce: () => !!chiave('anthropic'), chiedi: chiedi, dividi: dividi, storia: storia, una: una };
+  window.VoceIA = { pronta: () => !!chiave('anthropic'), capisce: () => !!chiave('anthropic'), chiedi: chiedi, dividi: dividi, storia: storia, una: una, righe: righe };
 })();
