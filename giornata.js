@@ -271,12 +271,8 @@ function sotto(k, i, tutte, azioni, leggi) {
       const li = riga(c[e.id] ? 'barrata' : '', (clienteCorto(e.task.cliente) ? clienteCorto(e.task.cliente) + ' | ' : '') + e.task.nome, e.task.id);
       const o = oraDi(e.task, l, i);
       if (o) { li.classList.add('co'); li.appendChild(el('b', 'ptime', oraT(o))); }
-      const ds = (e.task.desc || '').trim();
-      if (leggi && lavoro(t) && ds) {      /* senza descrizione il tocco non apre niente */
-        const q = k + e.task.id, ap = lette.has(q); li.classList.add('legge'); li.setAttribute('role', 'button'); li.setAttribute('aria-expanded', ap);
-        if (ap) li.appendChild(el('p', 'tdesc', ds));
-        li.addEventListener('click', ev => { ev.stopPropagation(); if (ap) lette.delete(q); else lette.add(q); render(); });
-      }
+      /* nella checklist un tocco su una task apre il suo editor */
+      if (leggi) { li.classList.add('legge'); li.setAttribute('role', 'button'); li.addEventListener('click', ev => { ev.stopPropagation(); openEditor(e.task.id); }); }
     } else if (e.mancata) riga('', e.mancata.nome + ' (non fatta)');
     else {
       const se = statoEv(e.evId), li = el('li', 'ev' + (e.alarm ? ' alarm' : '') + (!se ? '' : se.s === 'no' ? ' saltato' : ' evfatto')), x = el('span', 'x'); li.dataset.cosa = e.evId; x.appendChild(el('span', 'evn', e.title)); li.appendChild(x);
@@ -1237,7 +1233,6 @@ function dentroUna(l, i, suoi, e) {
 /* sette giorni per quattro sessioni: in ogni quadretto, quante task e quale impegno */
 function griglia(c) {
   const gg = [1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)), tot = gg.map(contoG), z = el('div', 'gri');
-  c.appendChild(numeri([[tot.reduce((a, x) => a + x.task, 0), 'task'], [tot.reduce((a, x) => a + x.ev, 0), tot.reduce((a, x) => a + x.ev, 0) === 1 ? 'incontro' : 'incontri'], [tot.filter(x => !x.task).length, 'giorni senza task']]));
   /* ogni giorno mostra le sue sessioni in fila, col nome dentro: dall'editor possono essere diverse da un giorno all'altro, e le
      colonne fisse lasciavano dei buchi (Simone, 27 dicembre 2026) */
   const breve = n => n.replace(/^G-?Work (?=Session)/i, '').replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?Work Session$/i, 'Easiest').replace(/ Sess(?:ion)?\.?$/i, '');
@@ -1248,7 +1243,7 @@ function griglia(c) {
     let rip = null; if (aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
     r.appendChild(w);
     /* le sessioni, e gli impegni veri di quel giorno al loro posto: il video a Pavia si', la cena spostata no (Simone, 27 dicembre 2026) */
-    const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => t.g == null && !t.linea && !notoB(t.t)).map(t => t.id)), mie = l.filter(t => lavoro(t) || nuovi.has(t.id)); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
+    const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => t.g == null && !t.linea && !notoB(t.t)).map(t => t.id)), mie = l.filter(t => lavoro(t) || nuovi.has(t.id)); r.style.setProperty('--col', mie.map(t => (lavoro(t) ? 'minmax(0,1fr)' : 'minmax(0,1.28fr)')).join(' ') || 'minmax(0,1fr)');      /* un impegno e' un po' piu' largo: l'orario sta su una riga */ r.classList.toggle('fitta', mie.length > 4);
     for (const T of mie) {
       if (!lavoro(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); r.appendChild(q); continue; }
       const g = T.gws;
@@ -1630,10 +1625,7 @@ function giornataMod(k, l, g, list) {
   const cosa = n => {
     if (fissa || modL || !puoEd(viewKey) || !n.closest) return null; const p = n.closest('.pt[data-tappa]'); if (!p) return null; const id = p.dataset.tappa, t = puntoDi(viewKey, id); if (!t) return null;
     const pn = n.closest('.pnome'); if (pn) return { q: 'p' + id, n: pn, val: nomeTappa(t), lab: 'Nome del punto', t: t, salva: v => cambiaV(viewKey, id, { t: v }, 'g') };
-    const x = n.closest('.x'), li = x && x.closest('li[data-cosa]'); if (!li) return null; const q = li.dataset.cosa, y = findTask(q), e = PV.eventi.find(z => z.id === q);
-    if (y) return y.evento ? null : { q: 't' + q, n: x, val: y.nome, lab: 'Nome della task', salva: v => { for (const z of serieDi(q)) z.nome = v; } };
-    if (e) return { q: 'e' + q, n: x, val: e.title, lab: 'Nome dell\'appuntamento', salva: v => { e.title = v; caricaEventi(); } };
-    return righeP(viewKey, id).includes(q) ? { q: 'r' + id + q, riga: id, n: x, val: q, lab: 'Riga', salva: v => cambiaRighe(viewKey, id, r => r.map(z => (z === q ? v : z)), 'g') } : null;
+    return null;      /* solo i nomi delle sezioni e degli altri punti: una task si apre con un tocco */
   };
   /* il nome che c'era prima del primo cambio: PV.nomiO. «Ripristina» si vede solo col campo aperto, e solo se il nome e' stato cambiato */
   const chi = (o, v) => (o.q[0] === 'p' ? 'p:' + viewKey + '|' + o.q.slice(1) : o.q[0] === 'r' ? 'r:' + viewKey + '|' + o.riga + '|' + v : o.q);

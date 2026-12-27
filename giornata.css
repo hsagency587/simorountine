@@ -560,3 +560,7 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* la finestra della sessione: margini suoi, il rapporto in cima, la × su ogni task */
 .stb .stc{padding:12px 16px 14px}.stb .sth{min-height:48px;padding:2px 10px 2px 16px}.stv .sr{min-height:44px}.stv .sr .canc{flex:0 0 34px;width:34px;margin-right:-9px;font-size:18px;color:var(--muted)}.stv .nuova .tk{margin-right:-9px}
 .rinw{display:flex;align-items:center;gap:8px;width:100%}.rinw .rinomina{flex:1;min-width:0;width:auto}.ripn{flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);font-size:12.5px;font-weight:600;line-height:1;color:var(--accent);text-decoration:none}
+/* Settimana: poco spazio alla freccetta e al giorno, piu' ai riquadri; l'orario di un impegno sempre su una riga */
+.gri.conrip .gr{grid-template-columns:50px var(--col) 16px}.gri .gr{column-gap:4px}.gri .gr.fitta{column-gap:3px}.rip{position:relative;justify-self:center;width:16px;font-size:14px}.rip::after{content:"";position:absolute;inset:-6px -8px -6px -3px}
+.gq.gimp .gn{display:block;white-space:nowrap;overflow:visible;padding:0;letter-spacing:-.015em}
+@media(max-width:999px){.gq.gimp .gn{font-size:min(11px,2.75vw)}.gr.fitta .gq.gimp .gn{font-size:min(11px,2.6vw)}}
