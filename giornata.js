@@ -1116,7 +1116,7 @@ function campoSett(c) {
   z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
   /* anche gli appuntamenti scritti qui: si cancellano da questo elenco */
   const r = cambiSett().concat(PV.eventi.filter(e => e.k >= oggiK()).map(e => ({ tipo: 'evs', segno: '+', k: e.k, nome: e.title, ora: oreP(minutesOf(e.start.slice(11)), minutesOf(e.end.slice(11))), id: e.id }))), sp = sopraBase(settimana());
-  if (sp) { const q = el('div', 'spb'); q.appendChild(el('span', null, 'Nella Routine fissa ci sono punti uno sull\'altro')); const b = bt('pb', 'Rimetti com\'era prima', () => rimettiBase(b)); q.appendChild(b); c.appendChild(q); }
+  if (sp > 5) { const q = el('div', 'spb'); q.appendChild(el('span', null, 'Nella Routine fissa ci sono punti uno sull\'altro')); const b = bt('pb', 'Rimetti com\'era prima', () => rimettiBase(b)); q.appendChild(b); c.appendChild(q); }
   if (!r.length) return; const box = el('div', 'cambi');
   const riga = x => {
     const d = el('div', 'camb' + (x.segno === '-' ? ' via' : '')), p = el('p'), [n, t] = cambioP(x); p.appendChild(el('b', null, n)); p.appendChild(el('span', null, t + (x.giorni ? ' · ' + altriGiorni(x) : ''))); d.appendChild(p);
