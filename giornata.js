@@ -811,7 +811,7 @@ function apriMenu() {
   }
   v('Storico', () => cambia('storico')); v('Weekly Review', () => { revPasso = 0; cambia('review'); });
   v('Clienti', () => cambia('clienti'));
-  v('Impostazioni', () => cambia('impostazioni'));
+  v('Impostazioni', () => { svAp = false; cambia('impostazioni'); });
   document.body.appendChild(m);
   setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }));
 }
@@ -1050,9 +1050,11 @@ const PAGINE = {
     sceltaTinta(c);
     scelta('Scala di grigi', [['Sì', true], ['No', false]], html.classList.contains('grigio'), x => html.classList.toggle('grigio', x));
     const riga = (t, f) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); c.appendChild(b); };
-    chiaviImp(c);
-    riga('Guarda il widget', () => vai('widget'));
-    riga('Cancella tutto lo storico', chiediStorico);
+    { const a = el('a', 'imp'); a.href = 'G-Work-Widget.apk'; a.setAttribute('download', 'G Work Widget.apk'); a.appendChild(el('span', null, 'Scarica il widget')); a.appendChild(el('em', null, '↓')); c.appendChild(a); }
+    /* chiavi e storico stanno chiusi: si toccano di rado (Simone, 27 dicembre 2026) */
+    const z = el('div', 'svil'), s = bt('imp', '', () => { svAp = !svAp; dice(); }), fr = el('em'), dice = () => { z.hidden = !svAp; fr.textContent = svAp ? '▴' : '▾'; s.setAttribute('aria-expanded', svAp); };
+    s.appendChild(el('span', null, 'Sviluppatore')); s.appendChild(fr); c.appendChild(s); c.appendChild(z); chiaviImp(z);
+    { const b = bt('imp', '', chiediStorico); b.appendChild(el('span', null, 'Cancella tutto lo storico')); b.appendChild(el('em', null, '›')); z.appendChild(b); } dice();
     if (window.PROVA) riga('Ricomincia la prova da capo', () => { localStorage.removeItem('prova-ver'); localStorage.removeItem('prova-bozza'); location.reload(); });
     
   },
@@ -1062,7 +1064,7 @@ const PAGINE = {
   }
 };
 /* le chiavi: Anthropic, GitHub e quella che cifra i dati. Nella prova stanno a parte, e serve solo quella di Anthropic: senza, dalla prova non esce niente */
-const CHIAVI_KEY = 'prova-chiavi';
+const CHIAVI_KEY = 'prova-chiavi'; let svAp = false; window.apriChiavi = () => { svAp = true; vai('impostazioni'); };
 /* cancella i giorni prima di oggi: spunte, resoconti, pareri, esiti, task fatte e saltate. Oggi, la routine, le task da fare, le
    storie e i clienti restano. PV.sts resta: dice al widget quali spunte ha gia' passato, se no le rimetterebbe */
 function haStorico() { const o = oggiK(), p = x => Object.keys(x || {}).some(k => k < o); return [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.pareri, PV.pareriS].some(p) || Object.keys(PV.esiti).concat(Object.keys(PV.evst)).some(id => !evOggi().has(id)); }
@@ -3079,7 +3081,7 @@ function senzaTemp(c, t) { if (!t || !c || c.base || c.tipo === 'programma' || c
 /* senza la chiave di Anthropic il campo capisce solo le frasi semplici: lo dice, e porta dove si mette */
 function senzaChiave(v) {
   if (window.PROVA || !window.VoceIA || VoceIA.pronta() || v.scritto != null || restaQui(v.c)) return;
-  dire('Manca la chiave Anthropic: capisco solo frasi semplici', { male: true, nome: 'Mettila', fa: () => { dire(''); vai('impostazioni'); } });
+  dire('Manca la chiave Anthropic: capisco solo frasi semplici', { male: true, nome: 'Mettila', fa: () => { dire(''); apriChiavi(); } });
 }
 function gira() {
   if (cm.va || !cm.coda.length) return; const v = cm.coda[0]; v.t = senzaTemp(v.c, v.t); const avanti = () => { cm.coda.shift(); salvaB(); };

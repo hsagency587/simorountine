@@ -5,7 +5,7 @@
 /* Il numero della cache: cambiandolo, all'attivazione la vecchia viene buttata
    e i file si riscaricano tutti. Si alza quando un telefono resta indietro con
    una copia vecchia in cache. */
-const CACHE = 'gwork-r177';
+const CACHE = 'gwork-r178';
 
 /* Il calendario non e` piu` un file del sito: sta su un altro dominio. Senza
    questa eccezione il service worker lo lascerebbe passare senza guardarlo, e
@@ -64,7 +64,7 @@ self.addEventListener('fetch', e => {
 
   const url = new URL(req.url);
   const isCal = (url.origin + url.pathname) === CAL_URL;
-  if (url.origin !== self.location.origin && !isCal) return;
+  if ((url.origin !== self.location.origin && !isCal) || /\.apk$/.test(url.pathname)) return;   /* il widget si scarica e basta */
 
   /* In cache del calendario ne tengo una copia sola, sotto la chiave pulita. */
   const key = isCal ? CAL_URL : req;

@@ -99,7 +99,7 @@
   window.unisciOnline = unisciTask;   /* la chiama pushTasks, se nel frattempo ha scritto l'altro apparecchio */
 
   /* ---- la riga in alto: si vede solo se c'e' un guasto ---- */
-  const riga = bt('gwko', '', () => vai('impostazioni')); riga.hidden = true;
+  const riga = bt('gwko', '', () => apriChiavi()); riga.hidden = true;
   document.querySelector('.daybar').after(riga);
   function segna(t) { errore = t || ''; riga.textContent = errore; riga.hidden = !errore; const s = $('chvStato'); if (s) s.textContent = window.gwStato(); }
   window.gwStato = () => errore || (salvatoAlle ? 'Salvato alle ' + salvatoAlle : '');
