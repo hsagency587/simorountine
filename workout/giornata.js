@@ -27,9 +27,9 @@ window.vaiWorkout = function (nome, seServe) {
   return true;
 };
 
-/* il tasto MED nella testata dei workout di oggi, a destra: apre la scelta (sta in giornata.js). Il MED scelto prende il
-   posto del workout, solo oggi: la scheda dice il suo nome */
-{ const _paintOggi = paintOggi, su = (() => { try { return parent !== window && parent.apriMed ? parent : null; } catch (e) { return null; } })();
+/* il tasto MED nella testata dei workout di oggi, a destra. Con una scelta sola la mette subito; con piu' d'una le chiede li' dentro la
+   tabella. Il MED scelto prende il posto del workout, solo oggi: la scheda dice il suo nome */
+{ const _paintOggi = paintOggi, su = (() => { try { return parent !== window && parent.scegliMed ? parent : null; } catch (e) { return null; } })(); let chiede = -1;      /* il workout che sta chiedendo quale MED */
   paintOggi = function (box, pi, k, g, titolo) {
     if (!su || anteprima) return _paintOggi(box, pi, k, g, titolo);
     const nomi = workoutDelGiorno(pi, g), med = nomi.map((n, i) => (n ? su.medOggi(i) : '')), l = nomi.map((n, i) => med[i] || n), sc = Object.assign({}, pi.schede);
@@ -39,7 +39,12 @@ window.vaiWorkout = function (nome, seServe) {
     for (const t of box.querySelectorAll('.tab-oggi')) {
       const c = t.querySelector('.schcapo'), nome = c.querySelector('.tabc').textContent, i = l.indexOf(nome, da); if (i < 0) continue; da = i + 1;   /* le liste di tutti i giorni no */
       const b = el('button', 'med' + (med[i] ? ' on' : ''), 'MED'); b.type = 'button'; b.setAttribute('aria-pressed', !!med[i]); b.setAttribute('aria-label', 'MED al posto di ' + nomi[i]);
-      b.addEventListener('click', () => su.apriMed(i, nomi[i])); c.classList.add('conmed'); c.appendChild(b);
+      const sc_ = su.medScelte(i), una = sc_.flatMap(x => x[1]).length === 1, metti = v => { chiede = -1; su.scegliMed(i, v); };
+      b.addEventListener('click', () => { if (una) return metti(med[i] ? '' : sc_[0][1][0]); chiede = chiede === i ? -1 : i; paintW(); }); c.classList.add('conmed'); c.appendChild(b);
+      if (una || chiede !== i) continue; b.setAttribute('aria-expanded', 'true');
+      const z = el('div', 'medq'); for (const [q, v] of sc_.flatMap(([q, l_]) => l_.map(v => [q, v])).concat(med[i] ? [['', 'Torna al workout']] : [])) {
+        const r = el('button', 'medv' + (v === med[i] ? ' on' : '')); r.type = 'button'; r.setAttribute('aria-pressed', v === med[i]); if (q) r.appendChild(el('small', null, q)); r.appendChild(el('span', null, v)); r.addEventListener('click', () => metti(q ? v : '')); z.appendChild(r);
+      } c.after(z);
     }
   };
 }

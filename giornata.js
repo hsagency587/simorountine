@@ -147,7 +147,7 @@ const allena = t => t.slot != null || t.id === 'wc';
 const conRap = t => lavoro(t) || allena(t) || !!t.nota;
 /* MED (Minimum Effective Dose): quando manca il tempo o si e' stanchi prende il posto del workout, solo per quel giorno.
    PV.med[giorno][0] il primo workout, [1] il secondo. Sono solo nomi: non hanno esercizi loro. */
-const MED = [[['No time', ['Roll', 'Fast walk']]], [['No time', ['Turkish Get Up']], ['Tired', ['Specific Roll + Basic 7 + Stretch']]]];
+const MED = [[['No time', ['Roll/Fast walk']]], [['No time', ['Turkish Get Up']], ['Tired', ['Specific Roll + Basic 7 + Stretch']]]];
 const medDi = (k, slot) => (slot != null && ((PV.med || {})[k] || {})[slot ? 1 : 0]) || '';
 /* Il workout di quel punto. Senza Wing Chun, il giovedi' non prende il nome «Wing chun» dal piano. */
 function workoutQui(k, t) {
@@ -2810,11 +2810,12 @@ function azApp(s, ctx) {
   if ((m = /^(?:togli|leva)\s+la\s+spunta\s+(?:d?all?[aeo']?|d?ai|dal|dai|a|da|di|del|della)\s*(.+)/i.exec(c)) || (m = /^(?:segna|metti)\s+(.+?)\s+(?:come\s+)?(?:non\s+fatt[oaie]|da\s+(?:ri)?fare)$/i.exec(c)) || (m = /^riapri\s+(.+)/i.exec(c))) return azSpunta(m[1], false, ctx);
   if ((m = /^spunta\s+(.+)/i.exec(c)) || (m = /^segna(?:mi)?\s+(?:come\s+)?fatt[oaie]\s+(.+)/i.exec(c)) || (m = /^(?:segna(?:mi)?|metti)\s+(.+?)\s+(?:come\s+)?fatt[oaie]$/i.exec(c))) return azSpunta(m[1], true, ctx);
   /* MED: prende il posto del workout, solo quel giorno */
-  { const v = MED.flatMap((l, i) => l.flatMap(y => y[1].map(n => [i, n]))), giu = '\\b(?:togli|elimina|niente|senza|rimuovi|cancella)\\s+(?:(?:il|i|primo|secondo|di|oggi|domani)\\s+)*', n = v.filter(y => norma(c).includes(norma(y[1]))).sort((a, b) => b[1].length - a[1].length)[0];
+  { const v = MED.flatMap((l, i) => l.flatMap(y => y[1].map(n => [i, n]))), giu = '\\b(?:togli|elimina|niente|senza|rimuovi|cancella)\\s+(?:(?:il|i|primo|secondo|di|oggi|domani)\\s+)*', n = v.filter(y => [y[1]].concat(y[1].split('/')).some(z => norma(c).includes(norma(z)))).sort((a, b) => b[1].length - a[1].length)[0];
     const via = new RegExp(giu + 'med\\b', 'i').test(c) || (n && !/\b(?:workout|allenamento)\b/i.test(c) && new RegExp('^' + giu, 'i').test(c)); if (via || /\bmed\b/i.test(c) || (n && /\b(?:al posto del|invece del|niente|senza|no)\b.*\b(?:workout|allenamento)\b/i.test(c))) {
       const g = giornoIn(c), k = g ? g.k : ctx.k && ctx.k >= oggiK() ? ctx.k : oggiK(), sl = /\bsecond[oa]\b|\bmed 2\b/i.test(c) ? 1 : /\bprim[oa]\b|\bmed 1\b/i.test(c) ? 0 : null;
       if (via) return az('Torna il workout, ' + quandoP(k), () => { for (const i of sl == null ? [0, 1] : [sl]) mettiMed(k, i, ''); });
       if (n) return az('MED ' + (n[0] + 1) + ': ' + n[1] + ', ' + quandoP(k), () => mettiMed(k, n[0], n[1]));
+      const soli = v.filter(y => y[0] === sl); if (soli.length === 1) return az('MED ' + (sl + 1) + ': ' + soli[0][1] + ', ' + quandoP(k), () => mettiMed(k, sl, soli[0][1]));
       const a = az('MED di ' + quandoP(k) + ': quale?', () => mettiMed(k, a.sel[0], a.sel[1]), { sel: null, scelte: v.filter(y => sl == null || y[0] === sl).map(y => [y[1], y]) }); return a;
     } }
   /* i clienti */
@@ -3430,7 +3431,6 @@ async function correggi(g, c, st) {
 }
 
 /* ------------------------------------------------------------------ MED --- */
-const dlgM = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'med'; document.body.appendChild(d); return d; })();
 /* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
 const mettiMed = (k, slot, v) => {
   const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
@@ -3438,15 +3438,10 @@ const mettiMed = (k, slot, v) => {
   (PV.sts = PV.sts || {})[k + '|med:' + s] = Date.now(); salvaPV(); return true;   /* l'ora: fra app e widget vince la scelta piu' nuova */
 };
 window.medOggi = slot => medDi(oggiK(), slot);
-window.apriMed = (slot, nome) => {
-  const k = oggiK(), s = slot ? 1 : 0, ora = medDi(k, s), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'); dlgM.textContent = ''; dlgM.appendChild(box);
-  const metti = v => {
-    const f = foto(); mettiMed(k, s, v); dlgM.close(); tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f);
-  };
-  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', 'MED ' + (s + 1))); h.appendChild(el('span', null, 'solo oggi, al posto di ' + (WK.workoutDi(tstore.wk, k, slot) || nome))); box.appendChild(h);
-  for (const [q, l] of MED[s]) { box.appendChild(el('p', 'commento-lab', q)); const c = el('div', 'chips'); for (const v of l) { const b = bt('chip' + (v === ora ? ' sel' : ''), v, () => metti(v)); b.setAttribute('aria-pressed', v === ora); c.appendChild(b); } box.appendChild(c); }
-  z.appendChild(bt('btn', 'Annulla', () => dlgM.close())); if (ora) z.appendChild(bt('btn', 'Torna al workout', () => metti(''))); box.appendChild(z); dlgM.showModal();
-};
+/* si sceglie dentro la tabella del workout (workout-prova.js). Con una scelta sola non c'e' niente da chiedere: MED la mette, e ripremuto
+   rimette il workout (Simone, 27 dicembre 2026) */
+window.medScelte = slot => MED[slot ? 1 : 0];
+window.scegliMed = (slot, v) => { const f = foto(); if (!mettiMed(oggiK(), slot, v)) return; tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f); };
 
 /* ---- la settimana dei workout scritta da Simone (giovedi' 24 dicembre 2026): si mette una volta sola, poi si cambia
    dall'editor. I workout di prima restano nell'editor. Il secondo workout da martedi' a venerdi' resta com'e'. */
