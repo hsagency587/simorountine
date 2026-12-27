@@ -409,7 +409,7 @@ function allineaSeconda(prima) {
   const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
   let gD = null; const oggiD = () => { const w = wdDi(oggiK()); gD = dietaG(w) ? w : null; };   /* il giorno diverso che si sta guardando; null = gli altri */
   const smette = () => { if (mostra.md) { mostra.md = false; salvaMostra(); } };
-  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); } _apre(on); };
+  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); const f = on && $('wframe').contentWindow; if (f && f.apertura) f.apertura(); } _apre(on); };
   setTab = function (t) { smette(); oggiD(); _tab(t); };
   paintSwitch = function () { _switch(); $('wMod').style.display = wTab === 'd' ? 'none' : ''; };
   const campo = (cls, v, nome, max, fn) => { const n = el('input', 'wcampo ' + cls); n.type = 'text'; n.value = v; n.maxLength = max; n.setAttribute('aria-label', nome); if (fn) n.addEventListener('change', () => fn(n)); return n; };
@@ -440,12 +440,34 @@ function allineaSeconda(prima) {
   };
 }
 { const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
+/* Routine fissa, vista Giorno: le task, e le righe delle routine, si leggono dentro il blocco, nello stesso ordine della checklist
+   (Simone, 27 dicembre 2026). Quelle che non entrano diventano «+N»; in un blocco basso la prima sta accanto al nome */
+function taskNeiBlocchi() {
+  const l = routineFor(viewKey), c = dayChecks(viewKey), ch = childrenOf(viewKey), ora = $('list').querySelector('.adesso'), y = ora ? parseFloat(ora.style.top) : -1; $('list').style.setProperty('--sutop', (suPC.matches && scorreL() !== document.scrollingElement ? 0 : $('top').offsetHeight) + 'px');
+  for (const r of rows) {
+    const i = l.findIndex(t => t.id === r.t.id), li = r.el, lav = i >= 0 && lavoro(l[i]); if (i < 0 || !li.classList.contains('blk')) continue; li.querySelectorAll('.btask,.btx').forEach(v => v.remove());
+    const f = inOrdine(ch[i], l, i).filter(e => e.task || e.mancata), bn = li.querySelector('.bn'), no = li.querySelector('.bnota'), righe = !lav && no ? no.textContent.split('\n').map(v => v.trim()).filter(Boolean) : []; if (bn) bn.hidden = false; if (no) no.hidden = righe.length > 1;
+    const v = f.map(e => { const x = e.task, q = el('li', !x ? 'salt' : c[e.id] ? 'fatta' : ''); q.appendChild(el('span', null, x ? x.nome : e.mancata.nome)); if (x && oraDi(x, l, i)) q.appendChild(el('b', null, oraT(PV.orari[x.id]))); return q; });
+    if (righe.length > 1) for (const n of righe) { const q = el('li', c[chiaveNota(l[i].id, n)] ? 'fatta' : ''); q.appendChild(el('span', null, n)); v.push(q); } if (!v.length) continue;
+    const u = el('ul', 'btask'); let messe = 0;
+    if (!li.classList.contains('corta')) {
+      let b = li.querySelector('.bcorpo'); if (!b) { b = el('div', 'bcorpo'); li.appendChild(b); } b.insertBefore(u, no); u.append(...v);
+      const alto = li.clientHeight - 32, base = b.getBoundingClientRect().top, riga = y - parseFloat(li.style.top) - 28, dove = q => { const z = q.getBoundingClientRect(); return [z.top - base, z.bottom - base]; };
+      if (riga > 0 && riga < alto) for (const q of u.children) { const [a, z] = dove(q); if (a < riga + 3 && z > riga - 3) { q.style.marginTop = riga + 5 - a + 'px'; break; } }
+      const basso = alto < 44; u.classList.toggle('bassa', basso);      /* poco posto: il «+N» sta in fondo all'ultima riga */
+      messe = v.length; while (messe && dove(u.lastChild)[1] > alto + (basso ? 3 : 0)) { messe--; u.replaceChildren(...v.slice(0, messe), ...(messe && !basso ? [el('li', 'piu', '+' + (v.length - messe))] : [])); }
+      if (basso && messe && messe < v.length) u.lastChild.appendChild(el('b', 'altri', '+' + (v.length - messe)));
+      if (!messe) u.remove();
+    }
+    if (messe) { if (bn) bn.hidden = true; } else if (f.length && !li.classList.contains('stretta')) { const x = f[0].task || f[0].mancata; li.querySelector('.row').insertBefore(el('span', 'btx', x.nome), bn); if (bn) { bn.hidden = f.length < 2; bn.textContent = '+' + (f.length - 1); } }
+  }
+}
 render = function () {
   $('vgio').textContent = ''; paintRosse();
   if (fissa) {
     _render(); if (vista === 'day') $('vgio').appendChild(PV.ver[wdDi(viewKey)] ? tastoWC(viewKey) : bt('vgb', '+ Versione', () => window.RoutineWeek.nuovaV(viewKey)));
     for (const r of rows) if (lavoro(r.t)) for (const n of r.el.querySelectorAll('.bnota,.bi')) { const v = inVista(viewKey, r.t).join('\n'); if (v) n.textContent = v; else n.remove(); }   /* le sessioni di lavoro non hanno altro li' */
-    paintNav(); return;
+    if (vista === 'day') taskNeiBlocchi(); paintNav(); return;
   }
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
@@ -508,7 +530,7 @@ openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, i
   if (t && !conSotto(viewKey).some(x => x.id === id)) return;
   if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
   aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
-paintAdesso = () => { if (fissa) return _adesso(); const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
+paintAdesso = () => { if (fissa) { _adesso(); if (vista === 'day') taskNeiBlocchi(); return; } const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
 vaiAdesso = () => { if (fissa) return _vai(); const n = $('list').querySelector('.ora-qui'); if (n) n.scrollIntoView({ block: 'center' }); };
 paintDate = () => {
   const n = fraQuanti(viewKey);
@@ -525,11 +547,15 @@ setInterval(() => { const a = adesso(); if (a !== ultimoAdesso) { ultimoAdesso =
 
 /* il workout di oggi: quello di adesso o il prossimo; finiti tutti, l'ultimo. Niente se oggi non ce n'e' */
 const workoutOra = () => { const k = oggiK(), l = routineFor(k), d = new Date(), ora = d.getHours() * 60 + d.getMinutes(), v = l.map((t, i) => [workoutQui(k, t), fineTappa(l, i)]).filter(x => x[0]), x = v.find(y => y[1] > ora) || v[v.length - 1]; return x ? x[0] : ''; };
+/* la Routine mattutina di oggi e' in corso: nella pagina dei workout la Morning activity passa prima (workout-prova.js) */
+window.mattinaOra = () => { const l = routineFor(oggiK()), i = l.findIndex(t => idS(t) === 'mattina'), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return i >= 0 && m >= l[i].da && m < fineTappa(l, i); };
+/* Il tasto in basso e il dito aprono nello stesso modo: i workout di oggi in cima, e si scende solo se quello di adesso non si vede tutto */
+function apriPagWk() { const w = wTab === 'w' && !mattinaOra() && workoutOra(); if (w) return apriWorkout(w, true); chiudiTutto(); openW(true); paintNav(); }
 /* Porta proprio a quel workout. La cornice dei workout la prima volta ci mette un attimo a caricarsi. */
-function apriWorkout(nome) {
+function apriWorkout(nome, seServe) {
   chiudiTutto(); setTab('w'); openW(true); paintNav();
   let n = 0;
-  (function prova() { const f = $('wframe').contentWindow; if (f && f.vaiWorkout) f.vaiWorkout(nome); else if (n++ < 60) setTimeout(prova, 50); })();
+  (function prova() { const f = $('wframe').contentWindow; if (f && f.vaiWorkout) f.vaiWorkout(nome, seServe); else if (n++ < 60) setTimeout(prova, 50); })();
 }
 /* la scritta della spunta: per i workout dice cosa fa */
 { const a = paintSwitch; paintSwitch = () => { a(); $('wMostra').parentElement.querySelector('span').textContent = wTab === 'w' ? 'Nome del workout nella giornata' : 'Mostra nella giornata'; }; }
@@ -650,7 +676,7 @@ if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; p
 
   const nav = el('nav', 'pnav'); nav.id = 'pnav';
   const v = (id, t, i, fn) => { const b = bt('', t, fn, i); b.dataset.v = id; nav.appendChild(b); return b; };
-  v('wo', 'Workout', 'wo', () => { const on = !$('wdrawer').classList.contains('open'), w = on && workoutOra(); if (w) return apriWorkout(w); chiudiTutto(); if (on) openW(true); paintNav(); });
+  v('wo', 'Workout', 'wo', () => { if ($('wdrawer').classList.contains('open')) { chiudiTutto(); paintNav(); } else { setTab('w'); apriPagWk(); } });
   v('storico', 'Storico', 'st', () => cambia('storico'));
   v('storie', 'Storie', 'li', () => cambia('storie'));
   v('ta', 'Task', 'ta', () => { const on = !$('drawer').classList.contains('open'); chiudiTutto(); if (on) openMenu(true); paintNav(); });
@@ -881,7 +907,7 @@ const PAGINE = {
       }
       const r = el('div', 'cli nuovo'), n = el('input'); n.placeholder = nuovo; n.maxLength = 60; n.setAttribute('aria-label', nuovo);
       const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); nuovoCliente(v, mia); scrivi(); };
-      n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); c.appendChild(r);
+      n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); c.appendChild(r); if (!mia) standby(c, scrivi);
     }
     c.classList.add('conbolla'); const v = CLIENTI.filter(x => !x.mia), bo = bt('bolla', 'Attivi', scegliAttivi); bo.appendChild(el('b', null, v.filter(attivo).length + '/' + v.length)); $('pag').appendChild(bo);
   },
@@ -1412,6 +1438,16 @@ function apriAltri(o, f) {
   dis(); dlgV.showModal();
 }
 for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (stb || revCli) tutto(); });
+/* in stand-by: i clienti vecchi che per ora non pagano (Simone, 27 dicembre 2026). Sono quelli non attivi: tengono task e dati, non
+   entrano nella Weekly Review e tornano fra gli altri con «Riattiva» */
+function standby(c, scrivi) {
+  const v = CLIENTI.filter(x => !x.mia), giu = v.filter(x => !attivo(x)), su = v.filter(attivo), sposta = (x, via) => { const f = foto(); if (via) PV.spenti[x.id] = 1; else delete PV.spenti[x.id]; salvaPV(); scrivi(); annullabile(x.nome + (via ? ' in stand-by' : ' di nuovo attivo'), f); };
+  const h = el('div', 'sbt'); h.appendChild(el('h3', null, 'In stand-by')); if (su.length) h.appendChild(bt('pb', 'Sposta qui un cliente', ev => apriTendina(ev.currentTarget, su.map(x => ({ k: x.id, lab: x.nome })), id => { const x = CLIENTI.find(y => y.id === id); if (x) sposta(x, true); }))); c.appendChild(h);
+  for (const x of giu) { const r = el('div', 'cli fermo'); r.dataset.cl = x.id; r.appendChild(el('span', 'nomes', x.nome)); if (x.tag) r.appendChild(el('span', 'sm', x.tag)); r.appendChild(bt('pb', 'Riattiva', () => sposta(x, false), null, 'Riattiva ' + x.nome)); c.appendChild(r); }
+  const r = el('div', 'cli nuovo'), n = el('input'); n.placeholder = 'Nuovo in stand-by'; n.maxLength = 60; n.setAttribute('aria-label', 'Nuovo cliente in stand-by');
+  const ag = () => { const t = n.value.trim(); if (!t) return n.focus(); nuovoCliente(t, false); PV.spenti[CLIENTI[CLIENTI.length - 1].id] = 1; salvaPV(); scrivi(); };
+  n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi in stand-by')); c.appendChild(r);
+}
 /* i clienti all'attivo: PV.spenti tiene quelli che non lo sono, cosi' un cliente nuovo e' attivo da solo */
 const attivo = x => !x.mia && !PV.spenti[x.id];
 const dlgA = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'attivi'; document.body.appendChild(d); d.addEventListener('close', () => tutto()); return d; })();
@@ -2235,14 +2271,52 @@ function pezziPar(t) {
   }
   return v.length ? v.map(x => Object.assign(x, { t: t.slice(x.i, x.fine).trim(), tutto: t.slice(x.da, x.fine).trim() })) : null;
 }
-const eParere = (c, t) => c.tipo !== 'rapporto' && !c.solo && Array.isArray(pezziPar(t));
+/* ---- nella linguetta «Com'è andata» basta il nome del giorno: «Lunedì bene. Martedì male» ----
+   Un giorno comincia un pezzo nuovo in cima, dopo un punto o una virgola, dopo «e», «ma», «poi», o quando subito dopo dico com'e' andato.
+   «Lunedì e martedì bene» vale per tutti e due. Gli ordini restano ordini: { par, ordini }. null = non e' un testo di pareri */
+const LEGA = '(?:e|ma|poi|mentre|invece|però|allora|ok|ecco)', ANDATO = '(?:bene|male|benino|benissimo|malissimo|così così|ok|ottim[oa]|pessim[oa]|buon[oa]|brutt[oa]|perfett[oa]|discret[oa]|stanc[oa]|andat[oaie])(?![a-zà-ú])';
+const SUBITO = new RegExp('^[\\s,:]*(?:(?:è|molto|abbastanza|tutto|troppo|un po\'|stat[oa]|andat[oa]|giornata)\\s+)*' + ANDATO, 'i'), GIUDIZIO = new RegExp('(?<![a-zà-ú])' + ANDATO, 'i'), LEGAF = new RegExp('(?:(?<![a-zà-ú])' + LEGA + '[\\s,]+)*(?:(?<![a-zà-ú])il\\s+)?$', 'i'), RETTO = /(?<![a-zà-ú])(?:a|ad|al|d[ia]|del|dal|per|entro|fino|tra|fra|come|anche|ogni|su|in|con|verso)$/i;
+/* «lunedì nella golden hour outreach», «lunedì alle 15 chiamare Mario»: e' un programma, a meno che non racconti com'e' andata */
+const PASSATO = /(?<![a-zà-ú])(?:ho|abbiamo|sono|siamo|ero|era|non|mi|è)(?![a-zà-ú])/i, PIANOG = new RegExp('^\\S+\\s+(?:' + '(?:nella|nell\'|in|alla|per la)\\s*(?:' + RIP.source + ')|(?:alle|dalle|all\')\\s*[\\d:.]+\\s+(?:alle\\s+[\\d:.]+\\s+)?[a-zà-ú]+[aei]re(?![a-zà-ú]))', 'i');
+const ordineRev = p => (PIANOG.test(p) && !PASSATO.test(p) && !GIUDIZIO.test(p)) || ORDINE.test(p) || DENTRO.test(p) || CHIARO.test(p) || (eOrdine(p) && !GIUDIZIO.test(p));
+function pareriRev(t, dentro) {
+  const rx = new RegExp('(?<![a-zà-ú])(' + GG.join('|') + ')(?![a-zà-ú])', 'gi'), P = []; let m;
+  while ((m = rx.exec(t))) {
+    const sx = t.slice(0, m.index), da = LEGAF.exec(sx).index, prima = t.slice(0, da).replace(/\s+$/, ''), dopo = t.slice(rx.lastIndex), u = P[P.length - 1];
+    const frase = !prima || /[.;!?…]$/.test(prima) || /\n/.test(t.slice(prima.length, da)), pausa = /[,:]$/.test(prima) || LEGAF.exec(sx)[0].trim();
+    if (!P.length && !dentro && prima) return null; if (dentro && (!prima || !frase)) continue;
+    if (!frase && u) { if (/^\s*(?:[.;!?…]|$)/.test(dopo) || ordineRev(t.slice(u.da, da))) continue; if (pausa ? prima.length > u.nome && new RegExp('(?:' + GG.join('|') + ')$', 'i').test(prima) : RETTO.test(prima) || !SUBITO.test(dopo)) continue; }
+    P.push({ da: da, i: m.index, nome: rx.lastIndex, wd: GG.findIndex(g => new RegExp('^' + g + '$', 'i').test(m[1])) });
+  }
+  if (!P.length) return null; const testa = t.slice(0, P[0].da).trim(), par = [], ordini = []; let ult = null, era = false;
+  P.forEach((x, n) => {
+    x.fine = n + 1 < P.length ? P[n + 1].da : t.length; const s = t.slice(x.i, x.fine), q = quandoPar(s), data = q && q.k && /\d/.test(s.slice(0, q.f));
+    x.t = s.slice(q ? q.f : x.nome - x.i).replace(new RegExp('[\\s,]+(?:' + LEGA + '[\\s,]*)?$', 'i'), '').trim(); if (new RegExp('^' + LEGA + '$', 'i').test(x.t)) x.t = '';
+    Object.assign(x, data ? { k: q.k } : x.wd ? { k: kPiu(revLun(), x.wd - 1) } : conDom() ? { k: revPrima() } : { due: [revD(), revPrima()] });
+  });
+  for (let n = 0; n < P.length; n++) {
+    const g = [P[n]]; while (!P[n].t && P[n + 1]) g.push(P[++n]);      /* «lunedì, martedì e giovedì …»: il testo e' di tutti */
+    const x = P[n], tutto = t.slice(g[0].da, x.fine).trim(), corpo = x.t;
+    era = ordineRev(tutto.replace(LEGAF, '')) || (era && !GIUDIZIO.test(corpo) && !RACCONTA.test(corpo)); if (era) { ordini.push(tutto); continue; }
+    /* un ordine detto dopo il parere, in una frase sua, si stacca */
+    let k = -1; const fr = /[.;!?…]\s+|\n+/g; for (let f; k < 0 && (f = fr.exec(corpo));) if (ORDINE.test(corpo.slice(fr.lastIndex))) k = fr.lastIndex;
+    if (k >= 0) { ordini.push(corpo.slice(k).trim()); era = true; }
+    const mio = maiu((k < 0 ? corpo : corpo.slice(0, k)).trim()); for (const y of g) par.push({ k: y.k, due: y.due, t: mio, tutto: g.length > 1 ? lungoG(y) + ' ' + mio : k < 0 ? tutto : tutto.slice(0, tutto.length - corpo.length + k).trim() });
+  }
+  return par.length ? { testa: testa, par: par, ordini: ordini } : null;
+}
+const lungoG = y => ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'][y.wd];
+/* anche dopo «Parere di lunedì: …» un giorno nuovo, in una frase sua, comincia il suo parere */
+const pareriDi = (t, c) => { const v = pezziPar(t); if (!c || !c.rev) return v; if (!v) return (pareriRev(t) || { par: null }).par; return Array.isArray(v) ? v.flatMap(x => { const r = x.dopo ? null : pareriRev(x.t, true); return r && !r.ordini.length ? [Object.assign(x, { t: r.testa })].concat(r.par) : [x]; }) : v; };
+const eParere = (c, t) => { if (c.tipo === 'rapporto' || c.solo) return false; const v = pezziPar(t); if (v || !c.rev) return Array.isArray(v); const r = pareriRev(t); return !!r && !r.ordini.length; };
 /* un parere scritto dopo altre cose, a capo o in una frase nuova, si stacca: il resto puo' andare a Claude, lui no */
-function staccaPar(c, t) { if (c.tipo === 'rapporto' || c.solo || eStorie(c)) return [t]; const q = pezziPar(t); return q && q.prima ? [t.slice(0, q.prima).trim(), t.slice(q.prima).replace(/^[\s.;!?…]+/, '')].filter(Boolean) : [t]; }
+function staccaPar(c, t) { if (c.tipo === 'rapporto' || c.solo || eStorie(c)) return [t]; const q = pezziPar(t), r = !q && c.rev && pareriRev(t); if (r && r.ordini.length) return [r.ordini.join('\n'), r.par.map(x => x.tutto).join('\n')]; return q && q.prima ? [t.slice(0, q.prima).trim(), t.slice(q.prima).replace(/^[\s.;!?…]+/, '')].filter(Boolean) : [t]; }
 const nomePar = (g, k) => (g === 'pareriS' ? 'Parere della settimana' : 'Parere di ' + (k === oggiK() ? 'oggi' : k === kPiu(oggiK(), -1) ? 'ieri' : lungo(k) + (k.slice(0, 4) === oggiK().slice(0, 4) ? '' : ' ' + k.slice(0, 4))));
-function azParere(t) {
+function azParere(t, c) {
   const o = oggiK(), qui = lunediDi(o), suR = !!pagina && pagina.n === 'review', nS = l => tratto(l, kPiu(l, 6)) + (l === qui ? ' · questa' : '');
-  return pezziPar(t).map(x => {
-    const metti = (g, k) => { const y = (PV[g][k] || '').replace(/\s+$/, ''); mettiPar(g, k, y ? y + '\n' + x.t : x.t); }, uno = (g, k) => ({ txt: nomePar(g, k) + ': ' + x.t, fai: () => metti(g, k) });
+  return pareriDi(t, c).map(x => {
+    const metti = (g, k) => { if (g === 'pareri' && k === revPrima() && PV.revDom[revLun()] === false) delete PV.revDom[revLun()];      /* scritto su una domenica nascosta: torna a vedersi */
+      const y = (PV[g][k] || '').replace(/\s+$/, ''); mettiPar(g, k, y ? y + '\n' + x.t : x.t); }, uno = (g, k) => ({ txt: nomePar(g, k) + ': ' + x.t, fai: () => metti(g, k) });
     if (x.dopo) return Object.assign(ko('Il parere si scrive su un giorno passato o su oggi'), { frase: x.tutto }); if (!x.t) return Object.assign(ko('Il parere è vuoto'), { frase: x.tutto });
     if (x.k) return uno('pareri', x.k); if (x.sett === 'q') return uno('pareriS', qui); if (x.sett === 's') return uno('pareriS', kPiu(qui, -7)); if (x.sett && (suR || revLun() === qui)) return uno('pareriS', revLun());
     const sc = x.due ? x.due.map(k => [lungo(k) + (k === o ? ' · oggi' : ''), ['pareri', k]]) : x.sett ? [revLun(), qui].map(l => [nS(l), ['pareriS', l]]) : [['Oggi', ['pareri', o]], ['Ieri', ['pareri', kPiu(o, -1)]], ['La settimana ' + nS(revLun()), ['pareriS', revLun()]]];
@@ -2498,6 +2572,7 @@ cmB.addEventListener('click', e => { if (e.target === cmB || e.target === cmQ.z)
 function postoCampo() {
   const P = pagina && pagina.n; if (stb) return { tipo: 'punto', k: stb.k, id: stb.id };
   if (P === 'storia') return { tipo: 'storia', id: pagina.a }; if (P === 'storie' || P === 'domani') return { tipo: P };
+  if (P === 'review' && !revPasso) return { tipo: 'centrale', rev: true };      /* «Com'è andata»: basta il nome del giorno */
   if (P === 'review' && revPasso === 1 && revCli) { const c = CLIENTI.find(x => x.id === revCli); if (c) return { tipo: 'piano', id: c.id, nome: c.nome }; }
   if (P === 'fissa') return { tipo: 'centrale', base: true }; if (P === 'modifica') { const k = giornoEd(); return Object.assign({ tipo: 'centrale', ed: true }, k && k !== oggiK() ? { k: k } : {}); }
   if ($('wdrawer').classList.contains('open')) return { tipo: wTab === 'w' ? 'workout' : 'dieta' };
@@ -2591,7 +2666,7 @@ const RACC = /^\W*(?:\S+\s+){0,3}?(?:storia|racconto|resoconto|rapporto|esito|di
 function regole_(ctx, t) {
   const tutta = t;
   const p = ctx.k && ctx.id ? puntoDi(ctx.k, ctx.id) : null, T = ctx.tipo, fine = az => { if (az.esi) az = [azEsito(az.esi.ctx, az.esi.t)]; return conFrase(az.length ? az : [ko('Non ho capito')], tutta); };
-  if (eParere(ctx, t)) return fine(azParere(t)); if (T === 'piano' && ctx.solo) return fine(azPianoCl(inFila(t), ctx));
+  if (eParere(ctx, t)) return fine(azParere(t, ctx)); if (T === 'piano' && ctx.solo) return fine(azPianoCl(inFila(t), ctx));
   if (eRacconto(ctx, t)) return azStoria(ctx, t); if (T === 'rapporto') return azRapporto(t, ctx);
   const cen = T === 'storia' ? { tipo: T, id: ctx.id } : Object.assign({ tipo: 'centrale' }, ctx.k && T !== 'punto' ? { k: ctx.k } : {}, T === 'domani' ? { k: kPiu(oggiK(), 1) } : {}, ctx.base ? { base: true } : {}, ctx.ed ? { ed: true } : {});
   /* i giorni si separano; l'allenamento e il programma di un cliente leggono la frase com'e' */
@@ -2618,7 +2693,7 @@ const nuovoGiro = (c, t) => ({ f: foto(), cl: JSON.stringify(CLIENTI), c: c, t: 
 function salvaTutto(wk) { prCache = {}; settimanaCambiata(); if (wk) { tstore.wk = WK.valida(tstore.wk); wkRicarica(); } inPool(); salvaT(); salvaArch(); salvaPV(); tutto(); }
 const pronta = a => !a.ko && !(a.scelte && a.sel == null);
 function applica(v, crea, giro) {
-  if (v.par) { const _c = crea; crea = () => { const az = _c(); az.push(...conFrase(azParere(v.par), v.par)); return az; }; }   /* il parere va insieme al resto: un avviso solo, un Annulla solo */
+  if (v.par) { const _c = crea; crea = () => { const az = _c(); az.push(...conFrase(azParere(v.par, v.c), v.par)); return az; }; }   /* il parere va insieme al resto: un avviso solo, un Annulla solo */
   if (v.scritto != null) mettiRap(v.c.k, v.c.id, v.era);
   const g = giro || nuovoGiro(v.c, [v.t, v.par].filter(Boolean).join('\n')), qui = foto(); let az; if (v.scritto != null) g.scrittoLi = v.scritto;
   try { doppie = []; az = crea();
@@ -2639,7 +2714,7 @@ function riportaFrasi() {
 function mostraGiro(g) {
   if (g.attesa) { if (!cmQ.q.value.trim() && !document.querySelector('dialog[open]')) return apriGiro(g); cm.sospesi.push(g); return dire('Resoconto da confermare', { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
   const r = differenze(g), n = r.filter(x => x.tipo !== 'rap').length; if (g.scrittoLi != null && !n) return; if (!r.length && !g.dubbi.length) return avvisa(g.doppie && g.doppie.length ? g.doppie.join(' · ') : 'Era già così');
-  if (!g.dubbi.length && (n <= 3 || g.c.lista || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
+  if (!g.dubbi.length && (n <= 3 || g.c.lista || (g.c.rev && r.every(x => x.tipo === 'parere')) || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
   /* se intanto stai scrivendo o hai una finestra aperta, aspetta te */
   if (cmQ.q.value.trim() || document.querySelector('dialog[open]')) { if (g.dubbi.length) cm.sospesi.push(g); return dire(contaCose(r.length, g), { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
   apriGiro(g);

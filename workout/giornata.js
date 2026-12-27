@@ -1,9 +1,19 @@
+/* se la Morning activity passa prima, e quando si e' toccata la pagina l'ultima volta */
+let mattinaPrima = false, toccato = 0;
+const mattinaOra = () => { try { return !!(parent !== window && parent.mattinaOra && parent.mattinaOra()); } catch (e) { return false; } };
+const accendi = t => { t.classList.add('qui-ora'); setTimeout(() => t.classList.remove('qui-ora'), 2500); };
+/* la pagina si sta aprendo: si riparte dall'alto, con l'ordine di adesso */
+window.apertura = () => { mattinaPrima = mattinaOra(); document.body.style.paddingBottom = ''; window.scrollTo(0, 0); paintW(); };
 /* Porta a un workout preciso: se e' fra quelli di oggi va li', altrimenti apre WORKOUTS solo su quello. */
-window.vaiWorkout = function (nome) {
+window.vaiWorkout = function (nome, seServe) {
   const cerca = () => [...document.querySelectorAll('#wlist .tab-i')].find(t => { const c = t.querySelector('.schcapo .tabc'); return c && c.textContent.trim().toLowerCase() === nome.trim().toLowerCase(); });
   if (window.wkApi.edAperto()) window.wkApi.edChiudi();
   anteprima = null; paintW();
   let t = cerca();
+  /* aperto dal tasto in basso o col dito: se si vede gia' tutto restano in cima i workout di oggi, si accende solo il bordo */
+  if (seServe && t && t.classList.contains('tab-oggi') && window.scrollY + t.getBoundingClientRect().bottom <= window.innerHeight) {
+    document.body.style.paddingBottom = ''; window.scrollTo(0, 0); accendi(t); return true;
+  }
   if (!t) { mostra.sch = true; mostra.solo = nome; paintW(); t = cerca(); }
   const vecchio = document.getElementById('senza-scheda'); if (vecchio) vecchio.remove();
   if (!t) {
@@ -12,7 +22,7 @@ window.vaiWorkout = function (nome) {
     document.getElementById('wlist').prepend(p); window.scrollTo(0, 0); return false;
   }
   document.body.style.paddingBottom = '100vh';      /* cosi' anche l'ultimo workout arriva in cima */
-  t.classList.add('qui-ora'); setTimeout(() => t.classList.remove('qui-ora'), 2500);
+  accendi(t);
   const vai = () => window.scrollTo(0, Math.max(0, window.scrollY + t.getBoundingClientRect().top - 12)); vai(); setTimeout(vai, 250);
   return true;
 };
@@ -54,3 +64,45 @@ window.vaiWorkout = function (nome) {
     });
   };
 }
+
+/* il timer parte dalla riga: dove il tempo e' chiaro (pianoTimer) la quantita' ha un orologio e si tocca tutta. In un gruppo a tempo
+   (Tabata, EMOM) l'orologio sta una volta sola, sul nome del gruppo. La freccia della descrizione sta accanto al nome */
+{ const OROLOGIO = '<svg class="orol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="14" r="7.5"/><path d="M12 10.5V14l2.2 1.6M9.5 2.8h5"/></svg>';
+  const _righe = righeScheda;
+  /* tutto dentro il tocco: il telefono fa partire il suono solo cosi' */
+  const avvia = piano => {
+    $('descTit').textContent = ''; $('descQta').hidden = $('descQtaRiga').hidden = true; testoDesc($('descTesto'), '', true); mostraElemento(null);
+    dlgDesc.showModal(); tmrAvvia(piano); tSoloTimer = true;
+  };
+  const tocco = (n, nome, piano) => {
+    n.classList.add('contempo'); n.setAttribute('role', 'button'); n.tabIndex = 0; n.setAttribute('aria-label', 'Avvia il timer: ' + nome); n.insertAdjacentHTML('beforeend', OROLOGIO);
+    n.addEventListener('click', ev => { ev.stopPropagation(); avvia(piano); }); n.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); avvia(piano); } });
+  };
+  righeScheda = function (tab, sc, src, nome) {
+    _righe(tab, sc, src, nome);
+    const righe = [...tab.querySelectorAll('.tabr:not(.capo):not(.recgiu)')], fatti = new Set();
+    sc.es.filter(r => r[0]).forEach((r, i) => {
+      const riga = righe[i], f = riga.querySelector('.desfrec'), via = r[2] || []; if (f) riga.querySelector('.eti').appendChild(f);
+      const piano = pianoTimer(sc, r); if (!piano) return;
+      const tg = tipoDi(sc, r), gr = tg ? tg.via.length : via.findIndex(x => /tabata/i.test(x)) + 1; if (!gr) return tocco(riga.querySelector('.val'), r[0] + ', ' + r[1], piano);
+      let b = riga.closest('.grpbox'); const su = () => { b = b.parentElement.closest('.grpbox'); }; for (let n = via.length; n > gr; n--) su();
+      while (b && !b.querySelector(':scope > .grpeti')) su(); if (!b || fatti.has(b)) return; fatti.add(b); const e = b.querySelector(':scope > .grpeti'); tocco(e, e.textContent, piano);
+    });
+    return tab;
+  };
+}
+
+/* l'ordine della pagina: i workout di oggi, la settimana, la Morning activity, WORKOUT. Durante la Routine mattutina di quel giorno la
+   Morning activity passa prima (Simone, 27 dicembre 2026) */
+{ const _disegna = disegnaW;
+  disegnaW = function () {
+    _disegna(); const col = $('wlist').querySelector('.col-sx'), sett = col.querySelector('.tab-w'), dopo = []; for (let n = sett.nextElementSibling; n; n = n.nextElementSibling) dopo.push(n);
+    const p = dopo.findIndex(n => n.matches('p.grp')), matt = p < 0 ? dopo : dopo.slice(0, p), oggi = p < 0 ? [] : dopo.slice(p);
+    sett.before(...(mattinaPrima && !anteprima ? matt : []), ...oggi);
+  };
+  /* finita la Routine mattutina l'ordine cambia da solo, ma non sotto il dito: dopo cinque minuti senza toccare e senza timer aperto */
+  const tocca = () => { toccato = Date.now(); }; for (const e of ['pointerdown', 'scroll', 'keydown']) window.addEventListener(e, tocca, { passive: true });
+  setInterval(() => { const m = mattinaOra(); if (m !== mattinaPrima && $('ed').hidden && !document.querySelector('dialog[open]') && Date.now() - toccato > 300000) { mattinaPrima = m; paintW(); } }, 20000);
+}
+
+mattinaPrima = mattinaOra(); paintW();

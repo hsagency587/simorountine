@@ -356,6 +356,12 @@ body:not(.guarda) #week-wrap{display:none!important}
 .wses.k7{background:var(--k7-bg);color:var(--k7-fg)} .wses.k8{background:var(--k8-bg);color:var(--k8-fg)}
 .wses.k0{background:var(--bg);color:var(--fg);border-color:var(--line)}
 .wses.posa{cursor:pointer}
+/* nome, ora e task restano in vista finche' il blocco e' sullo schermo, e la riga dell'ora non li barra */
+.wses{overflow:clip}.wdt{position:sticky;top:var(--wtesta,0px);z-index:2;display:flex;flex-direction:column;gap:2px;min-width:0;flex:none}
+.wses.k0{--fb:var(--bg)}.wses.k1{--fb:var(--k1-bg)}.wses.k2{--fb:var(--k2-bg)}.wses.k3{--fb:var(--k3-bg)}.wses.k4{--fb:var(--k4-bg)}.wses.k5{--fb:var(--k5-bg)}.wses.k6{--fb:var(--k6-bg)}.wses.k7{--fb:var(--k7-bg)}.wses.k8{--fb:var(--k8-bg)}
+.wdt .wtop{position:sticky;top:var(--wtesta,0px);z-index:1;background:var(--fb)}      /* se il posto e' poco resta almeno il nome */
+.wdt .t-title,.wdt .t-time,.wdt li{background:var(--fb);width:fit-content;max-width:100%}
+.wboard .mark-label{transform:translateY(calc(-100% + 3px))}
 .wses.fatta{opacity:.6}
 .wtop{display:flex;align-items:flex-start;gap:3px;min-width:0}
 .wtop .t-title{flex:1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -363,17 +369,14 @@ body:not(.guarda) #week-wrap{display:none!important}
 .wpiu{flex:none;border:0;border-radius:6px;width:22px;height:20px;margin:-1px -2px 0 0;padding:0;cursor:pointer;
   background:rgb(255 255 255 / .55);color:inherit;font-size:15px;font-weight:800;line-height:20px}
 :root[data-theme="dark"] .wpiu{background:rgb(0 0 0 / .28)}
-.witems{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;min-width:0}
-.witems li{display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.25;min-width:0;border-radius:5px}
-.witems li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.witems li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box}
-.witems li.ev::before{border-radius:2px;background:var(--accent)}
-.witems li.ts{cursor:pointer;background:rgb(255 255 255 / .5);padding:2px 4px}
-:root[data-theme="dark"] .witems li.ts{background:rgb(0 0 0 / .25)}
-.witems li.ts::before{background:currentColor}
+.witems{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.witems li{font-size:11px;line-height:1.2;min-width:0}
+/* due righe a testa, senza fondo ne' pallino */
+.witems li span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
+.witems li.ev{font-weight:700}
+.witems li.ts{cursor:pointer}
 .witems li.ts.done span{text-decoration:line-through;opacity:.6}
 .witems li.altre{opacity:.75;font-weight:700}
-.witems li.altre::before{display:none}
 .wempty{margin:24px auto;max-width:420px;text-align:center;color:var(--muted)}
 
 /* Fold aperto e tablet: 7 colonne strette, testi un po' piu' piccoli */
@@ -1843,7 +1846,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
     for (var mm = wRng.s * 60; mm <= wRng.e * 60; mm += 60) {
       var lb = el("span", "hlabel"); lb.style.top = y(mm) + "px"; lb.textContent = fmt(mm); gut.append(lb);
     }
-    wBody.replaceChildren(gut);
+    wBody.replaceChildren(gut); var piene = []; wboard.style.setProperty("--wtesta", wHead.offsetHeight + "px");
 
     days.forEach(function(d){
       var col = el("div", "col" + (d.oggi ? " is-today" : "")); col.dataset.k = d.k;
@@ -1861,17 +1864,14 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
         if (posa) b.dataset.g = x.gws;
         var top = el("div", "wtop"), tt = el("span", "t-title"); tt.textContent = x.nome; top.append(tt);
         var cose = x.eventi.length + x.task.length;
-        /* quante righe ci stanno: titolo in alto, poi una riga ogni 16px */
-        var posto = Math.floor((h - 20 - (dur >= 60 ? 13 : 0)) / 16);
-        if (cose && posto < 1) { var c = el("span", "t-check"); c.textContent = cose; top.append(c); }
         if (posa) {
           var piu = el("button", "wpiu"); piu.type = "button"; piu.textContent = "+";
           piu.setAttribute("aria-label", "Aggiungi una task a " + x.nome + ", " + DAYS[d.wd] + " " + d.num);
           top.append(piu);
         }
-        b.append(top);
-        if (dur >= 60) { var tm = el("span", "t-time"); tm.textContent = fmt(x.da) + "–" + fmt(x.a); b.append(tm); }
-        if (cose && posto >= 1) {
+        var dt = el("div", "wdt"); b.append(dt); dt.append(top);
+        if (dur >= 60) { var tm = el("span", "t-time"); tm.textContent = fmt(x.da) + "–" + fmt(x.a); dt.append(tm); }
+        if (cose) {
           var ul = el("ul", "witems"), righe = [];
           x.eventi.forEach(function(v){ righe.push(wItem("ev", v.ora.slice(0, 5) + " " + v.t, v.ora + " " + v.t)); });
           x.task.forEach(function(t){
@@ -1879,13 +1879,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
             li.dataset.id = t.id; li.setAttribute("role", "button"); li.tabIndex = 0;
             righe.push(li);
           });
-          if (righe.length > posto) {
-            var resto = righe.length - (posto - 1);
-            righe = righe.slice(0, posto - 1);
-            righe.push(wItem("altre", "+" + resto + " altre"));
-          }
-          righe.forEach(function(r){ ul.append(r); });
-          b.append(ul);
+          dt.append(ul); piene.push([b, ul, righe, top, dt]);
         }
         b.setAttribute("aria-label", x.nome + ", " + DAYS[d.wd] + " " + fmt(x.da) + "–" + fmt(x.a) + (x.task.length ? ", " + x.task.length + " task" : ""));
         col.append(b);
@@ -1901,6 +1895,14 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
         if (nm2 >= wRng.s * 60 && nm2 <= wRng.e * 60) { var nl = el("div", "nowline"); nl.style.top = y(nm2) + "px"; col.append(nl); }
       }
       wBody.append(col);
+    });
+    /* quante righe ci stanno si misura: le altre diventano «+2», e se non ne entra nessuna resta il numero accanto al nome */
+    piene.forEach(function(p){
+      for (var n = p[2].length; n >= 0; n--) {
+        p[1].replaceChildren.apply(p[1], p[2].slice(0, n)); if (n < p[2].length) p[1].append(wItem("altre", "+" + (p[2].length - n)));
+        if (n && p[4].offsetHeight + 7 <= p[0].clientHeight) return;
+      }
+      p[1].remove(); var c = el("span", "t-check"); c.textContent = p[2].length; p[3].insertBefore(c, p[3].children[1] || null);
     });
   }
 
@@ -1921,6 +1923,7 @@ body.date .dsum{display:none}body.date .dayhead{align-items:center;min-height:32
   wBody.addEventListener("keydown", function(e){
     if ((e.key === "Enter" || e.key === " ") && e.target.matches("li.ts")) { e.preventDefault(); P.apriTask(e.target.dataset.id); }
   });
+  if (SOLO) { var ridis = 0; window.addEventListener("resize", function(){ cancelAnimationFrame(ridis); ridis = requestAnimationFrame(renderWeek); }); }      /* le righe si rimisurano */
   /* l'app avvisa quando una task cambia: la settimana si ridisegna */
   if (SOLO && P.ascolta) {
     var ascolto = function(){ renderWeek(); };

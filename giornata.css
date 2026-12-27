@@ -408,6 +408,13 @@ textarea.rap,textarea.estx{display:block;width:100%;box-sizing:border-box;field-
 .chv{min-height:44px}.imp.chv>span{flex:0 0 92px;font-size:14px}.chv .campo{flex:1;min-width:0;width:auto;height:32px;min-height:0;margin:0;padding:0 9px;font-size:13px}.chv .pb{min-height:32px;font-size:12.5px;flex:0 0 auto}.chv .pb[hidden]{display:none}
 .chvt em{float:right;font-style:normal;font-size:12px;color:var(--muted)}
 .gwko{display:block;width:100%;padding:7px 12px;font-size:13px;font-weight:600;text-align:left;color:var(--red,#ff6b6b);border-bottom:1px solid var(--line)}.gwko[hidden]{display:none}
+/* Routine fissa: le task dentro il blocco. Nome e scritte restano in vista finche' il blocco e' sullo schermo, e stanno sopra la riga
+   dell'ora, col fondo del blocco: cosi' la riga non le barra mai, nemmeno scorrendo */
+.fissa .list.cal{isolation:isolate}.fissa .blk{overflow:clip;--fb:var(--kb)}.fissa .blk.done{opacity:1;--fb:color-mix(in srgb,var(--kb) 50%,var(--bg));background:var(--fb);color:color-mix(in srgb,var(--kf) 60%,var(--fb))}
+.fissa .blk .row{position:sticky;top:var(--sutop,0px);z-index:5;background:var(--fb)}.fissa .blk .bcorpo{position:sticky;top:calc(var(--sutop,0px) + 28px);z-index:4;flex:0 0 auto;-webkit-mask-image:none;mask-image:none}.fissa .blk .bn[hidden],.fissa .bnota[hidden]{display:none}
+.btask{list-style:none;margin:1px 0 0;padding:0}.btask li{display:flex;align-items:baseline;gap:7px;width:fit-content;max-width:100%;padding-right:5px;font-size:13px;line-height:20px;color:color-mix(in srgb,var(--text) 92%,var(--fb));background:var(--fb)}.btask li:not(.piu)::before{content:"•";color:var(--kd)}.btask span{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btask b{font-size:11px;font-weight:500;color:color-mix(in srgb,var(--text) 70%,var(--fb))}.btask .fatta span{text-decoration:line-through}.btask .fatta,.btask .salt,.btask .piu,.blk.done .btask li{color:color-mix(in srgb,var(--text) 58%,var(--fb))}.btask.bassa{margin:0}.btask.bassa li{line-height:16px;font-size:12.5px}
+.btx{flex:0 1 auto;min-width:0;max-width:56%;font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fissa .lineal{top:0;transform:translateY(-100%)}.fissa .linea{z-index:6}      /* sopra la linea: non copre il + e l'orario del blocco che comincia li' */
 /* le versioni del giorno nella vista fissa, e la scritta breve */
 .avviso.amano{font-weight:500;color:var(--text-2);font-size:13px}
 .avvisa{position:fixed;left:50%;bottom:calc(var(--tab) + var(--cmh) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:9px;background:var(--text);color:var(--bg);font-size:13.5px;font-weight:600}
@@ -479,3 +486,5 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .btn.btn-via{color:var(--danger);border-color:var(--danger)}
 /* il collegamento alla Weekly Review, la domenica nella sessione 2 */
 .revi .x{font:inherit;color:var(--text-2);text-align:left;background:none;border:0;padding:0;min-height:30px;cursor:pointer}
+/* Clienti: quelli in stand-by */
+.cli.fermo .sm{margin:0 10px 0 6px}.sbt{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.cli.fermo{min-height:44px}.cli.fermo .nomes{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}

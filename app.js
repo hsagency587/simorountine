@@ -2665,7 +2665,7 @@ function gestoFine(x, y) {
     else if (wTab === 'd') setTab('w');
     return;
   }
-  if (dx < 0) openMenu(true); else openW(true);
+  if (dx < 0) openMenu(true); else apriPagWk();
 }
 
 document.addEventListener('touchstart', ev => {
