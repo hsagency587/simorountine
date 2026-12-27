@@ -136,7 +136,7 @@ Azioni
         if (k && !canSchedule(k)) return fuori(nome, k);
         if (k && !cl && eReport(nome)) { const r = azReport(k, x.punto || null, ore); if (r) return r; }
         if (cl && ctx.piani && ctx.piani.has(cl.id)) { const a = { txt: cl.nome + ': ' + maiu(nome) + (x.importanza ? ' · importanza ' + x.importanza : '') }, crea = p => cosaCl(cl.id, maiu(nome), { rank: x.importanza, desc: taglia(x.testo, 2000), ore: p && ore, k: p ? k : null, gws: p ? p.gws : null }); if (k) return dove(a, crea); a.txt += ' → nella pool'; a.fai = () => crea(null); return a; }
-        const crea = p => { if (giaC(nome, k, p, cl && cl.id)) return; const id = newId(); if (ore && p) PV.orari[id] = ore; tstore.tasks.push({ id: id, nome: maiu(nome), desc: taglia(x.testo, 2000), rank: x.importanza || 'B', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
+        const crea = p => { if (giaC(nome, k, p, cl && cl.id)) return; const id = newId(); if (ore && p) PV.orari[id] = ore; tstore.tasks.push({ id: id, nome: maiu(nome), desc: taglia(x.testo, 2000), rank: x.importanza || 'A', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
         if (k && !t && ore) { const s = sessAlle(k, ore); if (s) return una(Object.assign({}, x, { punto: s.id }), ctx); }   /* ha detto solo l'ora: la sessione e' quella */
         const a = { txt: 'Task: ' + maiu(nome) + (x.importanza ? ' · importanza ' + x.importanza : '') + (cl ? ' · ' + cl.nome : '') + (ore && k ? ' · ' + oraT(ore) : '') }; if (k) return dove(a, crea);
         a.txt += ' → nella pool, senza data'; a.fai = () => crea(null); return a;

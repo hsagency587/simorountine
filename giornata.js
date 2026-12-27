@@ -110,7 +110,7 @@ function mettiReport() {
     if (findTask(id)) continue;
     if (repVisti.has(id)) { (PV.rep = PV.rep || { v: 1 })[k] = 1; salvaPV(); continue; }
     const l = routineFor(k), t = l.find(x => x.id === 'golden' && lavoro(x)) || l.find(lavoro); if (!t) continue;
-    tstore.tasks.unshift({ id: id, nome: REPORT, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: k + 'T00:00:00.000Z' }); repVisti.add(id); repNati.add(id);
+    tstore.tasks.unshift({ id: id, nome: REPORT, desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: k + 'T00:00:00.000Z' }); repVisti.add(id); repNati.add(id);
     const v = chiaveNota('golden', REPORT); if (dayChecks(k)[v]) { setCheck(k, id + '@' + t.gws, true); setCheck(k, v, false); }   /* la riga di prima, se era gia' spuntata */
   }
 }
@@ -1335,7 +1335,7 @@ function disSotto() {
   }
   if (puo) {
     const d = el('div', 'sr nuova'), n = el('input', 'sn'); n.placeholder = 'Nuova sotto-task'; n.maxLength = 200; n.setAttribute('aria-label', 'Nuova sotto-task');
-    const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
+    const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
   }
   c.appendChild(box); if (conRap(t) && k <= oggiK()) c.appendChild(resoconto(k, t));
@@ -1474,7 +1474,7 @@ function blocco(k, i, st, rad) {
   if (!allena(t) && !(lavoro(t) && !canSchedule(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
     /* in una sessione e' una task, una per ogni giorno scelto; altrove una riga della routine */
     const d = el('div', 'er agg'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Aggiungi in ' + n);
-    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); doppie = []; if (lavoro(t)) { for (const g of conPunto(k, t.id, v())) if (!giaC(x, g, puntoDi(g, t.id) || t)) tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'B', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); } else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); if (doppie.length) avvisa(doppie[0]); q.blur(); salvaEd(); const m = [...document.querySelectorAll((stb ? '.stb' : '#list') + ' .eb')].find(y => y._t.id === t.id), m1 = m && m.querySelector('.agg input'); if (m1) m1.focus(); };
+    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); doppie = []; if (lavoro(t)) { for (const g of conPunto(k, t.id, v())) if (!giaC(x, g, puntoDi(g, t.id) || t)) tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'A', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); } else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); if (doppie.length) avvisa(doppie[0]); q.blur(); salvaEd(); const m = [...document.querySelectorAll((stb ? '.stb' : '#list') + ' .eb')].find(y => y._t.id === t.id), m1 = m && m.querySelector('.agg input'); if (m1) m1.focus(); };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); d.appendChild(el('span', 'man')); d.appendChild(q); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); z.appendChild(d);
   }
   b.appendChild(z); return b;
@@ -1705,7 +1705,7 @@ function elencoCl(d, cl, v) {
     for (const x of l.slice(0, quante)) {
       const li = el('li', x.on ? 'si' : ''), tk = taskDi(x.cosa), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'); r.appendChild(el('i', null, x.on ? '✓' : '○')); r.appendChild(el('span', null, x.nome)); li.appendChild(r);   /* un tocco apre la stessa finestra della pagina Task */
       /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
-      if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'B', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
+      if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'A', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
       else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool'));
       /* A, B e C sempre li' accanto: si tocca quella giusta (Simone, 27 dicembre 2026) */
       if (tk && !x.on) { const g = el('span', 'abc'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Importanza di ' + x.nome); for (const q of RANKS) { const su = tk.rank === q, b = bt(su ? 'on' : '', '', () => { if (tk.rank === q) return; tk.rank = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', su); b.appendChild(su ? rango(q) : el('i', null, q)); g.appendChild(b); } li.appendChild(g); }
@@ -1775,7 +1775,7 @@ function cosaCl(cid, nome, o) {
   o = o || {}; const gia = tstore.tasks.find(y => !y.evento && y.cliente === cid && !fattaMenu(y) && norma(y.nome) === norma(nome)), id = gia ? gia.id : newId();
   if (gia && o.k && gia.giorno === o.k && gwsDi(gia.gws).includes(o.gws)) giaC(gia.nome, o.k, routineFor(o.k).find(t => t.gws === o.gws), cid);
   if (gia) { if (o.rank) gia.rank = o.rank; if (o.k) { togliSpunte(gia); gia.giorno = o.k; gia.gws = [o.gws]; } }
-  else tstore.tasks.push({ id: id, nome: nome, desc: o.desc || '', rank: o.rank || 'B', cliente: cid, giorno: o.k || null, gws: o.k ? [o.gws] : null, creata: new Date().toISOString() });
+  else tstore.tasks.push({ id: id, nome: nome, desc: o.desc || '', rank: o.rank || 'A', cliente: cid, giorno: o.k || null, gws: o.k ? [o.gws] : null, creata: new Date().toISOString() });
   if (o.k && o.ore) PV.orari[id] = o.ore; const p = apriPiano(cid); if (!p.cose.some(x => x.task === id)) p.cose.push({ id: newId(), t: nome, task: id });
 }
 /* la situazione della visibilita', in fondo a quella che c'e' gia' */
@@ -2022,7 +2022,7 @@ function azTask(nome, k, id, rank) {
   else a.txt += ' → nella pool, senza data';
   a.fai = () => { const p = k && puntoDi(k, a.scelte ? a.sel : id); if (giaC(nome, k, p, cl && cl.id)) return;
     const nid = newId(); if (ore) PV.orari[nid] = ore;
-    tstore.tasks.push({ id: nid, nome: nome, desc: '', rank: rank || 'B', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
+    tstore.tasks.push({ id: nid, nome: nome, desc: '', rank: rank || 'A', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
   return a;
 }
 const conOre = s => s.replace(/\b(\d{1,2}) e mezz[ao]\b/gi, '$1:30').replace(/\b(\d{1,2}) e un quarto\b/gi, '$1:15')
@@ -2371,7 +2371,7 @@ function azRapporto(testo, ctx, det) {
   /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
   const s = det ? '' : testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
   const nuovaFatta = (n, sc) => ({ nome: n, on: true, nuova: true, scambio: sc, scrivi: a => {
-    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'B', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
+    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
     tstore.tasks.push(x); setCheck(k, chiaveTask(x, t.gws), true);
   } });
   const pezzi = [], letti = conNo(s); let no = false, ma = false, segue = false, tutte = false, prec = '', dubbio = letti.dubbio;
@@ -2964,7 +2964,7 @@ const SENZA_S = a => a.sel == null && a.scelte && a.kk && /, in quale punto\?$/.
 function restaQui(ctx) { const p = ctx && ctx.tipo === 'programma' && puntoDi(ctx.k, ctx.id); return p && lavoro(p) ? { k: ctx.k, id: ctx.id } : null; }
 function azQui(R, t) {
   return t.replace(/,\s*(?=(?:con |di )?(?:importanza|priorit[aà])\s+[abc](?![a-zà-ú]))/gi, ' ').split(/\n+|;\s*|,\s+|[.!]\s+(?=[A-ZÀ-Ú])|\s+e poi\s+/).map(x => x.trim().replace(/[.,;]+$/, '').trim()).filter(Boolean).map(x => {
-    let rank = 'B', o = oreIn(x); x = x.replace(/[\s,]*(?:con |di )?(?:importanza|priorit[aà])\s+([abc])(?![a-zà-ú])/i, (_, q) => { rank = q.toUpperCase(); return ''; }).trim(); if (!x) return null;
+    let rank = 'A', o = oreIn(x); x = x.replace(/[\s,]*(?:con |di )?(?:importanza|priorit[aà])\s+([abc])(?![a-zà-ú])/i, (_, q) => { rank = q.toUpperCase(); return ''; }).trim(); if (!x) return null;
     const l = routineFor(R.k), i = l.findIndex(y => y.id === R.id), dentro = o && o.da >= l[i].da && o.da < fineTappa(l, i), nome = maiu((dentro ? x.replace(o.m, ' ') : x).replace(/\s+/g, ' ').trim() || x).slice(0, 200);
     return { txt: 'Task: ' + nome + ' → ' + nomeP(R.k, R.id), fai: () => { const p = puntoDi(R.k, R.id), id = newId(); if (giaC(nome, R.k, p)) return; if (dentro) PV.orari[id] = o.a > o.da ? { da: o.da, a: o.a } : { da: o.da }; tstore.tasks.push({ id: id, nome: nome, desc: '', rank: rank, cliente: null, giorno: R.k, gws: [p.gws], creata: new Date().toISOString() }); riapriSessione({ giorno: R.k, gws: [p.gws] }); } };
   }).filter(Boolean);
@@ -3255,7 +3255,7 @@ function rigaDubbio(a, g) {
   else for (const n of a.risposte || []) v.appendChild(bt('chip', n, () => { g.campo.metti('«' + (a.frase || a.txt) + '»: ' + n); g.scritto = g.campo.q.value; g.risponde = a; g.campo.manda(); }));
   /* non capita: va nella pool con le sue parole, ma solo se lo tocco */
   const dette = (a.torna || a.frase || '').trim(); if (a.ko && dette && !(a.risposte || []).length && (/^Non ho capito|: (?:che giorno|a che ora)\?$/.test(a.txt))) v.appendChild(bt('chip', 'Salva com\'è', () => {
-    via(); tstore.tasks.push({ id: newId(), nome: maiu(dette.replace(/\s*\n\s*/g, ' ')).slice(0, 200), desc: dette.length > 200 ? dette : '', rank: 'B', cliente: null, giorno: null, gws: null, creata: new Date().toISOString() }); salvaTutto(); chiudi(); }));
+    via(); tstore.tasks.push({ id: newId(), nome: maiu(dette.replace(/\s*\n\s*/g, ' ')).slice(0, 200), desc: dette.length > 200 ? dette : '', rank: 'A', cliente: null, giorno: null, gws: null, creata: new Date().toISOString() }); salvaTutto(); chiudi(); }));
   if (a.ko && !(a.risposte || []).length) v.appendChild(bt('chip', 'Rispondi', () => { g.risponde = a; g.campo.metti(a.frase ? a.frase + ' ' : ''); g.scritto = g.campo.q.value; g.campo.q.focus(); }));
   v.appendChild(bt('chip', 'Lascia', () => { via(); chiudi(); })); d.appendChild(v); return d;
 }

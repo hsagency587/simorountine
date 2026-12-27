@@ -4058,7 +4058,7 @@ function openEditor(id, preset) {
     return;
   }
   ed = x ? { id: x.id, rank: x.rank, cliente: x.cliente, giorno: x.giorno, gws: gwsDi(x.gws) }
-         : { id: null, rank: 'B', cliente: null,
+         : { id: null, rank: 'A', cliente: null,
              giorno: (preset && preset.giorno) || null,
              gws: preset && preset.gws != null ? [preset.gws] : [] };
   if (ed.giorno && !ed.gws.length) ed.gws = [primaSessione(ed.giorno)];
