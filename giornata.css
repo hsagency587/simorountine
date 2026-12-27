@@ -541,3 +541,5 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* Programma: quadretti alti quattro righe sul telefono, il numero delle task piccolo; nel giorno aperto il numero non c'e' */
 .gq .gc{font-size:10px;font-weight:600}.gr.on .gq .gc,.gap .nq{display:none}.gap .se .pr{padding-left:12px}
 @media(max-width:999px){.gri .gq{min-height:76px}.gq .gn,.gq small{-webkit-line-clamp:3}}
+/* editor della task: i giorni dopo dopodomani in una tendina */
+.pstog{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text-2);text-align:left}.pstog em{font-style:normal;color:var(--accent)}.pstog i{margin-left:auto;font-style:normal;color:var(--muted)}.psaltri[hidden]{display:none}

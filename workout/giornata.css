@@ -118,5 +118,7 @@
 #wlist .schnome{flex:1;min-width:0;font-size:17.5px;font-weight:600}#wlist .schgio{flex:0 0 auto;margin-left:10px;font-size:14px;font-weight:600;color:var(--muted)}#wlist .schriga:active{background:var(--surface)}
 #wlist .schgr .schape{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:inset 3px 0 0 var(--accent)}#wlist .schape .schcapo{background:none;cursor:pointer;min-height:52px;align-items:center}
 #wlist .schape:not(:has(.schcapo .val))>.recgiu.contimer{top:8px}
-/* quale MED: si sceglie dentro la tabella */
-#wlist .medq{border-top:1px solid var(--line)}#wlist .medv{display:flex;align-items:baseline;gap:10px;width:100%;min-height:44px;padding:9px 10px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;font-size:17px;color:var(--text);cursor:pointer}#wlist .medv:last-child{border-bottom:0}#wlist .medv small{flex:0 0 66px;font-size:14px;font-weight:700;color:var(--accent)}#wlist .medv.on span{font-weight:700;color:var(--accent)}#wlist .medv:active{background:var(--surface-2,rgba(128,140,155,.16))}
+/* quale MED: si sceglie dentro la tabella; intanto gli esercizi non si vedono */
+#wlist .mscelta>:not(.schcapo):not(.medq){display:none!important}
+#wlist .medq{padding:10px;border-top:1px solid var(--line)}#wlist .medq p{margin:0 0 9px;font-size:16px;font-weight:600;color:var(--text)}
+#wlist .medv{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin:0 0 8px;padding:9px 12px;border:1px solid var(--accent);border-radius:9px;background:none;text-align:left;font:inherit;font-size:17.5px;font-weight:600;color:var(--text);cursor:pointer}#wlist .medv:last-child{margin:0}#wlist .medv small{flex:0 0 62px;font-size:14px;font-weight:700;color:var(--accent)}#wlist .medv:active{background:var(--surface-2,rgba(128,140,155,.16))}
