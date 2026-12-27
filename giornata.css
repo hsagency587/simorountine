@@ -536,10 +536,15 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* Task: il + in una bolla sopra «Clients» e «My bus.», che sono un po' piu' grosse */
 .drawer>.switches{padding:3px;border-radius:20px}.drawer>.switches .switch{height:34px;padding:0 14px;border-radius:17px;font-size:14px}.solo-ic svg{width:19px;height:19px}
 #drawer #nuova{--giu:max(8px,calc(100vh - 960px));position:absolute;right:8px;bottom:calc(var(--giu) + 50px);z-index:3;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface-2);color:var(--accent);font-size:24px;font-weight:500;line-height:1}#drawer #nuova:active{filter:brightness(.92)}
-@media(max-width:999px){#drawer #nuova{--giu:8px}body:has(#drawer.open) .undo{margin-bottom:102px}}
+@media(max-width:999px){#drawer #nuova{--giu:8px}body:has(#drawer.open) .undo{left:8px;right:auto;max-width:calc(100vw - 72px);margin-bottom:56px}}
 #drawer .drawer-list{padding-bottom:106px}
 /* Programma: quadretti alti quattro righe sul telefono, il numero delle task piccolo; nel giorno aperto il numero non c'e' */
 .gq .gc{font-size:10px;font-weight:600}.gr.on .gq .gc,.gap .nq{display:none}.gap .se .pr{padding-left:12px}
 @media(max-width:999px){.gri .gq{min-height:76px}.gq .gn,.gq small{-webkit-line-clamp:3}}
 /* editor della task: i giorni dopo dopodomani in una tendina */
 .pstog{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text-2);text-align:left}.pstog em{font-style:normal;color:var(--accent)}.pstog i{margin-left:auto;font-style:normal;color:var(--muted)}.psaltri[hidden]{display:none}
+/* l'avviso: piccolo, una riga, subito sopra il campo */
+.undo{gap:4px;padding:1px 3px 1px 10px;border-radius:8px;font-size:12px;box-shadow:0 3px 10px rgb(0 0 0/.35)}.undo .undot.tocca{padding:0;white-space:nowrap;max-height:none;overflow:hidden}.undo .undob{min-height:30px;min-width:0;padding:4px 8px;font-size:12px}.undoa{margin:0}
+.avvisa{padding:6px 10px;border-radius:8px;font-size:12px}
+@media(max-width:999px){.undo,.avvisa{left:auto;right:10px;transform:none;max-width:calc(100vw - 20px);bottom:calc(var(--tab) + var(--cmin,var(--cmh)) + 4px + env(safe-area-inset-bottom))}}
+@media(min-width:1000px){body:has(#drawer.open)>.undo{margin-bottom:0}body:not(.settimana):not(.edi)>.undo,body:not(.settimana):not(.edi)>.avvisa{bottom:calc(max(0px,calc(100vh - 960px)) + var(--cmin,var(--cmh)) + 4px)}}

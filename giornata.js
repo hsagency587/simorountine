@@ -339,7 +339,8 @@ function modificaFisso(k, sid) {
    le task, gli altri blocchi niente. La Routine fissa si cambia solo dal tasto «Editor» */
 window.RoutineWeek.modifica = (k, sid) => { const t = routineFor(k).find(y => y.sid === sid); if (t && lavoro(t)) apriSotto(k, t.id); };
 /* una scritta breve in basso, senza bottoni */
-function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), 2600); }
+const AVVISO = 2000;      /* quanto resta un avviso, anche con Annulla (Simone, 27 dicembre 2026) */
+function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), AVVISO); }
 /* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
 const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
 /* la riga «Cambiata a mano» in cima alla checklist non c'e' piu': i cambi di un giorno si vedono e si tolgono da Programma, Settimana (Simone) */
@@ -3163,9 +3164,9 @@ function mostraGiro(g) {
 const contaCose = (n, g) => (n === 1 ? '1 cambio' : n + ' cambi') + (g.dubbi.length ? ', ' + (g.dubbi.length === 1 ? '1 cosa da chiarire' : g.dubbi.length + ' cose da chiarire') : '');
 function avvisoGiro(g, r) {
   mostraUndo([riassunto(g, r)].concat(g.doppie || []).join(' · '), () => annullaGiro(g)); const u = $('undo'), t = u.querySelector('.undot'); u.querySelector('.undob').textContent = 'Annulla'; t.classList.add('tocca'); t.onclick = () => { nascondiUndo(); apriGiro(g); };
-  clearTimeout(undoTimer); undoTimer = setTimeout(nascondiUndo, 10000); accendi(r);
+  accendi(r);
 }
-{ const _mu = mostraUndo; mostraUndo = (t, f) => { _mu(t, f); const x = $('undo').querySelector('.undot'); x.onclick = null; x.classList.remove('tocca'); }; }
+{ const _mu = mostraUndo; mostraUndo = (t, f) => { _mu(t, f); clearTimeout(undoTimer); undoTimer = setTimeout(nascondiUndo, AVVISO); const x = $('undo').querySelector('.undot'); x.onclick = null; x.classList.remove('tocca'); }; }
 function annullaGiro(g) { rimetti(g.f); if (g.scrittoLi != null) { mettiRap(g.c.k, g.c.id, g.scrittoLi); salvaPV(); return tutto(); } if (!cmQ.q.value.trim()) ritorna(g, 'Annullato. Il testo è qui.'); }
 /* le righe cambiate si illuminano nella giornata aperta */
 function accendi(r) {
@@ -3419,7 +3420,8 @@ async function correggi(g, c, st) {
   /* la tastiera aperta: via le schede in basso, il campo le sta attaccato */
   const misura = () => { if (largo !== innerWidth) { largo = innerWidth; alto = 0; } alto = Math.max(alto, innerHeight); const h = VV ? VV.height : innerHeight, z = VV && VV.scale > 1.01; document.body.classList.toggle('tasti', !topo.matches && !z && alto - h > 120); cmB.style.setProperty('--su', (VV && !z ? Math.max(0, Math.round(innerHeight - VV.offsetTop - VV.height)) : 0) + 'px'); };
   window.addEventListener('resize', misura); if (VV) for (const n of ['resize', 'scroll']) VV.addEventListener(n, misura); misura();
-  new ResizeObserver(() => document.body.style.setProperty('--cmh', cmB.offsetHeight + 'px')).observe(cmB);
+  /* --cmh: tutto il riquadro in basso; --cmin: solo la riga dove si scrive, li' sopra sta l'avviso */
+  const misCmp = () => { document.body.style.setProperty('--cmh', cmB.offsetHeight + 'px'); document.body.style.setProperty('--cmin', cmB.offsetHeight - cmQ.z.offsetTop + 'px'); }, ro = new ResizeObserver(misCmp); ro.observe(cmB); ro.observe(cmQ.z);
   /* sul PC si incolla senza cliccare: se non c'e' un altro campo attivo, il testo arriva qui */
   document.addEventListener('paste', e => {
     const a = document.activeElement; if (a && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; const t = e.clipboardData && e.clipboardData.getData('text'); if (!t || !t.trim()) return;
