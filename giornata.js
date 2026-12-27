@@ -192,6 +192,7 @@ const eAperto = (k, id) => (k + id in aperti ? aperti[k + id] : k === oggiK() &&
 /* spuntare a mano una sessione o una routine vuol dire «ho fatto tutto»: si barra tutto quello che ha dentro, senza resoconto.
    Togliendo la spunta torna com'era prima. Un appuntamento segnato saltato resta saltato */
 function spuntaPunto(k, t, on) {
+  if (lavoro(t)) return;      /* Golden Hour e G Work si segnano solo salvando il rapporto */
   const l = routineFor(k), i = l.findIndex(x => x.id === t.id); setCheck(k, t.id, on); if (i < 0 || allena(t) || !isEditable(k)) return;
   const d = PV.auto[k] = PV.auto[k] || {};
   if (on) {
@@ -202,9 +203,14 @@ function spuntaPunto(k, t, on) {
   salvaPV();
 }
 /* la stessa regola per la spunta dentro «Routine fissa» */
-$('sesFatto').addEventListener('click', e => { const t = sesId && puntoDi(viewKey, sesId); if (!t || !isEditable(viewKey)) return; e.stopImmediatePropagation(); spuntaPunto(viewKey, t, !dayChecks(viewKey)[t.id]); tutto(); }, true);
+$('sesFatto').addEventListener('click', e => { const t = sesId && puntoDi(viewKey, sesId); if (!t || !isEditable(viewKey)) return; e.stopImmediatePropagation(); if (lavoro(t)) { const d = $('sessione'); if (d && d.open) d.close(); return apriRapporto(viewKey, t); } spuntaPunto(viewKey, t, !dayChecks(viewKey)[t.id]); tutto(); }, true);
 function casella(k, t, ro) {
   const on = !!dayChecks(k)[t.id];
+  /* una sessione non ha la casella: ha l'icona del rapporto, che prende la spunta quando il rapporto e' salvato */
+  if (lavoro(t)) {
+    const r = bt('cas crap' + (on ? ' si' : ''), '', ev => { ev.stopPropagation(); apriRapporto(k, t); }, 're', 'Rapporto di ' + visto(k, t) + (on ? ', salvato' : '')); r.disabled = !!ro || k > oggiK() || !isEditable(k);
+    if (on) r.appendChild(el('i', null, '✓')); return r;
+  }
   const b = el('button', 'cas'); b.type = 'button';
   b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', visto(k, t));
   b.appendChild(el('i', null, '✓')); b.disabled = !!ro;
@@ -290,9 +296,8 @@ function rigaReview() {
 /* i tastini di un punto: si vedono sempre, senza aprirlo */
 function tastini(k, t) {
   const z = el('span', 'tks'), wn = workoutQui(k, t), n = nomeTappa(t);
-  if (lavoro(t)) {      /* solo Golden Hour e G-Work Session: la matita apre la finestra con le task, il foglio il resoconto */
+  if (lavoro(t)) {      /* solo Golden Hour e G-Work Session: la matita apre la finestra con le task */
     z.appendChild(bt('tk', '', () => apriSotto(k, t.id), 'pe', 'Modifica le task di ' + n));
-    if (k <= oggiK() && isEditable(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'rapporto', k: k, id: t.id }), 're', 'Scrivi il resoconto di ' + n));
     if (canSchedule(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + n));
   } else if (wn) z.appendChild(bt('tk', '', () => apriWorkout(wn), 'wo', 'Apri il workout ' + wn));
   return z;
@@ -1394,7 +1399,7 @@ function disSotto() {
     const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
   }
-  c.appendChild(box); if (conRap(t) && k <= oggiK()) c.appendChild(resoconto(k, t));
+  c.appendChild(box); if (conRap(t) && k <= oggiK()) c.appendChild(lavoro(t) ? bt('pb rapb', 'Rapporto' + ((PV.rapporti[k] || {})[t.id] ? ' ✓' : ''), () => { chiudiSotto(); apriRapporto(k, t); }, 're') : resoconto(k, t));
   postoSotto(); c.scrollTop = y0;
 }
 /* ---- l'editor a mano ----
@@ -2497,7 +2502,68 @@ function azSensazioni(testo, k, t) {
   const az = [{ txt: 'Salvo il resoconto di ' + visto(k, t), fai: () => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; r[t.id] = [r[t.id], testo.trim()].filter(Boolean).join('\n'); } },
     { txt: no ? 'Non fatto' : 'Fatto', fai: () => setCheck(k, t.id, !no) }]; az.diretto = true; return az;
 }
+/* ---- il rapporto di una sessione (Golden Hour, G Work): una pagina piccola, le parole restano quelle dette ---- */
+let rapSalva = false;
+{ const _sc = setCheck; setCheck = (k, id, on) => { if (!rapSalva && !/[@:]/.test(id)) { const t = puntoDi(k, id); if (t && lavoro(t)) return; } _sc(k, id, on); }; }      /* la spunta di una sessione la mette solo «Salva» */
+const BOZZE_R = 'gwork-bozze-rapporto', dlgRap = (() => { const d = el('dialog', 'chiusura rapp'); d.id = 'rapporto'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
+const bozzeR = () => { try { return JSON.parse(localStorage.getItem(BOZZE_R)) || {}; } catch (e) { return {}; } }, bozzaR = (q, v) => { const b = bozzeR(); if (v == null) delete b[q]; else b[q] = v; localStorage.setItem(BOZZE_R, JSON.stringify(b)); };
+/* senza Claude: «cancella la task X», «aggiungi X». Torna anche il testo senza quelle frasi, se no X sembrerebbe fatta */
+const TOGLI_R = /(?<![a-zà-ú])(?:cancell(?:a|are|o|iamo)|elimin(?:a|are|o|iamo)|togli(?:ere|amo)?|tolgo|rimuov(?:i|ere|o|iamo))(?:mi)?\s+(?:(?:la|il|le|i|gli|lo|una|un)\s+|l'|un')?(?:task\s+)?(?:(?:di|del|della|dei|delle|degli)\s+)?([^.;,\n]+)/gi;
+const METTI_R = /(?<![a-zà-ú])aggiung(?:i|ere|o|iamo)(?:mi|ne)?\s+(?:anche\s+)?(?:(?:la|il|le|i|gli|lo|una|un)\s+|l'|un')?(?:altra\s+|nuova\s+)?(?:task\s+)?(?:(?:chiamata|che\s+si\s+chiama)\s+)?([^.;,\n]+)/gi;
+function ordiniRap(v) {
+  const togli = [], metti = [], taglia = x => x.split(/\s+e\s+(?=(?:poi\s+)?(?:ho|aggiung|cancell|elimin|togli|rimuov)[a-zà-ú]*)/i)[0].replace(/^["«“]|["»”]$/g, '').trim();
+  const via = (R, l) => { for (let era = null, giri = 0; era !== v && giri < 9; giri++) { era = v; v = v.replace(R, (m, n) => { const a = taglia(n); if (!a) return m; l.push(a); return m.slice(m.indexOf(n) + n.indexOf(a) + a.length) || ' '; }); } }; via(TOGLI_R, togli); via(METTI_R, metti); return { togli: togli, metti: metti.map(n => ({ nome: n, fatta: false })), resto: v };
+}
+/* la task con quel nome che sta nella pool, se c'e' */
+const poolCon = n => tstore.tasks.find(x => !x.evento && !x.giorno && !fattaMenu(x) && norma(x.nome) === norma(n));
+function apriRapporto(k, t, detto) {
+  const id = t.id, i = routineFor(k).findIndex(x => x.id === id), q = k + '|' + id; if (i < 0 || k > oggiK() || !isEditable(k)) return;
+  const salvato = (PV.rapporti[k] || {})[id] || '', boz = bozzeR()[q], mano = new Map(), ferme = new Set(), box = el('div', 'chiusura-box'), x = el('textarea', 'rapx'), ul = el('ul', 'vaz rvoci rapl'), st = el('p', 'rapst'), z = el('div', 'chiusura-btn'); let det = null, giro = 0, timer = null, attesa = null;
+  x.value = [boz != null ? boz : salvato, detto].filter(Boolean).join('\n'); x.placeholder = 'Detta o scrivi cosa hai fatto'; x.setAttribute('aria-label', 'Rapporto di ' + nomeTappa(t));
+  const prime = previste(k, i).map(y => norma(y.nome)), posto = r => { const n = prime.indexOf(r.c); return n < 0 ? 999 : n; };      /* l'elenco non si muove mentre parlo */
+  /* come sara' la sessione dopo «Salva»: com'era, piu' quello che ho detto, e per ultimo quello che ho toccato a mano */
+  const righe = () => {
+    const v = x.value.trim(), nuovo = v && v !== salvato.trim(), D = det && det.t === v ? det : null, o = !nuovo ? { togli: [], metti: [], resto: v } : D ? { togli: D.togli, metti: D.metti, resto: v } : ordiniRap(v);
+    const l = !nuovo || D ? previste(k, i) : leggiRap(o.resto.trim() || ' ', { k: k, id: id }).filter(r => r.tg);
+    for (const r of l) { r.c = norma(r.nome); if (D && D.fatte.some(f => norma(f) === r.c)) r.on = true; }
+    for (const n of o.togli) { const a = norma(n), r = l.find(y => y.c === a) || migliore(l, y => y.nome, n); if (r && !r.ferma && !r.fissa && !r.ev) r.togli = true; }
+    for (const m of o.metti) { const c = norma(m.nome); if (!c) continue; const gia = l.find(y => y.c === c); if (gia) { gia.togli = false; if (m.fatta) gia.on = true; continue; } const p = poolCon(m.nome); l.push({ nome: p ? p.nome : maiu(m.nome.trim().slice(0, 200)), c: c, on: !!m.fatta, nuova: true, pool: p ? p.id : null }); }
+    for (const r of l) { if (mano.has(r.c)) { r.on = mano.get(r.c); if (r.on) r.togli = false; } if (ferme.has(r.c)) { r.togli = false; if (r.nuova) r.salta = true; } if (r.on) r.salt = false; if (r.togli) r.on = false; }
+    return l.filter(r => !r.salta).sort((a, b) => posto(a) - posto(b));
+  };
+  const dis = () => {
+    ul.textContent = ''; for (const r of righe()) {
+      const li = el('li', (r.on ? 'si' : '') + (r.togli ? ' via' : '')), b = bt('rv', '', () => { mano.set(r.c, !r.on); dis(); }); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', !!r.on); b.disabled = !!r.ferma; b.appendChild(el('i', null, '✓')); const s = el('span', null, r.nome); b.appendChild(s);
+      if (r.togli || r.nuova) s.appendChild(el('small', null, r.togli ? 'si cancella' : r.pool ? 'dalla pool' : 'nuova')); li.appendChild(b); if (r.togli || r.nuova) li.appendChild(bt('tk', r.togli ? '↺' : '×', () => { ferme.add(r.c); dis(); }, null, (r.togli ? 'Non cancellare ' : 'Non aggiungere ') + r.nome)); ul.appendChild(li);
+    }
+    if (!ul.childNodes.length) ul.appendChild(el('li', 'nt', 'Nessuna task in questa sessione')); ok.disabled = !!attesa || (!x.value.trim() && !salvato && !dayChecks(k)[id]);
+  };
+  /* Claude dice solo cosa ho fatto, cosa cancellare e cosa aggiungere: il testo non lo tocca */
+  let chiede = null; const claudeSi = () => window.VoceIA && VoceIA.capisce() && VoceIA.nominate;
+  const chiedi = () => { const v = x.value.trim(), g = giro; clearTimeout(timer); timer = null; st.textContent = 'Leggo quali task hai nominato…'; return (chiede = VoceIA.nominate(v, previste(k, i).map(y => y.nome), tstore.tasks.filter(y => !y.evento && !y.giorno && !fattaMenu(y)).slice(0, 120).map(y => y.nome)).catch(() => null).then(r => { if (g !== giro) return; chiede = null; st.textContent = ''; if (r && !r.ko) det = Object.assign({ t: v }, r); dis(); })); };
+  const ascolta = () => { giro++; chiede = null; clearTimeout(timer); timer = null; st.textContent = ''; if (x.value.trim() && x.value.trim() !== salvato.trim() && claudeSi()) timer = setTimeout(chiedi, 900); };
+  const scrivi = () => { for (const r of righe()) {
+    if (r.ferma) continue;
+    if (r.nuova) { let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: null, creata: new Date().toISOString() }; tstore.tasks.push(y); } y.giorno = k; y.gws = [t.gws]; delete y.fatta; prCache = {}; if (r.on) setCheck(k, chiaveTask(y, t.gws), true); continue; }
+    if (r.togli) { const e = childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c), y = e && e.task; if (y) { setCheck(k, e.id, false); const g = gwsDi(y.gws).filter(w => w !== t.gws); if (g.length) y.gws = g; else { tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } prCache = {}; continue; } }
+    const era = previste(k, i).find(y => norma(y.nome) === r.c); if (era && !!era.on === !!r.on) continue; r.scrivi(r); prCache = {};
+  } };
+  const ok = bt('btn btn-ok', 'Salva', async () => {
+    /* se Claude non ha ancora risposto lo aspetto poco: poi bastano le regole dell'app */
+    if (timer && claudeSi()) chiedi(); if (chiede) { attesa = true; ok.textContent = 'Salvo…'; dis(); await Promise.race([chiede, new Promise(r => setTimeout(r, 5000))]); giro++; attesa = null; ok.textContent = 'Salva'; if (!dlgRap.open) return; }
+    const f = foto(), v = x.value; rapSalva = true; try { scrivi(); mettiRap(k, id, v.trim() ? v : ''); setCheck(k, id, !!v.trim()); } finally { rapSalva = false; } if (PV.auto[k]) delete PV.auto[k][id];
+    bozzaR(q, null); salvaTutto(); dlgRap.close(); tutto(); annullabile(v.trim() ? 'Rapporto salvato' : 'Rapporto tolto', f);
+  });
+  x.addEventListener('input', () => { bozzaR(q, x.value); ascolta(); dis(); });
+  box.appendChild(el('h2', 'chiusura-tit', visto(k, t))); box.appendChild(el('p', 'chiusura-day', 'Rapporto' + (k === oggiK() ? '' : ' · ' + lungo(k)))); box.appendChild(x); box.appendChild(st); box.appendChild(ul); z.appendChild(bt('btn', 'Chiudi', () => dlgRap.close())); z.appendChild(ok); box.appendChild(z);
+  dlgRap.textContent = ''; dlgRap.appendChild(box); if (detto) bozzaR(q, x.value); dis(); if (!dlgRap.open) dlgRap.showModal(); x.focus(); x.setSelectionRange(x.value.length, x.value.length); ascolta();
+}
+/* un rapporto detto dal campo: si apre la sua pagina con quelle parole, e si salva da li' */
 function azRapporto(testo, ctx, det) {
+  const t = puntoDi(ctx.k, ctx.id); if (!t || !lavoro(t)) return leggiRap(testo, ctx, det);
+  return [{ txt: 'Rapporto di ' + nomeTappa(t) + ': controlla e premi Salva', fai: () => setTimeout(() => apriRapporto(ctx.k, t, testo)) }];
+}
+function leggiRap(testo, ctx, det) {
   const k = ctx.k, l = routineFor(k), i = l.findIndex(t => t.id === ctx.id), t = l[i], righe = previste(k, i), nuove = []; if (allena(t)) return azSensazioni(testo, k, t);
   const parla = (r, p) => lavoro(t) ? parlaDi(r, p) : righeDette(righe, p).indexOf(r) >= 0;
   /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
@@ -2523,7 +2589,7 @@ function azRapporto(testo, ctx, det) {
     for (const q of p.split(/\s+e\s+(?:poi\s+)?|\s+poi\s+/i)) {
       if (note.some(n => simile(n, q) >= .5 || simile(q, n) >= .5)) { segue = true; continue; }
       const n = nomeNuovo(q, segue || ma); if (HOFATTO.test(q.trim())) segue = true;
-      if (n && !nuove.some(x => simile(x.nome, n) >= .8)) nuove.push(nuovaFatta(n, ma));
+      if (n && !lavoro(t) && !nuove.some(x => simile(x.nome, n) >= .8)) nuove.push(nuovaFatta(n, ma));      /* in una sessione il rapporto non crea task */
     }
     ma = false;
   } }
@@ -2776,7 +2842,7 @@ const FAI = {
   pool: id => { const x = findTask(id); if (!x) return; togliSpunte(x); x.giorno = null; x.gws = null; delete x.fatta; delete PV.orari[id]; delete PV.ordine[id]; },
   /* la spunta di una task: con la data nella sua sessione, nella pool sulla task */
   task: (id, on) => { const y = findTask(id); if (!y) return; if (!y.giorno) { if (on) y.fatta = new Date().toISOString(); else delete y.fatta; return; } riconta(y.giorno, (ch, q) => lavoro(q) && gwsDi(y.gws).includes(q.gws), () => { for (const g of gwsDi(y.gws)) setCheck(y.giorno, chiaveTask(y, g), on); }); },
-  punto: (k, id, on) => { const t = puntoDi(k, id); if (t) spuntaPunto(k, t, on); },
+  punto: (k, id, on) => { const t = puntoDi(k, id); if (t && lavoro(t)) setTimeout(() => apriRapporto(k, t)); else if (t) spuntaPunto(k, t, on); },
   riga: (k, id, r, on) => riconta(k, (ch, q) => q.id === id, () => setCheck(k, chiaveNota(id, r), on)),
   cliente: (id, o) => { const c = CLIENTI.find(y => y.id === id); if (!c) return; if (o.nome) c.nome = maiu(o.nome); if (o.attivo != null) mettiFermo(id, !o.attivo); tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); },
   scheda: (n, nome, v) => { const q = tstore.schede[n] = tstore.schede[n] || { es: [], rec: '' }, i = q.es.findIndex(r => norma(r[0]) === norma(nome)); if (v == null) { if (i >= 0) q.es.splice(i, 1); } else if (i >= 0) q.es[i][1] = v; else q.es.push([maiu(nome), v, [], '']); },
@@ -2792,10 +2858,10 @@ function azSpunta(q, on, ctx) {
   const g = giornoIn(q); if (g) q = q.replace(g.m, ' ').trim(); const o = oggiK(), k = g ? (g.k > o ? kPiu(g.k, -7) : g.k) : ctx.k && ctx.k <= o ? ctx.k : o, l = routineFor(k), c = dayChecks(k), coda = k === o ? '' : ', ' + quandoP(k); if (!isEditable(k)) return ko('Quel giorno è troppo lontano per cambiarlo');
   { const z = /^(?:la\s+)?(mattina|sera)$/i.exec(q.trim()); if (z && puntoDi(k, z[1].toLowerCase())) { const id = z[1].toLowerCase(); return { txt: (on ? 'Fatto: ' : 'Da rifare: ') + nomeP(k, id) + coda, fai: () => FAI.punto(k, id, on) }; } }
   const P = puntiIn(q, k).filter(p => puntoDi(k, p.id)), solo = P.length === 1 && !parole(q.slice(0, P[0].i) + ' ' + q.slice(P[0].f)).length, fr = t => (on ? 'Fatto: ' : 'Da rifare: ') + t + coda;
-  if (solo) { const id = P[0].id; return { txt: fr(nomeP(k, id)), fai: () => FAI.punto(k, id, on) }; }
+  if (solo) { const id = P[0].id; return { txt: lavoro(puntoDi(k, id)) ? 'Apro il rapporto di ' + nomeP(k, id) : fr(nomeP(k, id)), fai: () => FAI.punto(k, id, on) }; }
   const T = tstore.tasks.filter(x => !x.evento && (x.giorno === k || !x.giorno)), x = migliore(T.filter(y => y.giorno), y => y.nome, q) || migliore(T, y => y.nome, q); if (x) return { txt: fr(x.nome), fai: () => FAI.task(x.id, on) };
   const R = l.flatMap(t => inVista(k, t).map(r => [t.id, r])), r = migliore(R, y => y[1], q); if (r) return { txt: fr(r[1]), fai: () => FAI.riga(k, r[0], r[1], on) };
-  const u = migliore(l, t => nomeTappa(t), q); return u ? { txt: fr(nomeTappa(u)), fai: () => FAI.punto(k, u.id, on) } : ko('Non trovo cosa ' + (on ? 'spuntare' : 'riaprire') + ': «' + q + '»');
+  const u = migliore(l, t => nomeTappa(t), q); return u ? { txt: lavoro(u) ? 'Apro il rapporto di ' + nomeTappa(u) : fr(nomeTappa(u)), fai: () => FAI.punto(k, u.id, on) } : ko('Non trovo cosa ' + (on ? 'spuntare' : 'riaprire') + ': «' + q + '»');
 }
 function azApp(s, ctx) {
   const c = s.replace(VERBO, '').replace(/[.\s]+$/, ''), az = (txt, fai, o) => Object.assign({ txt: txt, fai: fai }, o); let m, x;
