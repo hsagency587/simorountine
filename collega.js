@@ -256,7 +256,8 @@
   }
 
   /* ---- le chiavi delle Impostazioni ---- */
-  const LS = { groq: 'gwork-groq-v1', anthropic: 'gwork-anthropic-v1', github: TOKEN_KEY, dati: CHIAVE_KEY };
+  try { localStorage.removeItem('gwork-groq-v1'); } catch (e) { /* niente */ }      /* la chiave di Groq non serve piu': via dal telefono (Simone, 27 dicembre 2026) */
+  const LS = { anthropic: 'gwork-anthropic-v1', github: TOKEN_KEY, dati: CHIAVE_KEY };
   window.chiaviVere = {
     leggi: id => { try { return localStorage.getItem(LS[id]) || ''; } catch (e) { return ''; } },
     scrivi: (id, v) => {

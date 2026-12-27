@@ -1053,7 +1053,7 @@ const PAGINE = {
     const t = el('div', 'tel'), w = el('div', 'wid'); w.id = 'widget-vivo'; t.appendChild(w); c.appendChild(t); disegnaWidget(w, true);
   }
 };
-/* le chiavi: Anthropic, GitHub e quella che cifra i dati. Groq non serve piu': la riga si vede solo se la chiave c'e', per toglierla. Nella prova stanno a parte, e serve solo quella di Anthropic: senza, dalla prova non esce niente */
+/* le chiavi: Anthropic, GitHub e quella che cifra i dati. Nella prova stanno a parte, e serve solo quella di Anthropic: senza, dalla prova non esce niente */
 const CHIAVI_KEY = 'prova-chiavi';
 /* cancella i giorni prima di oggi: spunte, resoconti, pareri, esiti, task fatte e saltate. Oggi, la routine, le task da fare, le
    storie e i clienti restano. PV.sts resta: dice al widget quali spunte ha gia' passato, se no le rimetterebbe */
@@ -1094,9 +1094,8 @@ function chiediStorico() {
 function chiaviImp(c) {
   const leggi = () => { try { return JSON.parse(localStorage.getItem(CHIAVI_KEY)) || {}; } catch (e) { return {}; } };
   const V = window.chiaviVere, tit = el('p', 'grp chvt', 'Chiavi'); c.appendChild(tit); if (V) { const s = el('em', null, gwStato()); s.id = 'chvStato'; tit.appendChild(s); }
-  for (const [id, nome, ph] of [['groq', 'Groq, non serve più', 'gsk_…'], ['anthropic', 'Anthropic', 'sk-ant-…'], ['github', 'GitHub', 'github_pat_…'], ['dati', 'Crittografia', 'DATA_KEY']]) {
+  for (const [id, nome, ph] of [['anthropic', 'Anthropic', 'sk-ant-…'], ['github', 'GitHub', 'github_pat_…'], ['dati', 'Crittografia', 'DATA_KEY']]) {
     if (!V && id !== 'anthropic') continue;
-    if (id === 'groq' && !(V ? V.leggi(id) : leggi()[id])) continue;
     const r = el('div', 'imp chv'), q = el('input', 'campo'), b = bt('pb', 'Copia', async () => {
       try { await navigator.clipboard.writeText(q.value); b.textContent = 'Copiata'; } catch (e) { q.type = 'text'; q.focus(); q.select(); let si = false; try { si = document.execCommand('copy'); } catch (e2) { /* si copia a mano */ } b.textContent = si ? 'Copiata' : 'Copia a mano'; }
       setTimeout(() => { b.textContent = 'Copia'; q.type = 'password'; }, 2500);
