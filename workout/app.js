@@ -139,9 +139,9 @@ const GIORNI2 = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const MESI3   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SETTIMANA = [1, 2, 3, 4, 5, 6, 0];
 /* La pagina di chi si allena parla italiano; l'editor resta in inglese. */
-const GIORNI_IT  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const GIORNI_IT  = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 const GIORNI2_IT = ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'];
-const MESI3_IT   = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MESI3_IT   = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const ORDINALI_IT = ['1st', '2nd', '3rd', '4th'];      /* da lunedi' a domenica */
 
 /* Una riga di tabella: le celle in ordine, ognuna con le sue classi. */
@@ -283,7 +283,7 @@ function disegnaW() {
       const testo = el('p', 'prossima-testo', quando + ' comincia ');
       testo.appendChild(el('b', null, pross.nome || 'la preparazione'));
       b.appendChild(testo);
-      const ap = el('button', 'prossima-btn', 'Preview');
+      const ap = el('button', 'prossima-btn', 'Anteprima');
       ap.type = 'button';
       ap.dataset.anteprima = pross.id;
       b.appendChild(ap);
@@ -450,7 +450,7 @@ function righeScheda(tab, sc, src, nome) {
   if (sc.rec) {
     const r = el('div', 'tabr recgiu');
     const c = el('div', 'tabc');
-    c.appendChild(el('span', 'receti', 'Recovery'));
+    c.appendChild(el('span', 'receti', 'Recupero'));
     c.appendChild(el('span', 'recval', sc.rec));
     /* un recupero scritto come tempo ha il tasto del suo timer, a sinistra
        nella stessa casella: niente descrizione, parte subito */
@@ -460,7 +460,7 @@ function righeScheda(tab, sc, src, nome) {
       b.type = 'button';
       b.dataset.recup = JSON.stringify([src, nome]);
       b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="14" r="8"/><path d="M12 14V10M9 2h6M12 2v4M19 7l1.5-1.5"/></svg>';
-      b.appendChild(el('span', null, 'Recovery'));
+      b.appendChild(el('span', null, 'Recupero'));
       c.prepend(b);
       /* il tasto dice gia' Recupero: a destra resta solo il tempo */
       c.querySelector('.receti').remove();
@@ -837,7 +837,7 @@ function apriDesc(src, nome, i) {
 let tSoloTimer = false;
 function avviaRecupero(src, nome) {
   const sc = schedeDi(src)[nome];
-  const pr = sc && sc.rec && pianoTempi('Recovery', sc.rec);
+  const pr = sc && sc.rec && pianoTempi('', sc.rec);
   if (!pr) return;
   /* e' tutto recupero: il timer lo dice e lo colora cosi' */
   const piano = { sequenza: false, fase: i => { const f = pr.fase(i); return f && Object.assign({}, f, { pausa: true }); } };
@@ -890,7 +890,7 @@ let vLista = [], vIdx = 0;
 function paintVNav() {
   const n = vLista.length;
   $('vNav').hidden = n < 2;
-  $('vConta').textContent = (vIdx + 1) + ' of ' + n;
+  $('vConta').textContent = (vIdx + 1) + ' di ' + n;
   $('vPrima').disabled = vIdx <= 0;
   $('vDopo').disabled = vIdx >= n - 1;
 }
@@ -977,7 +977,7 @@ function pianoTimer(sc, r) {
     const passi = [];
     for (const x of nomi(via)) {
       const L = latiDi(tg && tg.tipo, x);
-      for (let q = 1; q <= L; q++) passi.push(x + (L > 1 ? ' · side ' + q + ' of ' + L : ''));
+      for (let q = 1; q <= L; q++) passi.push(x + (L > 1 ? ' · lato ' + q + ' di ' + L : ''));
     }
     const es = passi, n = es.length;
     if (!n) return null;
@@ -987,8 +987,8 @@ function pianoTimer(sc, r) {
       if (giri && giro >= giri) return null;
       const ultimo = giri && giro === giri - 1 && j === n - 1;
       if (pausa && ultimo) return null;
-      const dove = 'Round ' + (giro + 1) + (giri ? ' of ' + giri : '') + '  ·  ' + (j + 1) + ' of ' + n;
-      return pausa ? { pausa: true, sec: rec, nome: 'Next: ' + es[(j + 1) % n], info: dove }
+      const dove = 'Giro ' + (giro + 1) + (giri ? ' di ' + giri : '') + '  ·  ' + (j + 1) + ' di ' + n;
+      return pausa ? { pausa: true, sec: rec, nome: 'Poi: ' + es[(j + 1) % n], info: dove }
                    : { sec: lav, nome: es[j], info: dove };
     } };
   }
@@ -999,7 +999,7 @@ function pianoTimer(sc, r) {
     es.forEach((x, j) => {
       const L = latiDi(tg.tipo, x);
       for (let lato = 1; lato <= L; lato++) {
-        for (let q = 0; q < (tg.tipo.a[j] || 1); q++) turno.push(x + (L > 1 ? ' · side ' + lato + ' of ' + L : ''));
+        for (let q = 0; q < (tg.tipo.a[j] || 1); q++) turno.push(x + (L > 1 ? ' · lato ' + lato + ' di ' + L : ''));
       }
     });
     if (!turno.length) return null;
@@ -1055,8 +1055,8 @@ function pianoTempi(nome, q) {
   if (!t || !t.length) return null;
   const fasi = [], n = t.length;
   t.forEach((x, j) => {
-    if (j) fasi.push({ pausa: true, sec: T_PAUSA_PIU, nome: nome, info: 'Next: ' + (x.eti || (j + 1) + ' of ' + n) });
-    fasi.push({ sec: x.sec, nome: nome + (x.eti ? ' · ' + x.eti : ''), info: n > 1 ? (j + 1) + ' of ' + n : '' });
+    if (j) fasi.push({ pausa: true, sec: T_PAUSA_PIU, nome: nome, info: 'Poi: ' + (x.eti || (j + 1) + ' di ' + n) });
+    fasi.push({ sec: x.sec, nome: [nome, x.eti].filter(Boolean).join(' · '), info: n > 1 ? (j + 1) + ' di ' + n : '' });
   });
   return { sequenza: false, fase: i => fasi[i] || null };
 }
@@ -1220,7 +1220,7 @@ $('tmrStop').addEventListener('click', () => {
   const b = $('tmrStop');
   if (!tmr.f || tmr.f.fine || b.dataset.sicuro) { tmrFerma(); return; }
   b.dataset.sicuro = '1';
-  b.textContent = 'Really stop?';
+  b.textContent = 'Sicuro?';
   b.classList.add('sicuro');
   setTimeout(() => { if (b.dataset.sicuro && !$('tmr').hidden) tmrStopBtn('Ferma', true); }, 4000);
 });
