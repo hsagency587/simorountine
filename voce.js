@@ -41,7 +41,7 @@ Le parole dell'app
 - La pool è l'elenco delle task senza giorno.
 
 Azioni
-- task_nuova: nome = le sue parole, copiate come le ha dette, senza riformularle, accorciarle o correggerle; togli solo il giorno, il punto e l'importanza. Mettila dove ha detto, senza fare domande. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "": la sceglie l'app, non usare "domanda". Una sessione detta una volta, anche al plurale («queste vanno nelle Golden Hour»), vale per tutte le task della frase, ognuna nel suo giorno. Il giorno detto vale per tutte le task finché non ne nomina un altro: non mettere mai una task in un giorno che non ha detto. «Un altro», «ancora un» è una task in più: non chiedere se è la stessa. importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
+- task_nuova: nome = le sue parole, copiate come le ha dette, senza riformularle, accorciarle o correggerle; togli solo il giorno, il punto e l'importanza. Mettila dove ha detto, senza fare domande. «Routine temporanea», «modifica temporanea» e simili dicono solo che il cambio vale per quel giorno: non sono mai task. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "": la sceglie l'app, non usare "domanda". Una sessione detta una volta, anche al plurale («queste vanno nelle Golden Hour»), vale per tutte le task della frase, ognuna nel suo giorno. Il giorno detto vale per tutte le task finché non ne nomina un altro: non mettere mai una task in un giorno che non ha detto. «Un altro», «ancora un» è una task in più: non chiedere se è la stessa. importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
 - task_cambia: id della task e solo i campi che cambiano fra nome, importanza, cliente, da, a, testo (la descrizione).
 - task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta e task_togli: id.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
@@ -130,7 +130,10 @@ Azioni
     const cl = CLIENTI.find(c => c.id === (x.cliente || (ctx.solo && x.tipo === 'task_nuova' ? ctx.id : ''))) || null;
     switch (x.tipo) {
       case 'task_nuova': {
-        if (!nome) return ko('Task senza nome'); if (k && !canSchedule(k)) return fuori(nome, k);
+        if (!nome) return ko('Task senza nome');
+        /* un orario che non sta tutto dentro una sessione: non e' una task di quella sessione, e' un blocco suo che prende quel posto */
+        if (k && vicino && ore && ore.a > ore.da && canSchedule(k)) { const l = routineFor(k); if (!l.some((y, j) => lavoro(y) && y.da <= ore.da && ore.a <= fineTappa(l, j))) return una(Object.assign({}, x, { tipo: 'punto_nuovo', punto: '', vale: '' }), ctx); }
+        if (k && !canSchedule(k)) return fuori(nome, k);
         if (k && !cl && eReport(nome)) { const r = azReport(k, x.punto || null, ore); if (r) return r; }
         if (cl && ctx.piani && ctx.piani.has(cl.id)) { const a = { txt: cl.nome + ': ' + maiu(nome) + (x.importanza ? ' · importanza ' + x.importanza : '') }, crea = p => cosaCl(cl.id, maiu(nome), { rank: x.importanza, desc: taglia(x.testo, 2000), ore: p && ore, k: p ? k : null, gws: p ? p.gws : null }); if (k) return dove(a, crea); a.txt += ' → nella pool'; a.fai = () => crea(null); return a; }
         const crea = p => { if (giaC(nome, k, p, cl && cl.id)) return; const id = newId(); if (ore && p) PV.orari[id] = ore; tstore.tasks.push({ id: id, nome: maiu(nome), desc: taglia(x.testo, 2000), rank: x.importanza || 'B', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
