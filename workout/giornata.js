@@ -33,7 +33,7 @@ window.vaiWorkout = function (nome, seServe) {
   paintOggi = function (box, pi, k, g, titolo) {
     if (!su || anteprima) return _paintOggi(box, pi, k, g, titolo);
     const nomi = workoutDelGiorno(pi, g), med = nomi.map((n, i) => (n ? su.medOggi(i) : '')), l = nomi.map((n, i) => med[i] || n), sc = Object.assign({}, pi.schede);
-    for (const m of med) if (m) sc[m] = { rec: '', es: m.split(' + ').map(x => [x, '', []]) };
+    for (const m of med) if (m && !sc[m]) sc[m] = { rec: '', es: m.split(' + ').map(x => [x, '', []]) };
     _paintOggi(box, Object.assign({}, pi, { schede: sc, workout: Object.assign({}, pi.workout, { [g]: l }) }), k, g, titolo);
     let da = 0;
     for (const t of box.querySelectorAll('.tab-oggi')) {
