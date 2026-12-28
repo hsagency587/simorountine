@@ -641,4 +641,6 @@ html[data-sf]:not([data-stile=gab]) :is(.prog-fill,.str i){background:var(--sf)}
 :root{--ical:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='3'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E")}
 /* dopo il +: Clients e My bus. stanno sopra l'elenco, in basso a destra, come nella pagina Task */
 .cms>.pbolle{position:absolute;right:8px;bottom:8px;z-index:2;margin:0;gap:0;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);overflow:hidden}.cms>.pbolle>*{border:0;border-radius:0}.cms>.pbolle>:not(.on){background:none}
+/* tenendo premuto se ne scelgono piu' d'una: il tasto sta in basso, accanto ai filtri */
+.cms .trow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.cms>.btn{position:absolute;left:8px;bottom:8px;z-index:2;margin:0;white-space:nowrap}.cms>.btn[hidden]{display:none}.cms.scelgo>.pbolle>*{max-width:92px}
 .cms .pesca-list{padding-bottom:50px}.cmsh{min-height:26px}
