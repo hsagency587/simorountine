@@ -8,7 +8,7 @@ body{--tab:54px;--cmp:47px;--cmh:47px;--nav:calc(var(--tab) + var(--cmp))}body.t
 #vgio{display:flex;align-items:center;min-width:0}
 .vgb{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap;max-width:112px;overflow:hidden;text-overflow:ellipsis;position:relative}
 .vgb.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
-.vgr{display:flex;align-items:center;gap:8px}.vgr .vgb{margin-left:auto}.gap .vgr{padding:6px 8px 0}
+.vgr{display:flex;align-items:center;gap:8px}.vgr .vgb{margin-left:auto}.gap .vgr{padding:6px 10px}.gap .vgr>*{height:28px;min-height:28px;margin:0;padding:0 10px;font-size:12px}
 @media(max-width:400px){.daybar:has(.vgb) .rel{display:none}.vgb{padding:0 7px}}
 .date{justify-content:flex-start;font-size:16px;white-space:nowrap}
 .pconta{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 6px}
@@ -147,7 +147,7 @@ body:has(#stbv) .cmp{z-index:51}
 /* il resoconto capito: caselle grandi, conto e barra col segno del 75% */
 .rtit{display:flex;align-items:baseline;gap:10px}.rtit h2{flex:1;min-width:0;margin:0}.rtit small{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted)}
 .rtit>b{font-size:17px;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}.rtit.preso>b{color:var(--accent)}
-.rvoci{max-height:56vh;margin:0 0 10px}.vaz.rvoci li{display:flex;align-items:center;padding:0;border-bottom:1px solid var(--line)}
+.rvoci{max-height:56vh;margin:0 0 10px}.vaz.rvoci li{display:flex;align-items:center;padding:0;border-bottom:1px solid var(--line)}.vaz.rvoci li.clin{padding:14px 0 5px}
 .rv{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 0;text-align:left;font-size:16.5px;line-height:1.25;color:var(--muted)}
 .rv i{flex:0 0 26px;height:26px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center;font:700 17px/1 system-ui;color:transparent}
 .rv span{flex:1;min-width:0;overflow-wrap:break-word}.rv em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--muted)}
@@ -517,12 +517,12 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .drawer>.switches .switch.on{background:var(--accent);color:var(--bg)}.drawer>.switches button.switch{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.solo-ic{display:flex}.solo-ic svg{width:17px;height:17px}
 .sale{animation:sale .16s ease-out}@keyframes sale{from{transform:translateY(12px);opacity:0}}@media(prefers-reduced-motion:reduce){.sale{animation:none}}
 .sale li{display:flex;align-items:center;justify-content:space-between;gap:14px}.sale li b{color:var(--accent);font-size:13px}.sale li.on{color:var(--accent);font-weight:700}.sale li.gen{color:var(--muted)}
-.percli .clin{display:flex;align-items:center;justify-content:space-between}.percli .clin b{min-width:0}.percli .clin .tk{width:36px;height:32px;margin:-6px 0}
+.percli .clin{display:flex;align-items:center;justify-content:space-between}.percli .clin b{min-width:0}html:not([data-stile=gab]) .percli .grpsub{padding-left:11px}.percli .clin .tk{width:36px;height:32px;margin:-6px 0}
 /* la storia collegata a un giorno */
 .stgr{display:flex;align-items:center}.stgn{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;min-height:36px;padding:7px 0;text-align:left;font-size:15px;color:var(--text)}.stgn small{font-size:12px;color:var(--accent);font-weight:600}.stgn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stgr .tk{width:36px;height:36px;color:var(--muted)}.stgp{min-height:34px;font-size:13px;color:var(--muted);text-align:left}.riq .stg{padding:0 12px 2px}.riq .stgr .tk{margin-right:-10px}
 .lunga ul{max-height:min(60vh,420px);overflow-y:auto}.lunga li{max-width:min(78vw,340px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}.lunga li[data-v=nuova]{color:var(--accent);font-weight:600}
 /* La settimana: punti nuovi, cancellare una task, cambi della Routine fissa */
-.pnome .nuo{margin-left:7px;font-size:11.5px;font-weight:600;color:var(--accent)}.gev.nuo b{color:var(--accent)}.bul li.tt .canc{flex:0 0 36px;width:36px;height:34px;margin:-4px -6px -4px 2px;font-size:17px;color:var(--muted)}
+.gev.nuo b{color:var(--accent)}.bul li.tt .canc{flex:0 0 36px;width:36px;height:34px;margin:-4px -6px -4px 2px;font-size:17px;color:var(--muted)}
 .cambi h3.cbase{display:flex;align-items:center;justify-content:space-between;margin-top:16px}.cbase button{min-height:32px;padding:0 2px 0 10px;font-size:12.5px;color:var(--muted)}
 /* la lettera si tocca: zona piu' larga, e A B C li' accanto */
 .rank{position:relative;cursor:pointer}.rank::after{content:"";position:absolute;inset:-11px -8px}.abc .rank::after,.abcd .rank::after{content:none}
@@ -584,10 +584,12 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .gq.gimp .gn{display:block;white-space:nowrap;overflow:visible;padding:0;letter-spacing:-.015em}
 @media(max-width:999px){.gq.gimp .gn{font-size:min(11px,2.75vw)}.gr.fitta .gq.gimp .gn{font-size:min(11px,2.6vw)}}
 /* Programma, giorno aperto e Domani: «Dalla pool» con aria intorno, le righe respirano */
-.se>.pr{min-height:54px;gap:0;padding:8px 10px 8px 14px;box-sizing:border-box}.se>.pr>.pnome{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.25}.se>.pr>.ptime{margin:0 12px 0 10px}.se>.pr>.tks{display:flex;align-items:center;gap:8px}.se .dpool{height:34px;min-height:34px;margin:0;padding:0 11px}.se>.pr .tk{flex:0 0 34px;width:34px;height:34px}
+.se>.pr{min-height:54px;gap:0;padding:8px 10px 8px 14px;box-sizing:border-box}.se>.pr>.nm{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap-reverse;align-items:center;align-content:center;column-gap:10px;margin-right:8px}.nm>.pnome{flex:1 1 auto;max-width:100%;line-height:1.25}.nm>.ptime{margin:0;line-height:1.25}.se>.pr>.tks{display:flex;align-items:center;gap:0}.se .dpool{height:34px;min-height:34px;margin:0;padding:0 10px}.se>.pr .tk{flex:0 0 34px;width:34px;height:34px}
 .se>.bul{padding:0 10px 10px 14px;margin:0}.se .bul li.tt .canc{margin:0;width:34px;flex-basis:34px}
-@media(max-width:379px){.se>.pr{padding-left:12px;padding-right:6px}.se>.pr>.ptime{margin:0 8px 0 6px}.se .dpool{padding:0 8px}.se>.pr>.tks{gap:6px}.se>.pr .tk{flex-basis:30px;width:30px}}
-.gap>.apri{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:0 14px;border-top:1px solid var(--line);text-align:left}
+@media(max-width:379px){.se>.pr{padding-left:12px;padding-right:6px}.se>.pr>.nm{margin-right:6px}.se .dpool{padding:0 9px}.se>.pr .tk{flex-basis:30px;width:30px}}
+/* nelle righe delle sessioni la × e' stretta, ma si tocca anche un po' a sinistra: lo spazio va al nome */
+@media(max-width:999px){.se>.pr>.nm:has(+.tk){margin-right:2px}.se>.pr>.tk{position:relative;flex-basis:24px;width:24px}.se>.pr>.tk::after{content:"";position:absolute;inset:-4px 0 -4px -12px}}
+
 /* «Ripristina» nell'editor a mano di un giorno */
 .ripb{display:flex;align-items:center;gap:9px;min-height:32px;margin:0 0 4px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--accent)}.ripb small{font-size:12px;font-weight:400;color:var(--muted)}.er .ripn{min-height:28px;padding:0 8px;margin:0 4px;font-size:12px}.edl .edp.tolto{display:flex;align-items:center;gap:8px;min-height:46px}.tolto .en{flex:1;min-width:0;line-height:1.3;height:auto;color:var(--muted);text-decoration:line-through}.tolto .sm{font-size:12px;color:var(--muted)}
 /* la matita in fondo anche nella Routine fissa, uguale a quella della checklist */
