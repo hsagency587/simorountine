@@ -201,11 +201,12 @@ tappaState = (t, c) => ({ total: 1, done: c[t.id] ? 1 : 0 });
 const _gruppi = groupEvents;
 groupEvents = k => _gruppi(k).map((l, i) => l.filter(e => e.fascia === i).map(e => Object.assign({}, e, { id: e.evId })));
 
-/* il punto di adesso: quello in corso, o il prossimo se si e' in un'ora libera */
-function adesso() {
+/* il punto di adesso e' solo quello in corso: fra un punto e l'altro non si evidenzia niente (Simone, 28 dicembre 2026). Col `poi`, in un'ora
+   libera, il prossimo: serve per portare la pagina al posto giusto e per il widget, che evidenzia ancora cosi' */
+function adesso(poi) {
   const k = oggiK(), l = routineFor(k), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
   let i = l.findIndex((t, j) => !t.linea && m >= t.da && m < fineTappa(l, j));
-  if (i < 0) i = l.findIndex(t => !t.linea && t.da > m);
+  if (i < 0 && poi) i = l.findIndex(t => !t.linea && t.da > m);
   return i < 0 ? null : l[i].id;
 }
 
@@ -650,7 +651,7 @@ openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, i
   if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
   aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
 paintAdesso = () => { if (fissa) { adessoGiorno(); if (vista === 'day') taskNeiBlocchi(); return; } const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
-vaiAdesso = () => { if (fissa) return _vai(); const n = $('list').querySelector('.ora-qui'); if (n) n.scrollIntoView({ block: 'center' }); };
+vaiAdesso = () => { if (fissa) return _vai(); const a = viewKey === oggiK() ? adesso(true) : null, r = a && rows.find(x => x.t.id === a); if (r) r.el.scrollIntoView({ block: 'center' }); };
 paintDate = () => {
   const n = fraQuanti(viewKey);
   $('dateMain').textContent = fGc.format(view);
@@ -2316,7 +2317,7 @@ function azPianoCl(t, ctx) {
   return out;
 }
 function disegnaWidget(w, primo) {
-  const y = w.scrollTop, k = oggiK(), l = routineFor(k), a = adesso(), c = dayChecks(k); w.textContent = '';
+  const y = w.scrollTop, k = oggiK(), l = routineFor(k), a = adesso(true), c = dayChecks(k); w.textContent = '';
   l.forEach((t, i) => {
     const q = t.id === a, b = el('div', (q ? 'qui' : '') + (c[t.id] ? ' fatto' : '')), r = el('div', 'wr');
     r.appendChild(casella(k, t)); const wn = el('span', 'wn', visto(k, t)), wo = el('span', 'ptime', q ? orario(l, i) : oraB(t.da)); r.appendChild(wn); (q ? wn : r).appendChild(wo); b.appendChild(r);
