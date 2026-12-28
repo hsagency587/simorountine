@@ -221,8 +221,9 @@ body.settimana #dateBtn{pointer-events:none}body.settimana #dateBtn>*{display:no
 .gt span{font-size:11.5px;color:var(--muted)}
 .gg{text-align:left;font-size:14px;color:var(--text-2)}.gg b{color:var(--text);text-transform:capitalize}
 .gq{min-height:38px;box-sizing:border-box;min-width:0;align-content:center;display:grid;place-items:center;border-radius:6px;border:1px solid var(--line);font-size:16px;font-weight:700;color:var(--muted)}
-.gq.p1,.gq.p2,.gq.p3{color:var(--text);border-color:var(--accent)}
-.gq.p1{background:color-mix(in srgb,var(--accent) 18%,var(--bg))}.gq.p2{background:color-mix(in srgb,var(--accent) 36%,var(--bg))}.gq.p3{background:color-mix(in srgb,var(--accent) 54%,var(--bg))}
+/* un colore solo, leggero, e il bordo acceso dove c'e' gia' una task: quante sono lo dice il numero (Simone, 28 dicembre 2026) */
+.gq.p1{color:var(--text);border-color:var(--accent)}
+.gq.p1{background:color-mix(in srgb,var(--accent) 11%,var(--bg))}
 .gq.manca{border-color:transparent}
 .gq .gh{display:block;padding:0;font-size:min(10.5px,2.6vw);font-weight:500;white-space:nowrap;letter-spacing:-.02em;overflow:visible;color:var(--muted)}.gr.fitta .gq .gh{padding:0;font-size:min(10px,2.4vw)}.gr.oggi .gg,.gr.oggi .gg b{color:var(--accent)}.gr.passato .gg b{color:var(--muted)}.gap>.gio.riq{margin:0;border:0;padding:4px 12px 0}.gr.on .gg{color:var(--text)}.gr.on .gg b{text-decoration:underline;text-underline-offset:4px}
 .gev{margin:0 0 4px 66px;font-size:13px;color:var(--text)}.gev b{color:var(--blu);font-variant-numeric:tabular-nums}
