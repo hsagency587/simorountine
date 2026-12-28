@@ -250,7 +250,7 @@ In testo metti la storia corretta, tutta. In titolo un titolo breve, da 2 a 6 pa
   /* il rapporto di una sessione: Claude ha lo stesso contesto e le stesse azioni del campo, piu' queste regole. Risponde con le cose fatte,
      quelle da cancellare e gli ordini; l'app li mostra riga per riga e li fa solo con «Salva». Il testo resta com'e'.
      I sei significati sono gli stessi di leggiOrdini in prova.js: se ne cambia uno, si cambia in tutti e due */
-  const CAMPI_R = Object.assign({}, CAMPI, { tipo: { type: 'string', enum: AZIONI.filter(x => x !== 'resoconto').concat('task_continua') }, dopo: S, libera: { type: 'boolean' } });
+  const CAMPI_R = Object.assign({}, CAMPI, { tipo: { type: 'string', enum: AZIONI.filter(x => x !== 'resoconto').concat('task_continua', 'task_via') }, dopo: S, libera: { type: 'boolean' } });
   const FORMA_R = { type: 'object', properties: { fatte: L, cancella: L, azioni: { type: 'array', items: { type: 'object', properties: CAMPI_R, required: Object.keys(CAMPI_R), additionalProperties: false } } }, required: ['fatte', 'cancella', 'azioni'], additionalProperties: false };
   const LETTORE = `
 
@@ -261,7 +261,8 @@ Conta il senso, non la parola esatta. Per ogni cosa nominata scegli uno di quest
 2. Prosegue («fatta a metà, la finisco…», «ho iniziato… la finirò…», «proseguo», «continuo», «aggiungila anche a»): task_continua con l'id di quella task, e il nome anche in fatte. È la stessa task che va avanti in un'altra sessione, non una nuova.
 3. Rimandata («rimando», «la sposto», «la faccio dopo», «non ce l'ho fatta, domani», «slitta», «mettila invece nella…»): task_sposta con l'id. Non va in fatte: si toglie da questa sessione e va là. «La finisco domani» dopo aver detto di averne fatto una parte è 2; senza averci fatto niente è 3.
 4. Non fatta («non l'ho fatta», «il resto no»): non metterla da nessuna parte.
-5. Tolta («togli», «non serve più», «lascia perdere», «annulla»): il nome in cancella se è nell'ELENCO, se no task_togli con l'id.
+5. Tolta («togli», «toglila», «levala», «togli da qui», «togli da questa sessione»): task_via con l'id. Esce da questa sessione, non si elimina: se non sta altrove torna nella pool. Se dice da quale altra sessione la toglie, giorno e punto di quella.
+   Eliminata solo se lo dice chiaro («cancella», «elimina», «annulla», «non serve più», «lascia perdere», «togli dalla pool»): il nome in cancella se è nell'ELENCO, se no task_togli con l'id. «Togli» senza «dalla pool» non elimina mai: nel dubbio usa task_via. «Togli X e mettila domani», «togli X da qui e portala nella 2° G work» sono il 3. «Togli la spunta» non è né l'uno né l'altro: task_riapri.
 6. Nuova («aggiungi una task», «nuova task», «crea», «devo», «domani devo»): task_nuova, anche se il nome somiglia a una che c'è: «controllare che il cambio dominio sia avvenuto» non è «Cambio dominio». Se nella pool c'è proprio quella task e non dice «nuova», usa task_sposta con il suo id.
 Dove va
 - giorno e punto (l'id della sessione). Una sessione detta senza giorno è di oggi. «1 G work», «prima Gwork session», «1° G Work» sono la stessa sessione. La Golden Hour non è una G Work: «la prima G Work» non è mai la Golden Hour.
@@ -269,7 +270,7 @@ Dove va
 - Se in 2 o 3 non dice dove, giorno e punto "": l'app usa la prossima sessione. In 6 senza dire dove: con «aggiungi» giorno e punto di "posto"; con «devo» giorno e punto "".
 - «Nella pool», «senza giorno»: task_pool.
 Attento all'italiano
-- Le negazioni: «non ho rimandato», «non aggiungerla» non sono ordini. Il passato racconta: «ho rimandato la call» detto di una cosa già successa non è un ordine; «ho rimandato il follow up a domani», se è nell'ELENCO, è 3.
+- Le negazioni: «non ho rimandato», «non aggiungerla», «non toglierla» non sono ordini. Il passato racconta: «ho rimandato la call» detto di una cosa già successa non è un ordine; «ho rimandato il follow up a domani», se è nell'ELENCO, è 3.
 - I pronomi («aggiungila», «la sposto», «mettile importanza B») parlano dell'ultima cosa nominata.
 - I ripensamenti («no anzi, mettila domani»): vale l'ultima cosa detta. Per la stessa task un ordine solo, l'ultimo.
 - La stessa cosa detta due volte («la finirò nella prima Gwork, quindi aggiungila alla 1 G work») è un ordine solo.
@@ -281,6 +282,7 @@ Esempi
 - «Ho iniziato il video, metà, la finisco nella prima G work» → fatte: il video; task_continua, giorno oggi, punto della prima G Work.
 - «Il follow up lo rimando a domani» → niente in fatte; task_sposta, giorno domani, punto "", libera true.
 - «Domani devo controllare che il cambio sia avvenuto, dopo che torno da Pavia» → task_nuova, giorno domani, dopo = il nome dell'impegno di Pavia.
+- «Togli il follow up» → task_via. «Togli il follow up dalla pool», «il follow up non serve più» → in cancella. «Togli il follow up e mettilo domani» → task_sposta.
 - «Aggiungi una nuova task video» → task_nuova, anche se il video c'è già. «Il video lo proseguo dopo» → task_continua.`;
   /* il contesto non porta l'ora, che cambia a ogni pausa: cosi' Anthropic lo tiene in memoria e costa meno */
   async function nominate(t, nomi, pool, info) {
