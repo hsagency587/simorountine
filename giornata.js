@@ -363,7 +363,7 @@ function modificaFisso(k, sid) {
    le task, gli altri blocchi niente. La Routine fissa si cambia solo dal tasto «Editor» */
 window.RoutineWeek.modifica = (k, sid) => { const t = routineFor(k).find(y => y.sid === sid); if (t && lavoro(t)) apriSotto(k, t.id); };
 /* una scritta breve in basso, senza bottoni */
-const AVVISO = 2000;      /* quanto resta un avviso, anche con Annulla (Simone, 27 dicembre 2026) */
+const AVVISO = 2000, ANNULLA = 4000;      /* quanto resta un avviso; con Annulla quattro secondi (Simone, 28 dicembre 2026) */
 function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), AVVISO); }
 /* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
 const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
@@ -3640,7 +3640,7 @@ function avvisoGiro(g, r) {
   mostraUndo([riassunto(g, r)].concat(g.doppie || []).join(' · '), () => annullaGiro(g)); const u = $('undo'), t = u.querySelector('.undot'); u.querySelector('.undob').textContent = 'Annulla'; t.classList.add('tocca'); t.onclick = () => { nascondiUndo(); apriGiro(g); };
   accendi(r);
 }
-{ const _mu = mostraUndo; mostraUndo = (t, f) => { _mu(t, f); clearTimeout(undoTimer); undoTimer = setTimeout(nascondiUndo, AVVISO); const x = $('undo').querySelector('.undot'); x.onclick = null; x.classList.remove('tocca'); }; }
+{ const _mu = mostraUndo; mostraUndo = (t, f) => { _mu(t, f); clearTimeout(undoTimer); undoTimer = setTimeout(nascondiUndo, f ? ANNULLA : AVVISO); const x = $('undo').querySelector('.undot'); x.onclick = null; x.classList.remove('tocca'); }; }
 function annullaGiro(g) { rimetti(g.f); if (g.scrittoLi != null) { mettiRap(g.c.k, g.c.id, g.scrittoLi); salvaPV(); return tutto(); } if (!cmQ.q.value.trim()) ritorna(g, 'Annullato. Il testo è qui.'); }
 /* le righe cambiate si illuminano nella giornata aperta */
 function accendi(r) {
