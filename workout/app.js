@@ -19,7 +19,7 @@ if (!P) { location.replace('../'); throw new Error('fuori dalla Routine'); }
 /* Dove vanno i video: il repository della Routine, su un branch tutto loro,
    cosi' un video non tocca mai il file delle task. Se il branch non c'e'
    ancora, il primo video lo crea. */
-const REPO        = 'hsagency587/simorountine';
+const REPO        = GW_IO.repo;
 const BRANCH      = 'video';
 const API         = 'https://api.github.com/repos/' + REPO;
 
@@ -1438,7 +1438,8 @@ async function caricaVideo(nome, avanza, dice) {
 /* Un video da GitHub al telefono. Torna il file, o null. */
 async function prendiVideo(nome) {
   try {
-    const r = await fetch(RAW_VIDEO + nome, { cache: 'no-store' });
+    let r = await fetch(RAW_VIDEO + nome, { cache: 'no-store' });
+    if (!r.ok && GW_IO.comune) r = await fetch('https://raw.githubusercontent.com/' + GW_IO.comune + '/video/video/' + nome);   /* Gabriele: la libreria in comune */
     if (!r.ok) return null;
     const u = await decifraByte(await r.arrayBuffer());
     const blob = new Blob([u], { type: tipoVideo(nome) });

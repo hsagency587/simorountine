@@ -24,7 +24,7 @@ const CHIAVE_KEY   = 'gwork-chiave-v1';
 const ARCHIVIO_KEY = 'gwork-taskfatte-v1';   /* task fatte uscite dalla finestra */
 const MANCATE_KEY  = 'gwork-taskmancate-v1'; /* task lasciate indietro, giorno per giorno */
 const TASK_BRANCH  = 'task';
-const TASK_API     = 'https://api.github.com/repos/hsagency587/simorountine/contents/tasks.json';
+const TASK_API     = 'https://api.github.com/repos/' + GW_IO.repo + '/contents/tasks.json';
 const RANKS        = ['A', 'B', 'C'];
 
 /* I clienti su cui possono stare le task. L'id e' quello che resta scritto
@@ -83,14 +83,14 @@ const RADICI = [
 /* Il calendario sta sul branch "dati" e non dentro il sito: si aggiorna con un
    commit, non ripubblicando Pages. La cache di raw dura cinque minuti, che e'
    la vera freschezza del file. */
-const CAL_URL = 'https://raw.githubusercontent.com/hsagency587/simorountine/dati/calendar.json';
+const CAL_URL = 'https://raw.githubusercontent.com/' + GW_IO.repo + '/dati/calendar.json';
 
 /* Il battito non lo scrive nessuno: si chiede a GitHub quando il ponte ha
    girato l'ultima volta. E' una lettura pubblica di metadati — niente commit,
    niente deploy, nessuno dei tetti in cui siamo gia' finiti. Sessanta letture
    l'ora per indirizzo: l'app ne fa una all'apertura e una ogni due minuti
    mentre resta aperta, quindi trenta scarse. */
-const RUNS_URL = 'https://api.github.com/repos/hsagency587/simorountine/actions/workflows/'
+const RUNS_URL = 'https://api.github.com/repos/' + GW_IO.repo + '/actions/workflows/'
                + 'calendar.yml/runs?per_page=5&exclude_pull_requests=true';
 const BEAT_MS  = 2 * 60 * 1000;
 

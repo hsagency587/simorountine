@@ -65,7 +65,7 @@
   function unisci(b, io, loro, testo) {
     if (ug(io, loro) || ug(loro, b)) return io; if (ug(io, b)) return loro;
     if (testo && !ogg(io) && !ogg(loro)) return io && loro ? insieme(b, io, loro) : io || loro;
-    if (ogg(io) && ogg(loro)) { const o = {}; for (const k of new Set(Object.keys(io).concat(Object.keys(loro)))) { const v = unisci(ogg(b) ? b[k] : undefined, io[k], loro[k], testo || TESTI.has(k)); if (v !== undefined) o[k] = v; } return o; }
+    if (ogg(io) && ogg(loro)) { const o = {}; for (const k of new Set(Object.keys(io).concat(Object.keys(loro)))) { const v = k === 'scambio' ? window.scambio ? window.scambio.recente(io[k], loro[k]) : io[k] : unisci(ogg(b) ? b[k] : undefined, io[k], loro[k], testo || TESTI.has(k)); if (v !== undefined) o[k] = v; } return o; }
     if (conId(io) && conId(loro) && io.length + loro.length) {
       const m = l => new Map((conId(l) ? l : []).map(x => [x.id, x])), B = m(b), I = m(io), L = m(loro), out = [];
       for (const id of new Set([...I.keys(), ...L.keys()])) { const v = unisci(B.get(id), I.get(id), L.get(id)); if (v !== undefined) out.push(v); }
@@ -187,7 +187,7 @@
       if (t !== widPrima || forza) { const x = await leggi('widget.json'); await scriviSicuro('widget.json', Object.assign({ v: 1, q: Date.now() }, w), x && x.sha); widPrima = t; forza = false; }
       fallito = false; salvatoAlle = fmtTime.format(new Date()); segna('');
     } catch (e) { fallito = true; guasto(e); }
-    finally { inCorso = false; if (ancora || (stato.dirty && !errore)) { ancora = false; programma(); } }
+    finally { inCorso = false; if (ancora || (stato.dirty && !errore)) { ancora = false; programma(); } segui(); }
   }
 
   /* ---- le spunte fatte sul widget ---- */
@@ -213,7 +213,7 @@
 
   /* ---- la prima volta: la settimana nuova prende il posto di quella di prima ---- */
   function primaVolta() {
-    const R = window.GW_ROUTINE; if (PV.mod.vera || !R) return;
+    const R = window.GW_ROUTINE; if (PV.mod.vera || !R || window.GW_OSPITE) return;      /* la settimana di partenza e' di chi ha fatto l'app: a chi la prende in prestito non si mette */
     try { localStorage.setItem('gwork-prima-della-checklist', JSON.stringify({ q: new Date().toISOString(), routine: tstore.routine, tasks: tstore.tasks, checks: checks })); } catch (e) { /* resta la copia nella storia del ramo task */ }
     const copia = x => JSON.parse(JSON.stringify(x)); tstore.routine.week = copia(R.week); PV.gioWC = copia(R.gioWC);
     /* i giorni prima di oggi avevano un'altra routine: non si contano con quella nuova */
@@ -222,6 +222,16 @@
     for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno >= oggiK() && x.gws != null) x.gws = [gwsDi(x.gws).some(g => g === 0 || g === 1 || g === 5) ? 0 : 1];
     Object.assign(PV.mod, { vera: 1, noMer: 1, nomiGW: 1 }); settimanaCambiata(); prCache = {}; touch(); salvaPV(); tutto(); vaiAdesso();
   }
+
+  /* quale app si usa lo dicono i dati (scambio.js): se l'ha cambiata l'altro apparecchio si riparte con quella, ma non mentre si scrive, si salva o ci si allena */
+  let aspetto = 0;
+  function segui() {
+    clearTimeout(aspetto); if (!window.scambio || !window.scambio.daCambiare(PV.mod.scambio)) return;
+    if (inCorso || tirando || stato.dirty || tstore.dirty || window.scambio.occupato()) { aspetto = setTimeout(segui, 1500); return; }
+    window.scambio.riparti(PV.mod.scambio);
+  }
+  /* quello che c'e' qui e' online, o almeno scritto nel telefono: senza, una ricarica lo perderebbe (memoria piena) */
+  window.gwAlSicuro = () => (!stato.dirty && !tstore.dirty) || [[TASKS_KEY, tstore], [PVK, PV], [CHECKS_KEY, checks], [ARCHIVIO_KEY, archivio], [MANCATE_KEY, mancate]].every(([k, v]) => { const x = localStorage.getItem(k); return x === JSON.stringify(v) || (!x && !Object.keys(v).length); });
 
   let partito = null;
   async function avvio() {
@@ -242,14 +252,16 @@
           if (!stato.dirty) { segnaSha(x.sha); segnaBase('g', d); } salvaStato(); PV.mod.vera = 1;
         }
         else primaVolta();
-        if (allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }
-        if (mettiProgramma()) tutto();
-        if (correggiRoll()) tutto();
-        if (mettiDieta()) tutto();
-        if (separaClienti()) tutto();
+        if (!window.GW_OSPITE) {      /* workout, dieta e clienti di Simone, messi una volta sola: nei dati di Gabriele non ci vanno */
+          if (allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }
+          if (mettiProgramma()) tutto();
+          if (correggiRoll()) tutto();
+          if (mettiDieta()) tutto();
+          if (separaClienti()) tutto();
+        }
         if (sessioniAgg()) { salvaPV(); tutto(); }
         if (!stato.dirty || (x && x.sha === stato.sha)) lette();      /* con cose da salvare le legge il salvataggio, che unisce le due */
-        pronto = true; segna(''); await spunteWidget(); programma();
+        pronto = true; segna(''); await spunteWidget(); programma(); segui();
       } catch (e) { guasto(e); }
       finally { partito = null; }
     })());
