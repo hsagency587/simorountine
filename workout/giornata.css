@@ -114,10 +114,17 @@
 #wlist .schlista{display:block;padding:0 10px}#wlist .schgr{margin:0 0 14px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 #wlist .schtipo{margin:0;padding:5px 11px;background:var(--surface-2,rgba(128,140,155,.16));font-size:14px;font-weight:700;color:var(--text-2)}
 #wlist .schriga{display:flex;align-items:center;width:100%;min-height:52px;padding:0 11px;border:0;border-top:1px solid var(--line);background:none;text-align:left;color:var(--text);cursor:pointer}
-#wlist .schriga::before,#wlist .schape .schcapo .tabc:first-child::before{content:"▾";flex:0 0 auto;display:inline-block;width:20px;font-size:14px;color:var(--muted)}#wlist .schriga::before{transform:rotate(-90deg);transform-origin:7px 50%}
+#wlist .schriga::before{content:"▾";flex:0 0 auto;display:inline-block;width:20px;font-size:14px;color:var(--muted);transform:rotate(-90deg);transform-origin:7px 50%}
 #wlist .schnome{flex:1;min-width:0;font-size:17.5px;font-weight:600}#wlist .schgio{flex:0 0 auto;margin-left:10px;font-size:14px;font-weight:600;color:var(--muted)}#wlist .schriga:active{background:var(--surface)}
-#wlist .schgr .schape{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:inset 3px 0 0 var(--accent)}#wlist .schape .schcapo{background:none;cursor:pointer;min-height:52px;align-items:center}
-#wlist .schape:not(:has(.schcapo .val))>.recgiu.contimer{top:8px}
+/* la settimana nella sua tendina: righe un po' piu' alte, perche' i nomi si toccano */
+#wlist .wkapre{cursor:pointer}#wlist .tab-w .tabc{padding-top:7px;padding-bottom:7px}#wlist .tab-w .tabr:first-child{border-top:0}#wlist .tab-w .wkapre:active,#wlist .schcapo .wkapre:active{background:var(--surface-2,rgba(128,140,155,.16))}#wlist .wkapre:focus-visible{outline-offset:-2px}
+/* un workout a schermo intero: la testata resta in cima, il recupero ha la sua riga subito sotto */
+body:has(.wkp){padding-bottom:0!important}#wlist:has(.wkp){padding-top:0}
+#wlist .wkp-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;margin:0 0 6px;padding:4px 6px 4px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+#wlist .wkp-top .schcapo{flex:1;min-width:0;display:flex;align-items:center;padding-right:0;background:none;border:0}#wlist .wkp-top .schcapo .tabc:first-child{flex:1;min-width:0;font-size:20px}#wlist .wkp-top .schcapo .val{flex:0 1 auto}
+.wkp-x{flex:0 0 auto;width:52px;height:50px;font-size:28px;line-height:1;color:var(--text-2)}.wkp-x:active{background:var(--surface-2)}
+#wlist .tab.wkp{display:flex;flex-direction:column;border:0;border-radius:0;margin-left:0;margin-right:0}
+#wlist .tab.wkp>:first-child{border-top:0}#wlist .tab.wkp.wkp.wkp.wkp>.recgiu{position:static;order:-1;border:0}#wlist .tab.wkp>.recgiu .tabc{padding-top:3px;padding-bottom:6px}
 /* quale MED: si sceglie dentro la tabella; intanto gli esercizi non si vedono */
 #wlist .mscelta>:not(.schcapo):not(.medq){display:none!important}
 #wlist .medq{padding:10px;border-top:1px solid var(--line)}#wlist .medq p{margin:0 0 9px;font-size:16px;font-weight:600;color:var(--text)}
