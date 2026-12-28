@@ -227,7 +227,7 @@ body.settimana #dateBtn{pointer-events:none}body.settimana #dateBtn>*{display:no
 .gq.manca{border-color:transparent}
 .gq .gh{display:block;padding:0;font-size:min(10.5px,2.6vw);font-weight:500;white-space:nowrap;letter-spacing:-.02em;overflow:visible;color:var(--muted)}.gr.fitta .gq .gh{padding:0;font-size:min(10px,2.4vw)}.gr.oggi .gg,.gr.oggi .gg b{color:var(--accent)}.gr.passato .gg b{color:var(--muted)}.gap>.gio.riq{margin:0;border:0;padding:4px 12px 0}.gr.on .gg{color:var(--text)}.gr.on .gg b{text-decoration:underline;text-underline-offset:4px}
 .gev{margin:0 0 4px 66px;font-size:13px;color:var(--text)}.gev b{color:var(--blu);font-variant-numeric:tabular-nums}
-.gap{margin:2px 0 10px;border:1px solid var(--line);border-radius:6px;overflow:hidden}.gap .sess{margin:0}.gap .se:last-of-type{border:0}
+.gap{margin:2px 0 10px;border:1px solid var(--line);border-radius:6px}.gap .sess{margin:0}.gap .se:last-of-type{border:0}
 /* review */
 .cale .cg b{text-transform:capitalize}
 .manc{display:flex;align-items:center;gap:8px;min-height:32px;border-bottom:1px solid var(--line);font-size:14.5px}.manc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.manc i{height:8px;border-radius:4px;background:var(--danger);opacity:.75}.manc b{font-size:12.5px;font-weight:600;color:var(--muted);min-width:48px;text-align:right}
@@ -587,8 +587,9 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .se>.pr{min-height:54px;gap:0;padding:8px 10px 8px 14px;box-sizing:border-box}.se>.pr>.nm{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap-reverse;align-items:center;align-content:center;column-gap:10px;margin-right:8px}.nm>.pnome{flex:1 1 auto;max-width:100%;line-height:1.25}.nm>.ptime{margin:0;line-height:1.25}.se>.pr>.tks{display:flex;align-items:center;gap:0}.se .dpool{height:34px;min-height:34px;margin:0;padding:0 10px}.se>.pr .tk{flex:0 0 34px;width:34px;height:34px}
 .se>.bul{padding:0 10px 10px 14px;margin:0}.se .bul li.tt .canc{margin:0;width:34px;flex-basis:34px}
 @media(max-width:379px){.se>.pr{padding-left:12px;padding-right:6px}.se>.pr>.nm{margin-right:6px}.se .dpool{padding:0 9px}.se>.pr .tk{flex-basis:30px;width:30px}}
-/* nelle righe delle sessioni la × e' stretta, ma si tocca anche un po' a sinistra: lo spazio va al nome */
-@media(max-width:999px){.se>.pr>.nm:has(+.tk){margin-right:2px}.se>.pr>.tk{position:relative;flex-basis:24px;width:24px}.se>.pr>.tk::after{content:"";position:absolute;inset:-4px 0 -4px -12px}}
+/* la × di una sessione aggiunta o cambiata: nel margine, all'altezza del nome. Si tocca anche sopra, sotto e, dove c'e' posto, piu' a sinistra; mai sul nome */
+.nm{position:relative}.toglis{position:absolute;left:-14px;bottom:0;width:14px;height:19px;padding:0;display:grid;place-items:center;font-size:16px;line-height:1;color:var(--text-2)}.toglis::after{content:"";position:absolute;inset:-17px 0 -5px 0}.gap .toglis::after{left:-8px}.toglis:hover{color:var(--text)}
+@media(max-width:379px){.toglis{left:-12px;width:12px}}
 
 /* «Ripristina» nell'editor a mano di un giorno */
 .ripb{display:flex;align-items:center;gap:9px;min-height:32px;margin:0 0 4px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--accent)}.ripb small{font-size:12px;font-weight:400;color:var(--muted)}.er .ripn{min-height:28px;padding:0 8px;margin:0 4px;font-size:12px}.edl .edp.tolto{display:flex;align-items:center;gap:8px;min-height:46px}.tolto .en{flex:1;min-width:0;line-height:1.3;height:auto;color:var(--muted);text-decoration:line-through}.tolto .sm{font-size:12px;color:var(--muted)}
