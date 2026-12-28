@@ -486,6 +486,12 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .redlines{position:relative}.redlines .rmat{position:absolute;top:0;right:0;width:40px;height:36px}
 .redlines.mod .red-list{grid-template-columns:1fr;gap:0}.redlines.mod .red-list li{display:flex;align-items:center;min-height:38px;padding-right:0}.redlines.mod .red-list .en{flex:1;min-width:0}.redlines.mod .red-list .tk{height:36px;margin-right:-6px}
 .redlines .rnuova::before{visibility:hidden}
+/* si spuntano: la × diventa ✓. Il tocco prende tutta la mezza riga, fin dove comincia l'altra; in alto il titolo le prende tutte */
+.red-list li{position:relative}.rl,.rtut{min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:left;cursor:pointer}.rl{flex:1;overflow-wrap:anywhere}
+.rl::after{content:"";position:absolute;inset:-4px -6px}.red-list li:nth-child(odd) .rl::after{left:-14px}.red-list li:nth-child(even) .rl::after{right:-14px}.red-list li:nth-last-child(-n+2) .rl::after{bottom:-10px}.rtut::before{content:"";position:absolute;top:0;left:0;right:46px;height:32px}.rtut:disabled{opacity:1;cursor:default}
+.red-list li.si::before{color:transparent}.red-list li.si .rl::before{content:"✓"/"";position:absolute;left:0;font-weight:800;color:var(--accent)}.red-list li.si .rl{color:var(--text-2)}.rtut.si::after{content:" ✓";color:var(--accent)}
+/* nel rapporto: una riga sola, coi tre puntini; aprendo il giorno si legge intera */
+.revm .rosno{flex:0 0 100%;min-width:0}.revm .rosno,.gio .no .rosno{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rosno,.ore .rosno i,.ore .rosno div{color:var(--danger)}
 /* la dieta: tutti i giorni o il giorno diverso, nella testata dei pasti */
 #wlist .congio{display:flex;align-items:center}#wlist .congio>.tabc:first-child{flex:1;min-width:0}.dgio{display:flex;flex:0 0 auto;margin-right:6px;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .dgio button{min-height:28px;padding:0 9px;font-size:12px;font-weight:600;color:var(--text-2)}.dgio button.on{background:var(--surface-2);color:var(--accent)}
