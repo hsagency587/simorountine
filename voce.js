@@ -19,7 +19,7 @@
   const S = { type: 'string' }, L = { type: 'array', items: S };
   const AZIONI = ['task_nuova', 'task_cambia', 'task_sposta', 'task_fatta', 'task_togli', 'punto_cambia', 'punto_togli', 'punto_nuovo', 'giorno_come', 'riga_aggiungi', 'riga_cambia', 'riga_togli', 'versione',
     'appuntamento_nuovo', 'appuntamento_cambia', 'appuntamento_togli', 'resoconto', 'esito', 'storia', 'dieta', 'workout', 'cliente_nuovo', 'cliente_togli', 'cliente_piano', 'cliente_cambia',
-    'task_pool', 'task_riapri', 'spunta', 'spunta_togli', 'red_line_nuova', 'red_line_cambia', 'red_line_togli', 'red_line_spunta', 'med', 'storia_cambia', 'storia_togli', 'scheda', 'pasto_nuovo', 'pasto_togli', 'aspetto', 'domanda'];
+    'task_via', 'task_pool', 'task_riapri', 'spunta', 'spunta_togli', 'red_line_nuova', 'red_line_cambia', 'red_line_togli', 'red_line_spunta', 'med', 'storia_cambia', 'storia_togli', 'scheda', 'pasto_nuovo', 'pasto_togli', 'aspetto', 'domanda'];
   const CAMPI = { tipo: { type: 'string', enum: AZIONI }, id: S, giorno: S, punto: S, nome: S, testo: S, da: S, a: S, importanza: { type: 'string', enum: ['', 'A', 'B', 'C'] }, cliente: S, vale: { type: 'string', enum: ['', 'giorno', 'settimana', 'settimane', 'ogni', 'sempre', 'tutti'] }, settimane: { type: 'integer' }, elenco: L, tolte: L, nuove: L };
   const FORMA = { type: 'object', properties: { azioni: { type: 'array', items: { type: 'object', properties: CAMPI, required: Object.keys(CAMPI), additionalProperties: false } } }, required: ['azioni'], additionalProperties: false };
   const ISTRUZIONI = `Sei il motore di G Work, l'app della giornata di ${GW_IO.nome}. Ricevi il CONTESTO in JSON e una FRASE che ${GW_IO.nome} ha scritto o dettato, con qualche errore di trascrizione. Trasformi la frase in un elenco di azioni. L'app le applica subito, senza chiedere conferma: ${GW_IO.nome} vede cosa è cambiato e può annullare.
@@ -45,7 +45,9 @@ Azioni
 - task_nuova: nome = le sue parole, copiate come le ha dette, senza riformularle, accorciarle o correggerle; togli solo il giorno, il punto e l'importanza. Mettila dove ha detto, senza fare domande. «Routine temporanea», «modifica temporanea» e simili dicono solo che il cambio vale per quel giorno: non sono mai task. giorno e punto della sessione; se non dice né giorno né sessione, tutti e due "" e va nella pool. Se dice il giorno ma non la sessione, punto "": la sceglie l'app, non usare "domanda". Una sessione detta una volta, anche al plurale («queste vanno nelle Golden Hour»), vale per tutte le task della frase, ognuna nel suo giorno. Il giorno detto vale per tutte le task finché non ne nomina un altro: non mettere mai una task in un giorno che non ha detto. «Un altro», «ancora un» è una task in più: non chiedere se è la stessa. importanza solo se la dice. cliente = id del cliente se è per lui. da e a solo se dice un orario. testo = i dettagli in più che dice sulla task, se ci sono: vanno nella descrizione.
 - task_cambia: id della task e solo i campi che cambiano fra nome, importanza, cliente, da, a, testo (la descrizione).
 - «Weekly report», o rapporto settimanale, è una sezione speciale dove mette le task che vuole guardare in quel momento («mettila nel weekly report»). In task_nuova e in task_cambia: elenco = ["weekly report"] per mettercela, tolte = ["weekly report"] per toglierla. Se nomina il cliente metti anche cliente. Non è un resoconto e non è la task «Report per i clienti».
-- task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta e task_togli: id.
+- task_sposta: id, giorno e punto di arrivo, da e a solo se dice un orario. Il report ai clienti è già una task, «Report per i clienti»: quando dice in che momento lo fa è task_sposta su quella, mai una nuova. task_fatta: id.
+- task_via: «togli X», «leva X», «toglila»: la task esce dalla sessione e non si elimina, se non sta altrove torna nella pool. id, e giorno e punto della sessione da cui la toglie, se lo dice («togli X dalla Golden Hour», «dalla 2° G Work di domani»); se no giorno e punto "": quella di oggi la trova l'app. «Togli X dalla Golden Hour» non è mai punto_togli: quello vale solo se nomina la sessione e nessuna task («togli la Golden Hour di domani»).
+- task_togli: id. La task si elimina, solo se lo dice chiaro: «cancella X», «elimina X», «X non serve più», «togli X dalla pool». «Togli» senza «dalla pool» non elimina mai: nel dubbio task_via. «Togli X e mettila domani» è task_sposta.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
 - giorno_come: un giorno che da una certa ora diventa uguale a un altro («mercoledì dalle 17:30 come lunedì», «da lì in poi riprendi la routine di lunedì»). giorno = il giorno che cambia, testo = la data YYYY-MM-DD del giorno da copiare, da = da che ora, in elenco i nomi da cambiare, uno per voce, nella forma «nome di prima = nome nuovo» («Secondo workout = Wing Chun»). Vale anche per «venerdì la stessa cosa di mercoledì» o «lo stesso anche venerdì»: testo = quella data, da "" se non dice l'ora (l'app parte da dove comincia il cambio). Fa tutto lei: non aggiungere punto_togli, punto_nuovo o punto_cambia per quella parte. Se non è chiaro da quale giorno, chiedi.
 - Un punto che c'è già nella giornata (Cena, Wing Chun, un workout, una sessione) si sposta con punto_cambia: punto_nuovo solo per una cosa che nella giornata non c'è.
@@ -156,7 +158,10 @@ Azioni
         if (!t && ore) { const l = routineFor(k), s = l.find((y, j) => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(l, j)); if (s) return una(Object.assign({}, x, { punto: s.id }), ctx); }   /* ha detto solo l'ora: la sessione e' quella */
         return dove({ txt: 'Sposto «' + tk.nome + '»' }, p => { const y = trova(tk.id); if (!y) return; togliSpunte(y); y.giorno = k; y.gws = [p.gws]; delete y.fatta; if (ore) PV.orari[y.id] = ore; else delete PV.orari[y.id]; });
       case 'task_fatta': case 'task_riapri': { const on = x.tipo === 'task_fatta'; if (tk.giorno && (!isEditable(tk.giorno) || tk.giorno > oggiK())) return ko('«' + tk.nome + '»: si spunta solo se è in programma oggi o ieri'); return { txt: (on ? 'Fatta: ' : 'Da rifare: ') + tk.nome, fai: () => FAI.task(tk.id, on) }; }
-      case 'task_pool': return { txt: '«' + tk.nome + '» torna nella pool', fai: () => FAI.pool(tk.id) };
+      /* tolta o eliminata: decide quello che ha scritto, non Claude. Nel dubbio si toglie, che non perde niente */
+      case 'task_via': case 'task_togli': case 'task_pool': { const st = ctx.detto ? dettoPer(tk.nome, ctx.detto) : x.tipo === 'task_togli' ? 'e' : ''; if (st === 'n') return ko('«' + tk.nome + '» resta dov\'è'); if (st === 'e' || (x.tipo === 'task_togli' && !ctx.detto)) return { txt: 'Elimino la task: ' + tk.nome, fai: () => eliminaT(tk.id) }; if (x.tipo !== 'task_pool' || st === 't') {
+        const tutte = serieDi(tk.id), v = postiT(tutte).filter(p => (!x.giorno || p.x.giorno === x.giorno) && (!t || p.g === t.gws)); if ((x.giorno || t) && v.length === 1) return { txt: 'Tolgo «' + tk.nome + '» da ' + daDove(v[0]) + (restaT(v[0]) ? '' : ' → pool'), fai: () => viaPosto(v[0].x.id, v[0].g) }; return levaDa(tutte, Object.assign({}, ctx, x.giorno ? { k: x.giorno, id: null } : {})); } }
+      return { txt: '«' + tk.nome + '» torna nella pool', fai: () => FAI.pool(tk.id) };
       case 'spunta': case 'spunta_togli': { const on = x.tipo === 'spunta', r = t && nome && inVista(k, t).find(y => uguale(y, nome)); if (!t) return ko('Quale punto spunto?'); if (!isEditable(k) || k > oggiK()) return ko('Si spunta solo per oggi e ieri');
         return { txt: (on ? 'Fatto: ' : 'Da rifare: ') + (r || nomeTappa(t)), fai: () => (r ? FAI.riga(k, t.id, r, on) : FAI.punto(k, t.id, on)) }; }
       case 'red_line_spunta': { const q = k || (ctx.k && ctx.k <= oggiK() ? ctx.k : oggiK()), l = rosseDi(q), tr = v => (v || []).map(n => [n, l.find(y => uguale(y, n)) || rossaDetta(String(n), l)]), a = tr(x.elenco), b = tr(x.tolte), no = a.concat(b).find(y => !y[1]), base = ['tutte', 'nessuna'].includes(norma(testo)) ? norma(testo) : ''; if (no) return ko('Nelle Red Lines non trovo «' + no[0] + '»'); return base || a.length || b.length ? azSpuntaR(q, base, a.map(y => y[1]), b.map(y => y[1])) : ko('Quale Red Line?'); }
@@ -171,7 +176,6 @@ Azioni
       case 'cliente_cambia': { const y = CLIENTI.find(q => q.id === (x.id || (cl && cl.id))); if (!y) return ko('Quale cliente?'); if (nome && !uguale(nome, y.nome)) return { txt: 'Cliente ' + y.nome + ' → ' + maiu(nome), fai: () => FAI.cliente(y.id, { nome: nome }) };
         if (/^(?:report|check|visibilit)/i.test(testo)) { const v = testo.replace(/^(?:report|check)?\s*(?:di\s+)?(?:visibilit[àa])?\s*(?:fatto)?\s*:?\s*/i, ''); return { txt: y.nome + (v ? ', visibilità: ' + v : ': check visibilità fatto'), fai: () => mettiVis(y.id, v) }; } if (/^problema/i.test(testo)) { const v = testo.replace(/^problema[\s:]*/i, ''); return { txt: y.nome + ': problema' + (v ? ', ' + v : ''), fai: () => mettiProb(y.id, v) }; }
         const si = !/non|dis|stand|ferm/i.test(testo); return testo ? { txt: y.nome + (si ? ': attivo' : ': in stand-by'), fai: () => FAI.cliente(y.id, { attivo: si }) } : ko(y.nome + ': cosa cambio?'); }
-      case 'task_togli': return { txt: 'Elimino la task: ' + tk.nome, fai: () => { const y = trova(tk.id); if (y) { segnaCanc(y); togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); } } };
       case 'punto_cambia': return serve(nome || 'Punto', () => {
         const l = routineFor(k), i = l.findIndex(y => y.id === t.id), c = {}, d = [], da = minuti(x.da), a = minuti(x.a), fine = fineTappa(l, i);
         if (nome && nome !== nomeTappa(t)) { c.t = maiu(nome); d.push('«' + c.t + '»'); }
@@ -220,9 +224,12 @@ Azioni
   function righe(l, ctx, t) {
     /* il programma di un cliente: le task nuove per lui, dette nella stessa frase, entrano nel suo programma */
     ctx = Object.assign({}, ctx, l.length === 1 ? { frase: t } : {}, { piani: new Set(l.filter(x => x && x.tipo === 'cliente_piano').map(x => x.id).concat(ctx.tipo === 'piano' ? ctx.id : [])) });
+    /* «togli X dalla Golden Hour»: se Claude toglie tutta la sessione, vale la task */
+    const tolte = [];
+    ctx.detto = t || ''; l = l.filter(x => { const z = x && x.tipo === 'punto_togli' && x.giorno ? daSessione(x.giorno, x.punto, ctx.detto) : []; if (z.length) tolte.push(...z); return !z.length; });
     const v = l.flatMap(x => { const r = una(x || {}, ctx); return x && x.tipo === 'task_nuova' && WEEKLY(x.elenco) ? conWeekly([].concat(r)) : r; }); if (v.length === 1 && v[0].rapporto) return v[0].rapporto;
     /* insieme ad altro, il resoconto e' un'azione sola */
-    return conFrase(v.map(a => (a.rapporto ? { txt: 'Resoconto di ' + a.nome + ', ' + quandoP(a.k), fai: () => { for (const r of a.rapporto) if (r.fai) r.fai(); } } : a)), t);
+    return conFrase(tolte.concat(v).map(a => (a.rapporto ? { txt: 'Resoconto di ' + a.nome + ', ' + quandoP(a.k), fai: () => { for (const r of a.rapporto) if (r.fai) r.fai(); } } : a)), t);
   }
 
   /* torna { crea } per applicare, oppure { ko }. Se di tante parti ne manca qualcuna: { crea, resto, perche } */
@@ -250,7 +257,7 @@ In testo metti la storia corretta, tutta. In titolo un titolo breve, da 2 a 6 pa
   /* il rapporto di una sessione: Claude ha lo stesso contesto e le stesse azioni del campo, piu' queste regole. Risponde con le cose fatte,
      quelle da cancellare e gli ordini; l'app li mostra riga per riga e li fa solo con «Salva». Il testo resta com'e'.
      I sei significati sono gli stessi di leggiOrdini in prova.js: se ne cambia uno, si cambia in tutti e due */
-  const CAMPI_R = Object.assign({}, CAMPI, { tipo: { type: 'string', enum: AZIONI.filter(x => x !== 'resoconto').concat('task_continua', 'task_via') }, dopo: S, libera: { type: 'boolean' } });
+  const CAMPI_R = Object.assign({}, CAMPI, { tipo: { type: 'string', enum: AZIONI.filter(x => x !== 'resoconto').concat('task_continua') }, dopo: S, libera: { type: 'boolean' } });
   const FORMA_R = { type: 'object', properties: { fatte: L, cancella: L, azioni: { type: 'array', items: { type: 'object', properties: CAMPI_R, required: Object.keys(CAMPI_R), additionalProperties: false } } }, required: ['fatte', 'cancella', 'azioni'], additionalProperties: false };
   const LETTORE = `
 
