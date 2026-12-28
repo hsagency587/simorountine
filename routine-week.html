@@ -300,8 +300,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 #toast-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
 .toast-btn{border:0;background:transparent;color:var(--bg);font-weight:800;font-size:13px;padding:4px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .toast-btn:hover{text-decoration:underline}
-/* con Annulla sta a sinistra, col tasto per primo (Simone, 28 dicembre 2026) */
-.toast:has(#toast-undo:not([hidden])){left:16px;transform:none;padding:8px 14px 8px 8px}
+/* con Annulla sta a sinistra: prima il testo, poi il tasto (Simone, 28 dicembre 2026) */
+.toast:has(#toast-undo:not([hidden])){left:12px;transform:none;max-width:min(66%,480px)}
 .link-btn{border:0;background:none;padding:0;color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer}
 .link-btn:hover{text-decoration:underline}
 .cat-list{display:flex;flex-direction:column;gap:10px}
@@ -479,9 +479,9 @@ html[data-sf]:not([data-stile=gab]) :is(.btn-primary,.daytabs button[aria-presse
 </div>
 
 <div class="toast" id="toast" role="status" hidden>
+  <span id="toast-text"></span>
   <button class="toast-btn" id="toast-undo" type="button">Annulla</button>
   <button class="toast-btn" id="toast-more" type="button" hidden></button>
-  <span id="toast-text"></span>
 </div>
 
 <div class="backdrop" id="backdrop" hidden></div>
