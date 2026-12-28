@@ -151,3 +151,5 @@ html #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.val{flex:0 1 auto;margin-left:
 /* i colori pregiati: la sfumatura sui pieni, con la scritta scura sopra (Versione 1; nella 2 lo fa stile-gab-cornici.css) */
 html[data-sf]:not([data-stile=gab]) :is(.btn-ok,.salva:not(.fatto):not(.err),.chip.sel,.tavvia,.vlink,.prossima-btn,.ed-ok,.ed-pross.si,.ed-cal-g.si,.schapri .grpeti:active,.med.on){background:var(--sf);border-color:transparent;color:var(--su-sf)}
 html[data-sf]:not([data-stile=gab]) .ed .salva.pubblica.fatto{background:none}html[data-sf]:not([data-stile=gab]) #wlist .med.on{background:var(--sf);border-color:transparent;color:var(--su-sf)}
+/* nell'editor dei workout: Annulla a sinistra, il testo alla sua destra (Simone, 28 dicembre 2026) */
+div.ed-tolto{padding-left:7px;padding-right:16px}.ed-tolto>button{order:-1}.ed-tolto-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

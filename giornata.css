@@ -555,7 +555,7 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 /* Task: il + in una bolla sopra «Clients» e «My bus.», che sono un po' piu' grosse */
 .drawer>.switches{padding:3px;border-radius:20px}.drawer>.switches .switch{height:34px;padding:0 14px;border-radius:17px;font-size:14px}.solo-ic svg{width:19px;height:19px}
 #drawer #nuova{--giu:max(8px,calc(100vh - 960px));position:absolute;right:8px;bottom:calc(var(--giu) + 50px);z-index:3;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface-2);color:var(--accent);font-size:24px;font-weight:500;line-height:1}#drawer #nuova:active{filter:brightness(.92)}
-@media(max-width:999px){#drawer #nuova{--giu:8px}body:has(#drawer.open) .undo{left:8px;right:auto;max-width:calc(100vw - 72px);margin-bottom:56px}}
+@media(max-width:999px){#drawer #nuova{--giu:8px}body:has(#drawer.open) .undo{max-width:calc(100vw - 114px);margin-bottom:56px}}
 #drawer .drawer-list{padding-bottom:106px}
 /* Programma: quadretti alti quattro righe sul telefono, il numero delle task piccolo; nel giorno aperto il numero non c'e' */
 .gq .gc{font-size:10px;font-weight:600}.gr.on .gq .gc{display:none}.se .pr{padding-left:12px}
@@ -564,12 +564,15 @@ body.edi .pag.edi{left:0;right:0;top:0;bottom:0;padding-bottom:var(--cmh);z-inde
 .pstog{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text-2);text-align:left}.pstog em{font-style:normal;color:var(--accent)}.pstog i{margin-left:auto;font-style:normal;color:var(--muted)}.psaltri[hidden]{display:none}
 /* l'avviso: piccolo, una riga, subito sopra il campo */
 .undo{gap:4px;padding:1px 3px 1px 10px;border-radius:8px;font-size:12px;box-shadow:0 3px 10px rgb(0 0 0/.35)}.undo .undot.tocca{padding:0;white-space:nowrap;max-height:none;overflow:hidden}.undo .undob{min-height:30px;min-width:0;padding:4px 8px;font-size:12px}.undoa{margin:0}
+/* l'avviso con Annulla sta a sinistra, col tasto per primo (Simone, 28 dicembre 2026). Parte dopo le spunte e la × delle righe: si toccano ancora */
+.undo{left:50px;right:auto;transform:none;padding:1px 10px 1px 3px}
+@media(min-width:1000px){.undo{left:calc(var(--lato) + 50px);width:max-content;max-width:calc(var(--gio) - 60px)}body.settimana .undo,body.edi .undo{left:calc(50% - min(310px,50vw - 24px));max-width:min(620px,calc(100vw - 48px))}}
 .avvisa{padding:6px 10px;border-radius:8px;font-size:12px}
-@media(max-width:999px){.undo,.avvisa{left:auto;right:10px;transform:none;max-width:calc(100vw - 20px);bottom:calc(var(--tab) + var(--cmin,var(--cmh)) + 4px + env(safe-area-inset-bottom))}}
+@media(max-width:999px){.avvisa{left:auto;right:10px;transform:none}.undo{max-width:calc(100vw - 60px)}.undo,.avvisa{bottom:calc(var(--tab) + var(--cmin,var(--cmh)) + 4px + env(safe-area-inset-bottom))}.avvisa{max-width:calc(100vw - 20px)}}
 @media(min-width:1000px){body:has(#drawer.open)>.undo{margin-bottom:0}body:not(.settimana):not(.edi)>.undo,body:not(.settimana):not(.edi)>.avvisa{bottom:calc(max(0px,calc(100vh - 960px)) + var(--cmin,var(--cmh)) + 4px)}}
 /* Storico: le task una per riga con la loro spunta, e il rapporto in una tendina */
 .gio .stt{margin:2px 0 4px;padding:0}.gio .ore .stt li{display:flex;gap:7px;padding:2px 0;font-size:14px;color:var(--text)}.gio .ore .stt li::before{content:"○";position:static;color:var(--muted)}.gio .ore .stt .si::before{content:"✓";color:var(--accent);font-weight:700}.gio .ore .stt .no{color:var(--text-2)}.gio .ore .stt .tol{color:var(--muted);text-decoration:line-through}.gio .ore .stt .tol::before{content:"–"}
-.strb{min-height:34px;padding:0;font-size:13px;font-weight:600;color:var(--accent)}.ore .strt{margin:0 0 6px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--surface);font-size:14px;line-height:1.45;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}.strt[hidden]{display:none}
+.ore .oh.pu>b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ore .oh.pu>.ptime{flex:none;margin-left:auto}.strb{position:relative;flex:none;height:22px;margin:-3px 0;padding:0;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;color:var(--accent)}.strb::after{content:"";position:absolute;inset:-7px -6px}.ore .strt{margin:5px 0 6px;padding:8px 10px;border-left:2px solid var(--accent);background:var(--surface);font-size:14px;line-height:1.45;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}.strt[hidden]{display:none}
 /* task nuova dal + di una sessione: va li' e basta */
 #tCampiGiorno.diretta>.commento-lab,#tCampiGiorno.diretta>.edsess{display:none!important}
 /* il rapporto: l'icona al posto della casella, e la sua pagina */
