@@ -626,5 +626,5 @@ html[data-sf]:not([data-stile=gab]) :is(.prog-fill,.str i){background:var(--sf)}
 .pt .bul li.ev::before,.se .bul li.ev::before{content:"";flex:0 0 14px;width:14px;height:14px;align-self:center;border-radius:0;transform:none;background:var(--blu);-webkit-mask:var(--ical) center/contain no-repeat;mask:var(--ical) center/contain no-repeat}
 :root{--ical:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='3'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E")}
 /* dopo il +: Clients e My bus. stanno sopra l'elenco, in basso a destra, come nella pagina Task */
-.cms>.pbolle{position:absolute;right:8px;bottom:8px;z-index:2;margin:0;gap:0;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);overflow:hidden}.cms>.pbolle>*{border:0;border-radius:0;background:none}
+.cms>.pbolle{position:absolute;right:8px;bottom:8px;z-index:2;margin:0;gap:0;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);overflow:hidden}.cms>.pbolle>*{border:0;border-radius:0}.cms>.pbolle>:not(.on){background:none}
 .cms .pesca-list{padding-bottom:50px}.cmsh{min-height:26px}
