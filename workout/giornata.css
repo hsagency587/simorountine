@@ -33,6 +33,16 @@
 /* la quantita' prende lo spazio che le serve: niente parole tagliate */
 #wlist .tab-i .tabr:not(.capo):not(.recgiu){grid-template-columns:minmax(0,1fr) fit-content(64%)}
 #wlist .tab-i .tabr:not(.capo) .tabc.val{overflow:visible;text-overflow:clip}
+/* ogni esercizio su una riga sola: il nome resta intero e si accorcia la quantita', coi tre punti; il nome solo se e' lungo da non starci. Per intero
+   si legge aprendolo. «html» davanti: vale anche sopra lo stile della Versione 2 */
+html #wlist .tab-i .tabr:not(.capo):not(.recgiu){display:flex}
+html #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.tabc{display:flex;min-width:0;white-space:nowrap}
+html #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.eti{flex:1 0 auto;align-items:baseline;max-width:100%}
+html[data-stile=gab] #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.eti{align-items:center}
+html #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.eti:not(:last-child){max-width:calc(100% - var(--car,0)*.6em - 52px)}
+html #wlist .tab-i .tabr:not(.capo):not(.recgiu)>.val{flex:0 1 auto;margin-left:auto}
+#wlist .tab-i .testo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#wlist .tab-i .tabr:not(.capo):not(.recgiu) .eti::before,#wlist .tab-i .tabr .desfrec,#wlist .tab-i .tabr .orol{flex:none}
 /* ---- l'editor dei workout: stesse tabelle strette della pagina, tasti piccoli, colore solo dove serve ---- */
 .ed-top{min-height:0;padding:7px 12px;gap:8px}.ed-tit{font-size:19px}.ed-indietro{width:34px;height:36px;font-size:27px}
 .ed .schbtn,.ed .salva.pubblica{min-height:38px;padding:0 12px;font-size:15.5px;font-weight:600;border-radius:8px}

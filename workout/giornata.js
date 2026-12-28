@@ -90,6 +90,10 @@ const medSc = {};      /* i MED scritti a parole: non stanno nel piano, ma i lor
     sc.es.filter(r => r[0]).forEach((r, i) => {
       righe[i].dataset.desces = JSON.stringify([src, nome, sc.es.indexOf(r)]);      /* ogni esercizio si apre, anche senza descrizione */
       const riga = righe[i], f = riga.querySelector('.desfrec'), via = r[2] || []; if (f) riga.querySelector('.eti').appendChild(f);
+      /* una riga sola (Simone, 28 dicembre 2026): nome e quantita' in un pezzo loro, che si accorcia coi tre punti. --car: quanti caratteri della
+         quantita' restano sempre, anche con un nome lunghissimo */
+      for (const c of riga.querySelectorAll('.tabc')) { const t = el('span', 'testo'); t.append(...[...c.childNodes].filter(n => n.nodeType === 3)); c.prepend(t); }
+      if (r[1]) riga.style.setProperty('--car', Math.min(r[1].length, 5));
       const piano = pianoTimer(sc, r); if (!piano) return;
       const tg = tipoDi(sc, r), gr = tg ? tg.via.length : via.findIndex(x => /tabata/i.test(x)) + 1; if (!gr) return tocco(riga.querySelector('.val'), r[0] + ', ' + r[1], piano);
       let b = riga.closest('.grpbox'); const su = () => { b = b.parentElement.closest('.grpbox'); }; for (let n = via.length; n > gr; n--) su();
