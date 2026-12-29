@@ -3521,37 +3521,45 @@ const ELIMINA_R = /(?<![a-zà-ú])(?:cancell|elimin|annull|scart|butt|lasci\w*\s
 const sessDetta = (k, s) => { const V = routineFor(k).filter(vuoleRap), G = V.filter(t => !eGold(t)); return s.s === 'gold' ? V.find(eGold) : s.s === 'easy' ? V.find(eEasy) : s.s === 'num' ? G.find(t => numS(t) === s.n) || (s.n === 1 ? G[0] : null) : s.s === 'nome' ? V.find(t => norma(nomeTappa(t)) === norma(s.nome)) : null; };
 /* 1 bis, il lavoro fatto che qui non era previsto: «ho lavorato a X», «ho fatto X», «ho (pro)seguito / portato avanti / finito X». Se la task c'e'
    (ieri, pool, altri giorni) entra lei, se no nasce, sempre gia' fatta. I racconti («ho lavorato bene», «tre ore») no (Simone, 29 dicembre 2026) */
-const LAV_V = '(?:lavorato|(?:pro)?seguito|continuato|(?:portato|mandato|andat[oa])\\s+avanti|fatto|finito|terminato|completato|concluso)(?![a-zà-ú])', LAV_AVV = '(?:(?:poi|anche|già|invece|ancora|pure|finalmente|inoltre|oggi|stamattina)\\s+)*';
+const LAV_V = '(?:lavorato|(?:pro)?seguito|continuato|(?:portato|mandato|andat[oa])\\s+avanti|fatto|finito|terminato|completato|concluso|scritto|mandato|preparato|registrato|montato)(?![a-zà-ú])', LAV_AVV = '(?:(?:poi|anche|già|invece|ancora|pure|finalmente|inoltre|oggi|stamattina)\\s+)*';
 const LAV_R = new RegExp('^(.*?)(?<![a-zà-ú\'])(?:ho|abbiamo|sono(?=\\s+(?:\\S+\\s+)?andat))\\s+' + LAV_AVV + '(' + LAV_V + ')\\s*(.*)$', 'i'), LAV_NUDO = new RegExp('^\\s*(?:e\\s+|ho\\s+)?' + LAV_AVV + '(' + LAV_V + ')\\s*(.*)$', 'i'), LAV_ART = '(?:il|lo|la|i|gli|le|una?|uno)\\s+|(?:l|un)\'\\s*', LAV_PREP = '(?:ad?|al|allo|alla|ai|agli|alle|su|sul|sullo|sulla|sui|sugli|sulle)\\s+|(?:all|sull)\'\\s*';
 const LAV_DURA = '(?:per\\s+)?(?:circa\\s+)?(?:(?:un|mezz)\'?\\s*ora|\\S+\\s+or[ae]|\\S+\\s+minuti)(?:\\s+e\\s+(?:mezz[ao]|un\\s+quarto))?|tutt[ao]\\s+(?:l[ao]\\s+|il\\s+)?(?:tempo|mattin[ao]|mattinata|pomeriggio|giorno|giornata|sera|sessione)', LAV_TESTA = new RegExp('^(?:(?:' + LAV_DURA + '|bene|male|molto|tanto|poco|parecchio|solo|soltanto|ancora|anche|poi|oggi|stamattina|un\\s+(?:po\'?|pochino|sacco))(?=\\s|$)|a\\s+lavorare(?=\\s))\\s*', 'i'), LAV_CODA = new RegExp('\\s+(?:' + LAV_DURA + '|bene|male|molto|tanto|oggi|stamattina|stamani|adesso|insieme|un\\s+po\'?|e\\s+basta|e|poi|anche|in\\s+questa\\s+sessione|nella\\s+golden(?:\\s+hour)?)\\s*$', 'i');
 const LAV_NO = /^(?:(?:buon|ottim|gran|bel|piccol|brev|altr|tant|molt|divers|poc|mi|tutt|sol|po'?|un)[a-z]*\s+)*(?:casa|lungo|fondo|massimo|meglio|computer|pc|ritmo|rilento|distanza|mano|sacco|po'?|or[ae]|minut[oi]|mattin[ao]|mattinata|pomeriggio|sera|serata|notte|giorn[oi]|giornata|tempo|tard[io]|presto|prima|bene|male|pausa|colazione|pranzo|cena|merenda|doccia|fatica|schifo|casino|finta|error[ei]|sbaglio|possibile|passi?|progressi|sforz[oi]|giro|confusione|così|niente|nulla|metà|quasi|cos[ae]|task|attività|lavor[oi]|lavorare|resto|tutt[oaie]|quell[oaie]|quest[oaie]|sessione|golden|gwork|consigli[oi]?|istruzioni)(?![a-zà-ú])/i;
 const LAV_IERI = /\s*(?<![a-zà-ú])(?:(?:che\s+)?(?:avevo\s+)?(?:iniziat|cominciat|lasciat|rimast)[oa]\s+)?(?:(?:di|da)\s+)?ieri(?![a-zà-ú])/i, LAV_TASK = /^(?:(?:stess[ao]|mi[ao]|altr[ao])\s+)?(?:task|attivit[aà]|lavoro|cosa)(?:\s+(?:(?:che\s+si\s+chiama|d(?:i|el|ella|ello|ei|elle|egli)|sul?|sulla|sulle|per)\s+|(?:dell|sull)')|\s*$)/i;
-/* torna [{ q: il nome, ieri, fin }] */
+/* scritto, mandato…: il verbo resta nel nome («Scritto il copione»). Un messaggio a qualcuno, il caffe' o la borsa non sono task */
+const LAV_AZ = /^(?:scri|mand|invi|prepar|registr|mont)/i, LAV_AZNO = /^(?:(?:messagg\w*|vocal[ei]|whatsapp|sms|e-?mail|mail)(?:\s+(?:ad?|al|allo|alla|ai|agli|alle)\s.*|\s+all'.*)?|(?:via|giù|fuori|caffè|borsa|zaino|valigi[ae]|letto|tavola|mangiare)(?![a-zà-ú]).*)$/i, azLav = w => w.slice(0, 3).toLowerCase().replace('inv', 'man');
+/* «il preventivo l'ho fatto»: la cosa detta prima del verbo */
+const LAV_PRON = /^\s*(?:poi\s+|invece\s+)?(?:l'|l[aeio]\s+)\s*(?:ho|abbiamo)\s+(?:(?:poi|già|anche|invece|finalmente)\s+)*(fatt|finit|terminat|completat|conclus|scritt|mandat|preparat|registrat|montat|portat)[oaie](\s+avanti)?(?![a-zà-ú])/i, LAV_ART0 = /^(?:il|lo|la|i|gli|le|un[ao]?)\s|^(?:l|un)'/i;
+function lavoroPrima(p0, p) {
+  const m = p0 && p0.tipo === 'dico' && LAV_PRON.exec(p.grezzo); if (!m) return []; let c = p0.grezzo; const nega = /(?<![a-zà-ú])(?:non|è|sono|parte|metà)(?![a-zà-ú])/i;
+  if (FATTA.test(c) || !/^\s*l[ei]\s/i.test(p.grezzo)) c = c.split(/[,:]|\s+(?:e|poi|ma|mentre)\s+/i).pop(); c = c.replace(/^[\s,]*(?:(?:e|poi|ma|anche|invece)\s+)*/i, '').trim(); return !LAV_ART0.test(c) || FATTA.test(c) || nega.test(c) ? [] : lavoroDetto('ho ' + m[1] + 'o' + (m[2] || '') + ' ' + c);
+}
+/* torna [{ q: la cosa, v: scritto/mandato…, n: il nome, ieri, fin }] */
 function lavoroDetto(s) {
   s = s.replace(/(?<![a-zà-ú'])([a-zà-ú]+)(?:\s+\1)+(?![a-zà-ú'])/gi, '$1').trim(); const m = LAV_R.exec(s), n = m || LAV_NUDO.exec(s); if (!n) return [];
   if (m && /(?<![a-zà-ú])(?:non|né|mai|neanche|nemmeno|ieri)(?![a-zà-ú])|(?:(?<![a-zà-ú])(?:che|quando|se|dopo|appena|cosa|quello|quanto|come|dove|cui|l[aoei]|ci|ne|mi|ce)|')\s*$/i.test(m[1])) return [];
-  let v = m ? m[2] : n[1], o = (m ? m[3] : n[2]).split(/\s+(?:ma|per[òo]|perch[eé]|quindi|cos[iì]|mentre|anche\s+se|al\s+posto|invece|tranne|(?:e\s+)?(?:(?:mi|ci|si)\s+)?(?:sono|è|era|va|devo|manca))(?![a-zà-ú])/i)[0]; const lista = /^\s*:/.test(o), out = []; o = o.replace(/^\s*:\s*/, '');
+  let v = m ? m[2] : n[1], o = (m ? m[3] : n[2]).split(/\s+(?:ma|per[òo]|perch[eé]|quindi|cos[iì]|mentre|anche\s+se|al\s+posto|invece|tranne|(?:e\s+)?(?:(?:mi|ci|si)\s+)?(?:sono|è|era|va|devo|manca))(?![a-zà-ú])/i)[0]; const lista = /^\s*:/.test(o), out = []; o = o.replace(/^\s*:?\s*(?:e\s+)?/i, '');
   if (/(?<![a-zà-ú])ieri\s*$/i.test(o) && !/(?:di|da|iniziat\w|cominciat\w|lasciat\w)\s+ieri\s*$/i.test(o)) return [];
   for (const [j, p] of o.split(new RegExp('\\s*,\\s*(?:e\\s+)?|\\s+(?:e|poi)\\s+(?=' + LAV_AVV + '(?:' + LAV_V + '|' + LAV_ART + '|' + LAV_PREP + '))', 'i')).entries()) {
     let q = p.trim(), era; const w = new RegExp('^' + LAV_AVV + '(' + LAV_V + ')\\s*', 'i').exec(q); if (w) { v = w[1]; q = q.slice(w[0].length); } const lav = /^(?:lavor|continu|andat)/i.test(v), vero = new RegExp('^(?:' + LAV_ART + '|' + LAV_PREP + ')', 'i');
     if (lav) do { era = q; q = q.replace(LAV_TESTA, ''); } while (q !== era); if (j && !w && !lista && !vero.test(q)) break;
     const pr = new RegExp('^(?:' + LAV_PREP + (/^andat/i.test(v) ? '|(?:con|col)\\s+' : '') + ')', 'i').exec(q), nudaA = pr && /^(?:a|su)\s/i.test(pr[0]); if (lav && !lista && !pr && !vero.test(q)) break; if (pr && !lav && !w && !j) break;
     if (pr) { q = q.slice(pr[0].length); if (/^(?:mi[aeo]|miei|nostr\w)\s/i.test(q)) q = ({ a: 'la ', e: 'le ', i: 'i ' }[/^\S*?(a|e|i)?\s/.exec(pr[0])[1]] || 'il ') + q; }
-    q = q.replace(/^di\s+(?=[a-zà-ú]+(?:are|ere|ire|rre)(?![a-zà-ú]))/i, ''); const ieri = LAV_IERI.test(q); q = q.replace(LAV_IERI, ' ').trim(); do { era = q; q = q.replace(LAV_CODA, ''); } while (q !== era);
+    q = q.replace(/^di\s+(?=[a-zà-ú]+(?:are|ere|ire|rre)(?![a-zà-ú]))/i, ''); const ieri = LAV_IERI.test(q); q = q.replace(LAV_IERI, ' ').trim(); do { era = q; q = q.replace(LAV_CODA, ''); } while (q !== era); const piena = q, az = LAV_AZ.test(v) && !/avanti/i.test(v);
     const nuda = q.replace(new RegExp('^(?:' + LAV_ART + ')', 'i'), ''), senza = nuda.replace(LAV_TASK, '').replace(new RegExp('^(?:' + LAV_ART + ')', 'i'), ''); if (senza !== nuda) q = senza; else if (!/^(?:mi[aeo]|miei|nostr\w)\s/i.test(nuda)) q = nuda; q = q.replace(/[\s.,;:!?]+$/, '');
-    if (!q && !ieri) continue; if (q && ((LAV_NO.test(senza) && !(nudaA && /^gwork/i.test(senza))) || VAGO.test(q) || !parole(q).length || /^(?:di|da|in|con|per|a|che)\s/i.test(q))) { if (lista) continue; break; } out.push({ q: q, ieri: ieri, fin: /^(?:fatto|finito|term|compl|concl)/i.test(v) });
+    if (!q && !ieri) continue; if (q && ((az && LAV_AZNO.test(q)) || (LAV_NO.test(senza) && !(nudaA && /^gwork/i.test(senza))) || VAGO.test(q) || !parole(q).length || /^(?:di|da|in|con|per|a|che)\s/i.test(q))) { if (lista) continue; break; } out.push({ q: q, v: az ? v : '', n: az && q ? v + ' ' + (senza === nuda ? piena : q) : q, ieri: ieri, fin: az || /^(?:fatto|finito|term|compl|concl)/i.test(v) });
   }
   return out;
 }
 /* la task gia' scritta di cui parla: ieri, la pool, oggi in un'altra sessione, gli altri giorni. `q` vuoto = «la task di ieri» */
 function cercaLavoro(d, qui) {
-  const k1 = kPiu(qui.k, -1), g0 = (puntoDi(qui.k, qui.id) || {}).gws, T = tstore.tasks.filter(x => !x.evento && !(x.giorno === qui.k && gwsDi(x.gws).includes(g0))), nn = new Set((mancate[k1] || []).map(x => norma(x.nome))), di = x => x.giorno === k1 || (!x.giorno && nn.has(norma(x.nome))), ap = T.filter(x => !fattaT(x)), I = [ap.filter(di), T.filter(x => di(x) && fattaT(x))];
+  const k1 = kPiu(qui.k, -1), g0 = (puntoDi(qui.k, qui.id) || {}).gws, altro = x => !!d.v && LAV_AZ.test(x.nome) && /^\S+(?:are|ere|ire)(?![a-zà-ú])/i.test(x.nome) && azLav(x.nome) !== azLav(d.v), T = tstore.tasks.filter(x => !x.evento && !altro(x) && !(x.giorno === qui.k && gwsDi(x.gws).includes(g0))), nn = new Set((mancate[k1] || []).map(x => norma(x.nome))), di = x => x.giorno === k1 || (!x.giorno && nn.has(norma(x.nome))), ap = T.filter(x => !fattaT(x)), I = [ap.filter(di), T.filter(x => di(x) && fattaT(x))];
   if (d.ieri) for (const l of I) { if (!d.q) { if (l.length === 1) return l[0]; continue; } const n = parole(d.q).length, c = l.map(x => [coperte(d.q, x.nome), x]).sort((a, b) => b[0] - a[0]), y = taskCome(l, d.q); if (y) return y; if (c.length && c[0][0] / n >= .6 && (!c[1] || c[1][0] < c[0][0])) return c[0][1]; }
-  if (!d.q) return null; for (const l of [I[0], ap.filter(x => !x.giorno), T.filter(x => x.giorno === qui.k), ap.filter(x => x.giorno > qui.k).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)), ap]) { const y = taskCome(l, d.q); if (y) return y; } return null;
+  if (!d.q) return null; for (const l of [I[0], ap.filter(x => !x.giorno), T.filter(x => x.giorno === qui.k), ap.filter(x => x.giorno > qui.k).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)), ap]) { const y = taskCome(l, d.q) || (d.v && taskCome(l, d.n)); if (y) return y; } return null;
 }
 /* l'ordine che la porta qui, fatta. Se e' in programma piu' avanti e non dice di averla finita, resta anche la' */
 function ordLavoro(d, y, v, qui) {
-  const l = routineFor(qui.k), i = l.findIndex(t => t.id === qui.id), g = /(?<![a-zà-ú])(?:g|gi|ji|gì|jay)[\s.\-]{0,2}w[a-z]*(?![a-zà-ú])/i.exec(v), nome = y ? y.nome : maiu(d.q.replace(/gwork/g, g ? g[0] : 'G Work')), poi = !!y && !fattaT(y) && (y.giorno > qui.k || (y.giorno === qui.k && gwsDi(y.gws).some(w => l.findIndex(t => t.gws === w) > i)));
+  const l = routineFor(qui.k), i = l.findIndex(t => t.id === qui.id), g = /(?<![a-zà-ú])(?:g|gi|ji|gì|jay)[\s.\-]{0,2}w[a-z]*(?![a-zà-ú])/i.exec(v), nome = y ? y.nome : maiu((d.n || d.q).replace(/gwork/g, g ? g[0] : 'G Work')), poi = !!y && !fattaT(y) && (y.giorno > qui.k || (y.giorno === qui.k && gwsDi(y.gws).some(w => l.findIndex(t => t.gws === w) > i)));
   return { modo: 'nuova', fatta: true, detta: true, nome: nome.slice(0, 200), c: '+' + norma(nome), sua: y ? y.id : null, anche: !!y && (fattaT(y) || (poi && !d.fin)), sp: null, frase: nome };
 }
 /* legge il rapporto: { resto: la parte che racconta, su: spuntate, togli, ord, no: non capite, tutte: le non fatte vanno la' } */
@@ -3576,6 +3584,12 @@ function leggiOrdini(v, qui, salvato) {
     const pezzi_ = pezziRap(fr); for (const p of pezzi_) {
       if (p.muto) { via(); continue; }
       if (p.tipo === 'dico') {
+        /* porta qui il lavoro detto, se non e' gia' una riga */
+        const porta = l => { for (const d of l) {
+          const q1 = d.q.replace(/(?<![a-zà-ú\d])(?:\d+|due|tre|quattro|cinque|sei|sette|otto|nove|dieci)(?![a-zà-ú\d])/gi, ' '); if (d.q && (righe.some(r => parlaDi(r, d.q) || (parole(q1).length && coperte(q1, r.nome) === parole(q1).length)) || taskCome(righe, d.q) || (d.v && taskCome(righe, d.n)) || routineFor(qui.k).some(t => !vuoleRap(t) && coperte(d.q, nomeTappa(t)) === parole(d.q).length))) continue;
+          const y = cercaLavoro(d, qui); if (!d.q && !y) { if (!vecchia) R.no.push(p.grezzo); continue; } const o = ordLavoro(d, y, v, qui); if (!R.ord.some(e => e.c === o.c)) metti(o);
+        } };
+        const n1 = pezzi_[pezzi_.indexOf(p) + 1], p0 = pezzi_[pezzi_.indexOf(p) - 1]; if (ultimoP && !ultimoP.g) porta(lavoroPrima(p0, p));
         const tieni = []; ultimoP = null; restoP = false; if (tema && tema.fatta && /(?<!non\s+)(?<![a-zà-ú])(?:l'|l[aeio]\s+)\s*ho\s+(?:\S+\s+)?(?:finit|terminat|completat|conclus|chius)/i.test(p.grezzo) && !fattaT(findTask(tema.sua) || {})) tema.anche = false;
         for (const y of p.grezzo.split(/([,]|(?<![a-zà-ú])(?:e|poi|ma|per[òo]|mentre)(?![a-zà-ú]))/i)) {
           if (!y.trim() || /^(?:,|e|poi|ma|per[òo]|mentre)$/i.test(y.trim())) { tieni.push(y); continue; }
@@ -3594,11 +3608,8 @@ function leggiOrdini(v, qui, salvato) {
           if (g && futuro && !fatto && !nega) { via(); R.no.push(y); continue; } tieni.push(y);
         }
         /* «…e il preventivo lo rimando»: quel nome e' del verbo dopo. «Ieri ho lavorato a» non e' di questa sessione */
-        const n1 = pezzi_[pezzi_.indexOf(p) + 1], p0 = pezzi_[pezzi_.indexOf(p) - 1], suoT = ultimoP && ultimoP.g ? tema : null, lav = p0 && /(?<!(?<![a-zà-ú])d[ia]\s)(?<![a-zà-ú])ieri(?:\s+[a-zà-ú]+)?\W*$/i.test(p0.grezzo) ? '' : n1 && n1.pron ? p.grezzo.replace(/(?:,|\s(?:e|poi|ma|mentre))\s+(?:(?:poi|invece|anche)\s+)?(?:il|lo|la|l'|i|gli|le)[\s']\s*[^,]{2,60}$/i, '') : p.grezzo;
-        for (const d of lavoroDetto(lav)) {
-          if (d.q && (righe.some(r => parlaDi(r, d.q) || coperte(d.q, r.nome) === parole(d.q).length) || taskCome(righe, d.q) || routineFor(qui.k).some(t => !vuoleRap(t) && coperte(d.q, nomeTappa(t)) === parole(d.q).length))) continue;
-          const y = cercaLavoro(d, qui); if (!d.q && !y) { if (!vecchia) R.no.push(p.grezzo); continue; } const o = ordLavoro(d, y, v, qui); if (!R.ord.some(e => e.c === o.c)) metti(o);
-        }
+        const suoT = ultimoP && ultimoP.g ? tema : null, lav = p0 && /(?<!(?<![a-zà-ú])d[ia]\s)(?<![a-zà-ú])ieri(?:\s+[a-zà-ú]+)?\W*$/i.test(p0.grezzo) ? '' : n1 && (n1.pron || /^\s*(?:non\s+)?(?:l'|l[aeio]\s+)\s*ho(?![a-zà-ú])/i.test(n1.grezzo)) ? p.grezzo.replace(/(?:,|\s(?:e|poi|ma|mentre))\s+(?:(?:poi|invece|anche)\s+)?(?:il|lo|la|l'|i|gli|le)[\s']\s*[^,]{2,60}$/i, '') : p.grezzo;
+        porta(lavoroDetto(lav));
         if (suoT) tema = suoT;
         ultimoG = tieni; dico += tieni.join(''); continue;
       }
@@ -3759,7 +3770,7 @@ function apriRapporto(k, t, detto) {
       if (y.qui) { const r = l.find(e => e.c === y.c); if (!r || r.ferma || (y.modo === 'leva' && (r.fissa || r.ev))) continue; r.ord = y; r.w = w; r.togli = false; if (y.modo === 'leva') { r.leva = true; r.on = false; } else if (y.modo === 'sposta') r.on = false; else if (y.spunta) r.on = true; continue; }
       if (y.id) { const e = findTask(y.id); if (e) l.push({ nome: e.nome, c: y.c, id: y.id, ord: y, w: w, togli: y.modo === 'via' }); continue; }
       const quiS = y.fatta ? w.dove.some(d => d.k === k && d.g === t.gws) : !w.no && !w.pool && w.dove.length === 1 && w.dove[0].k === k && w.dove[0].g === t.gws, gia = quiS && !y.nuovaD && l.find(e => e.c === norma(y.nome)); if (gia) { gia.togli = false; if (y.fatta) gia.on = true; continue; }
-      const p = y.nuovaD ? null : y.sua ? findTask(y.sua) : poolCon(y.nome) || (/^\S+(?:are|ere|ire)(?![a-zà-ú])/i.test(y.nome) ? null : taskCome(tstore.tasks.filter(e => !e.evento && !e.giorno && !fattaMenu(e)), y.nome)), c2 = w.dove.length && !y.nuovaD ? tstore.tasks.find(e => !e.evento && norma(e.nome) === norma(y.nome) && w.dove.every(d => e.giorno === d.k && gwsDi(e.gws).includes(d.g))) : null; if (c2 && salvato) continue;
+      const p = y.nuovaD ? null : 'sua' in y ? (y.sua ? findTask(y.sua) : null) : poolCon(y.nome) || (/^\S+(?:are|ere|ire)(?![a-zà-ú])/i.test(y.nome) ? null : taskCome(tstore.tasks.filter(e => !e.evento && !e.giorno && !fattaMenu(e)), y.nome)), c2 = w.dove.length && !y.nuovaD ? tstore.tasks.find(e => !e.evento && norma(e.nome) === norma(y.nome) && w.dove.every(d => e.giorno === d.k && gwsDi(e.gws).includes(d.g))) : null; if (c2 && salvato) continue;
       l.push({ nome: p ? p.nome : y.nome, c: y.c, on: !!y.fatta && quiS, nuova: true, quiS: quiS, pool: p ? p.id : null, gia: !!c2, ord: y, w: w });
     }
     for (const n of o.no) l.push({ nome: n[0] === '=' ? n.slice(1) : 'Non ho capito: «' + maiu(n.replace(/^[\s,]*(?:(?:e|poi|quindi)\s+)*/i, '').replace(/[\s,.;]+$/, '')) + '»', c: 'no ' + n, muta: true });
@@ -3830,7 +3841,9 @@ function azRapporto(testo, ctx, det) {
 }
 function leggiRap(testo, ctx, det) {
   const k = ctx.k, l = routineFor(k), i = l.findIndex(t => t.id === ctx.id), t = l[i], righe = previste(k, i), nuove = []; if (allena(t)) return azSensazioni(testo, k, t);
-  const parla = (r, p) => lavoro(t) ? parlaDi(r, p) : righeDette(righe, p).indexOf(r) >= 0;
+  /* «landing page di Elixir» non e' «Landing page di Solarium»: se un'altra riga ha le stesse parole dette e una in piu', e' quella */
+  const dette = (r, p) => { const w = parole(p); return [...new Set(parole(r.nome))].filter(x => w.includes(x)); }, vince = (r, p) => { const a = dette(r, p), w = parole(p); return !a.length || (simile(r.nome, p) === 1 && a.some(x => w.filter(y => y === x).length > 1)) || !righe.some(z => { if (z === r) return false; const b = dette(z, p); return b.length > a.length && a.every(x => b.includes(x)); }); };
+  const parla = (r, p) => lavoro(t) ? parlaDi(r, p) && vince(r, p) : righeDette(righe, p).indexOf(r) >= 0;
   /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
   const s = det ? '' : testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
   const nuovaFatta = (n, sc) => ({ nome: n, on: true, nuova: true, scambio: sc, scrivi: a => {
