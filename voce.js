@@ -17,7 +17,7 @@
 
   /* ---------------------------------------------------- Claude: capisce --- */
   const S = { type: 'string' }, L = { type: 'array', items: S };
-  const AZIONI = ['task_nuova', 'task_cambia', 'task_sposta', 'task_fatta', 'task_togli', 'punto_cambia', 'punto_togli', 'punto_nuovo', 'giorno_come', 'riga_aggiungi', 'riga_cambia', 'riga_togli', 'versione',
+  const AZIONI = ['task_nuova', 'task_cambia', 'task_sposta', 'task_fatta', 'task_togli', 'punto_cambia', 'punto_togli', 'punto_nuovo', 'giorno_come', 'giorni_scambia', 'riga_aggiungi', 'riga_cambia', 'riga_togli', 'versione',
     'appuntamento_nuovo', 'appuntamento_cambia', 'appuntamento_togli', 'resoconto', 'esito', 'storia', 'dieta', 'workout', 'cliente_nuovo', 'cliente_togli', 'cliente_piano', 'cliente_cambia',
     'task_via', 'task_pool', 'task_riapri', 'spunta', 'spunta_togli', 'red_line_nuova', 'red_line_cambia', 'red_line_togli', 'red_line_spunta', 'med', 'storia_cambia', 'storia_togli', 'scheda', 'pasto_nuovo', 'pasto_togli', 'aspetto', 'domanda'];
   const CAMPI = { tipo: { type: 'string', enum: AZIONI }, id: S, giorno: S, punto: S, nome: S, testo: S, da: S, a: S, importanza: { type: 'string', enum: ['', 'A', 'B', 'C'] }, cliente: S, vale: { type: 'string', enum: ['', 'giorno', 'settimana', 'settimane', 'ogni', 'sempre', 'tutti'] }, settimane: { type: 'integer' }, elenco: L, tolte: L, nuove: L };
@@ -50,6 +50,7 @@ Azioni
 - task_togli: id. La task si elimina, solo se lo dice chiaro: «cancella X», «elimina X», «X non serve più», «togli X dalla pool». «Togli» senza «dalla pool» non elimina mai: nel dubbio task_via. «Togli X e mettila domani» è task_sposta.
 - punto_cambia: giorno, punto e i campi che cambiano: nome, da, a. Se sposta l'inizio e non dice la fine, a "": l'app tiene la durata.
 - giorno_come: un giorno che da una certa ora diventa uguale a un altro («mercoledì dalle 17:30 come lunedì», «da lì in poi riprendi la routine di lunedì»). giorno = il giorno che cambia, testo = la data YYYY-MM-DD del giorno da copiare, da = da che ora, in elenco i nomi da cambiare, uno per voce, nella forma «nome di prima = nome nuovo» («Secondo workout = Wing Chun»). Vale anche per «venerdì la stessa cosa di mercoledì» o «lo stesso anche venerdì»: testo = quella data, da "" se non dice l'ora (l'app parte da dove comincia il cambio). Fa tutto lei: non aggiungere punto_togli, punto_nuovo o punto_cambia per quella parte. Se non è chiaro da quale giorno, chiedi.
+- giorni_scambia: due giorni si scambiano la giornata, tutta o solo una fascia di ore («inverti martedì e mercoledì dalle 6:45 alle 17:15», «scambia», «gira», «metti quello di martedì a mercoledì e viceversa»). giorno = il primo giorno, testo = la data YYYY-MM-DD del secondo, da e a = la fascia; "" se non la dice, cioè tutto il giorno. L'app porta di là sessioni, punti, impegni e task insieme e non tocca quello che sta fuori dalla fascia. Fa tutto lei, una volta sola per frase: non aggiungere task_sposta, punto_togli, punto_nuovo, punto_cambia o giorno_come per rifare lo scambio, e non chiedere conferme. Se dice che le task non sono arrivate, o cosa era sbagliato prima, sta spiegando perché lo chiede: non è un'altra azione. Un'eccezione detta nella stessa frase («la task X va dentro Y») è una task_sposta in più: giorno e punto di dove si trova Y dopo lo scambio. Se vuole scambiare un punto solo («il workout di martedì con quello di mercoledì») non è questa.
 - Un punto che c'è già nella giornata (Cena, Wing Chun, un workout, una sessione) si sposta con punto_cambia: punto_nuovo solo per una cosa che nella giornata non c'è.
 - Una G Work, una Golden Hour o un altro punto col nome di una sessione è una sessione: dentro ci vanno le task.
 - punto_togli: giorno, punto. punto_nuovo: giorno, nome, da, a. "Al posto di X metti Y" è punto_togli di X più punto_nuovo di Y con gli stessi orari.
@@ -196,6 +197,7 @@ Azioni
         const nomi = {}; for (const r of x.elenco || []) { const m = /^(.+?)\s*(?:=|→|->)\s*(.+)$/.exec(r); if (m) nomi[m[1].trim()] = maiu(m[2].trim()); }
         return { txt: maiu(lungo(k)) + ' dalle ' + oraDa(dal) + ' come ' + lungo(src).split(' ')[0], inc: true, fai: () => comeGiorno(k, src, dal, nomi) };
       }
+      case 'giorni_scambia': { const b = DATA.test(testo) ? testo : (giornoIn(testo) || {}).k; if (!k || !b || k === b) return ko('Quali due giorni scambio?'); return azGiorni({ a: k, b: b, da: minuti(x.da), al: minuti(x.a) }); }
       case 'versione': { const v = vicino && PV.ver[wdDi(k)], si = v && uguale(v.nome, nome); if (!v || (!si && !uguale(nome, 'Base'))) return ko('Quel giorno non ha la versione «' + nome + '»'); return { txt: maiu(lungo(k)) + ': ' + (si ? v.nome : 'base'), fai: () => giovediWC(k, !!si) }; }
       case 'appuntamento_nuovo': if (!nome || !k) return ko('Appuntamento «' + nome + '»: che giorno?'); if (!ore) return ko('«' + nome + '»: a che ora?');
         return { txt: 'Appuntamento: ' + maiu(nome) + ', ' + quandoP(k) + ' alle ' + oraDa(ore.da) + (ore.a ? '–' + oraDa(ore.a) : ' (durata non detta: un\'ora)'), fai: () => { PV.eventi.push(Object.assign({ k: k, id: newId(), title: maiu(nome) }, inizioFine(k, ore.da, ore.a))); caricaEventi(); } };
@@ -227,6 +229,7 @@ Azioni
     /* «togli X dalla Golden Hour»: se Claude toglie tutta la sessione, vale la task */
     const tolte = [];
     ctx.detto = t || ''; l = l.filter(x => { const z = x && x.tipo === 'punto_togli' && x.giorno ? daSessione(x.giorno, x.punto, ctx.detto) : []; if (z.length) tolte.push(...z); return !z.length; });
+    const sc = conScambio(l, ctx, ctx.detto, x => una(x, ctx)); if (sc) { tolte.push(...sc.fatte); l = sc.resto; }
     const v = l.flatMap(x => { const r = una(x || {}, ctx); return x && x.tipo === 'task_nuova' && WEEKLY(x.elenco) ? conWeekly([].concat(r)) : r; }); if (v.length === 1 && v[0].rapporto) return v[0].rapporto;
     /* insieme ad altro, il resoconto e' un'azione sola */
     return conFrase(tolte.concat(v).map(a => (a.rapporto ? { txt: 'Resoconto di ' + a.nome + ', ' + quandoP(a.k), fai: () => { for (const r of a.rapporto) if (r.fai) r.fai(); } } : a)), t);
@@ -235,7 +238,7 @@ Azioni
   /* torna { crea } per applicare, oppure { ko }. Se di tante parti ne manca qualcuna: { crea, resto, perche } */
   const RIPROVA = /manca la rete|troppe richieste|pieno|errore 5|non valida/;
   async function chiedi(ctx, t, o) {
-    o = o || {}; const p = o.prima ? [t] : dividi(t), esiti = new Array(p.length); let fatte = 0, i = 0; if (o.passo) o.passo(0, p.length);
+    o = o || {}; const p = o.prima || leggiScambio(ctx, t) ? [t] : dividi(t), esiti = new Array(p.length); let fatte = 0, i = 0; if (o.passo) o.passo(0, p.length);
     const uno = async () => { while (i < p.length) {
       const n = i++, parte = p.length > 1 ? p[n] : ''; let r = await claude(ctx, t, parte, o.prima); if (r.ko && RIPROVA.test(r.ko)) { await new Promise(si => setTimeout(si, 1500)); r = await claude(ctx, t, parte, o.prima); }
       esiti[n] = r; if (!r.ko && o.passo) o.passo(++fatte, p.length); } };
