@@ -268,6 +268,7 @@ Il RAPPORTO di una sessione
 Questa volta non ricevi una FRASE ma un RAPPORTO, dettato alla fine della sessione scritta in "posto", e l'ELENCO delle cose di quella sessione. Vale tutto quello scritto sopra, ma qui comandano queste regole. L'app mostra una riga per ogni cosa che capisci e la fa solo quando lui preme Salva. Non usare mai resoconto.
 Conta il senso, non la parola esatta. Per ogni cosa nominata scegli uno di questi sei significati:
 1. Fatta («ho finito», «mandato», «completato»): il nome in fatte, copiato identico dall'ELENCO, anche se lui lo dice in modo diverso o abbreviato. Se dice di aver fatto tutto, mettile tutte.
+   Lavoro fatto che non è nell'ELENCO («ho lavorato a X», «ho lavorato la X», «ho fatto X», «ho proseguito», «portato avanti», «finito X»): è una task fatta in questa sessione, non lasciarla mai fuori. Usa task_fatta, una per ogni cosa: con l'id se quella task è nel CONTESTO (nella pool, a ieri o in un altro giorno, anche detta con altre parole); se non c'è, id "" e in nome le sue parole, togliendo solo «ho lavorato a» e simili. Mai task_nuova. «Ho seguito la task» vale «ho proseguito»: la dettatura sbaglia, ripete le parole («Ho Ho») e salta i punti, quindi una frase può contenere più lavori. Se dice «la task di ieri», cercala fra quelle di ieri e nella pool. Se di quel lavoro dice anche dove continua, task_continua con l'id. Non sono task i racconti («ho lavorato bene», «ho lavorato tre ore», «ho lavorato poco», «ho parlato con…»), le cose che dice di non aver fatto, e il lavoro che è già nell'ELENCO detto con altre parole.
 2. Prosegue («fatta a metà, la finisco…», «ho iniziato… la finirò…», «proseguo», «continuo», «aggiungila anche a»): task_continua con l'id di quella task, e il nome anche in fatte. È la stessa task che va avanti in un'altra sessione, non una nuova.
 3. Rimandata («rimando», «la sposto», «la faccio dopo», «non ce l'ho fatta, domani», «slitta», «mettila invece nella…»): task_sposta con l'id. Non va in fatte: si toglie da questa sessione e va là. «La finisco domani» dopo aver detto di averne fatto una parte è 2; senza averci fatto niente è 3.
 4. Non fatta («non l'ho fatta», «il resto no»): non metterla da nessuna parte.
@@ -284,11 +285,12 @@ Attento all'italiano
 - I pronomi («aggiungila», «la sposto», «mettile importanza B») parlano dell'ultima cosa nominata.
 - I ripensamenti («no anzi, mettila domani»): vale l'ultima cosa detta. Per la stessa task un ordine solo, l'ultimo.
 - La stessa cosa detta due volte («la finirò nella prima Gwork, quindi aggiungila alla 1 G work») è un ordine solo.
-- Una frase può contenere più ordini: rileggi il RAPPORTO alla fine e controlla di averli presi tutti. Un ordine che non capisci è una "domanda", con le sue parole in nome.
+- Una frase può contenere più ordini e più lavori fatti: rileggi il RAPPORTO alla fine e controlla di averli presi tutti. Un ordine che non capisci è una "domanda", con le sue parole in nome.
 - In task_nuova, task_sposta e task_continua metti importanza e cliente solo se li dice. Cambiare solo importanza o cliente è task_cambia.
 - I cambi della giornata (cena, workout, un impegno) sono le azioni di sopra. La Routine fissa da qui non si cambia mai.
 - Se c'è GIÀ SALVATO, è il testo di prima: i suoi ordini sono già stati fatti, fai solo quelli nuovi.
 Esempi
+- «Non ho lavorato la pagina di Rossi. Ho Ho seguito la task di ieri di scrittura del copione e l'ho terminato Ho lavorato al listino e ho lavorato la mia applicazione» → fatte: niente; task_fatta con l'id di «Scrivere il copione»; task_fatta con nome «Listino»; task_fatta con nome «La mia applicazione».
 - «Ho iniziato il video, metà, la finisco nella prima G work» → fatte: il video; task_continua, giorno oggi, punto della prima G Work.
 - «Il follow up lo rimando a domani» → niente in fatte; task_sposta, giorno domani, punto "", libera true.
 - «Domani devo controllare che il cambio sia avvenuto, dopo che torno da Pavia» → task_nuova, giorno domani, dopo = il nome dell'impegno di Pavia.

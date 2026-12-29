@@ -3364,7 +3364,7 @@ const BOZZE_R = 'gwork-bozze-rapporto', dlgRap = (() => { const d = el('dialog',
 const bozzeR = () => { try { return JSON.parse(localStorage.getItem(BOZZE_R)) || {}; } catch (e) { return {}; } }, bozzaR = (q, v) => { const b = bozzeR(); if (v == null) delete b[q]; else b[q] = v; localStorage.setItem(BOZZE_R, JSON.stringify(b)); };
 /* ---- il rapporto esegue quello che gli dico (Simone, 28 dicembre 2026) ----
    Qui si leggono le frasi senza Claude, e si ricontrolla quello che Claude risponde. Sei significati, gli stessi scritti a Claude in voce.js:
-   1 fatta: si spunta. 2 prosegue: spuntata qui, la stessa task anche la'. 3 rimandata: tolta da qui senza spunta, la stessa task va la'.
+   1 fatta: si spunta; se qui non c'era entra gia' fatta (lavoroDetto). 2 prosegue: spuntata qui, la stessa task anche la'. 3 rimandata: tolta da qui senza spunta, la stessa task va la'.
    4 non fatta: resta com'e'. 5 tolta («togli»): via da questa sessione, come la ×, e se non
    sta altrove torna nella pool; si elimina solo se lo dice («cancella», «elimina», «non serve più», «togli dalla pool»). 6 nuova: si crea. Se la stessa task riceve due ordini vale l'ultimo.
    Un ordine e' { modo: 'continua' | 'sposta' | 'nuova' | 'leva' (tolta) | 'via' (eliminata) | 'cambia' (importanza, cliente) | 'altro' (la giornata), nome, c, id, sp }:
@@ -3511,6 +3511,41 @@ const LEVA_V = /^(?:togli|tolg|lev|rimuov)/i, POOL_R = /(?<![a-zà-ú])d(?:alla|
 const ELIMINA_R = /(?<![a-zà-ú])(?:cancell|elimin|annull|scart|butt|lasci\w*\s+(?:perdere|stare)|non\s+(?:mi\s+|ci\s+)?(?:serv|interess)|non\s+(?:\S+\s+){1,3}più(?![a-zà-ú])|dalla\s+pool)/i, NONTOGLI_R = /(?<![a-zà-ú])non\s+(?:l[aoei]\s+|l')?(?:devi\s+|voglio\s+)?(?:togli|tolg|lev|rimuov|cancell|elimin)/i;
 /* la sessione nominata in «togli X dalla 2 G work di domani», anche se e' gia' passata */
 const sessDetta = (k, s) => { const V = routineFor(k).filter(vuoleRap), G = V.filter(t => !eGold(t)); return s.s === 'gold' ? V.find(eGold) : s.s === 'easy' ? V.find(eEasy) : s.s === 'num' ? G.find(t => numS(t) === s.n) || (s.n === 1 ? G[0] : null) : s.s === 'nome' ? V.find(t => norma(nomeTappa(t)) === norma(s.nome)) : null; };
+/* 1 bis, il lavoro fatto che qui non era previsto: «ho lavorato a X», «ho fatto X», «ho (pro)seguito / portato avanti / finito X». Se la task c'e'
+   (ieri, pool, altri giorni) entra lei, se no nasce, sempre gia' fatta. I racconti («ho lavorato bene», «tre ore») no (Simone, 29 dicembre 2026) */
+const LAV_V = '(?:lavorato|(?:pro)?seguito|continuato|(?:portato|mandato|andat[oa])\\s+avanti|fatto|finito|terminato|completato|concluso)(?![a-zà-ú])', LAV_AVV = '(?:(?:poi|anche|già|invece|ancora|pure|finalmente|inoltre|oggi|stamattina)\\s+)*';
+const LAV_R = new RegExp('^(.*?)(?<![a-zà-ú\'])(?:ho|abbiamo|sono(?=\\s+(?:\\S+\\s+)?andat))\\s+' + LAV_AVV + '(' + LAV_V + ')\\s*(.*)$', 'i'), LAV_NUDO = new RegExp('^\\s*(?:e\\s+|ho\\s+)?' + LAV_AVV + '(' + LAV_V + ')\\s*(.*)$', 'i'), LAV_ART = '(?:il|lo|la|i|gli|le|una?|uno)\\s+|(?:l|un)\'\\s*', LAV_PREP = '(?:ad?|al|allo|alla|ai|agli|alle|su|sul|sullo|sulla|sui|sugli|sulle)\\s+|(?:all|sull)\'\\s*';
+const LAV_DURA = '(?:per\\s+)?(?:circa\\s+)?(?:(?:un|mezz)\'?\\s*ora|\\S+\\s+or[ae]|\\S+\\s+minuti)(?:\\s+e\\s+(?:mezz[ao]|un\\s+quarto))?|tutt[ao]\\s+(?:l[ao]\\s+|il\\s+)?(?:tempo|mattin[ao]|mattinata|pomeriggio|giorno|giornata|sera|sessione)', LAV_TESTA = new RegExp('^(?:(?:' + LAV_DURA + '|bene|male|molto|tanto|poco|parecchio|solo|soltanto|ancora|anche|poi|oggi|stamattina|un\\s+(?:po\'?|pochino|sacco))(?=\\s|$)|a\\s+lavorare(?=\\s))\\s*', 'i'), LAV_CODA = new RegExp('\\s+(?:' + LAV_DURA + '|bene|male|molto|tanto|oggi|stamattina|stamani|adesso|insieme|un\\s+po\'?|e\\s+basta|e|poi|anche|in\\s+questa\\s+sessione|nella\\s+golden(?:\\s+hour)?)\\s*$', 'i');
+const LAV_NO = /^(?:(?:buon|ottim|gran|bel|piccol|brev|altr|tant|molt|divers|poc|mi|tutt|sol|po'?|un)[a-z]*\s+)*(?:casa|lungo|fondo|massimo|meglio|computer|pc|ritmo|rilento|distanza|mano|sacco|po'?|or[ae]|minut[oi]|mattin[ao]|mattinata|pomeriggio|sera|serata|notte|giorn[oi]|giornata|tempo|tard[io]|presto|prima|bene|male|pausa|colazione|pranzo|cena|merenda|doccia|fatica|schifo|casino|finta|error[ei]|sbaglio|possibile|passi?|progressi|sforz[oi]|giro|confusione|così|niente|nulla|metà|quasi|cos[ae]|task|attività|lavor[oi]|lavorare|resto|tutt[oaie]|quell[oaie]|quest[oaie]|sessione|golden|gwork|consigli[oi]?|istruzioni)(?![a-zà-ú])/i;
+const LAV_IERI = /\s*(?<![a-zà-ú])(?:(?:che\s+)?(?:avevo\s+)?(?:iniziat|cominciat|lasciat|rimast)[oa]\s+)?(?:(?:di|da)\s+)?ieri(?![a-zà-ú])/i, LAV_TASK = /^(?:(?:stess[ao]|mi[ao]|altr[ao])\s+)?(?:task|attivit[aà]|lavoro|cosa)(?:\s+(?:(?:che\s+si\s+chiama|d(?:i|el|ella|ello|ei|elle|egli)|sul?|sulla|sulle|per)\s+|(?:dell|sull)')|\s*$)/i;
+/* torna [{ q: il nome, ieri, fin }] */
+function lavoroDetto(s) {
+  s = s.replace(/(?<![a-zà-ú'])([a-zà-ú]+)(?:\s+\1)+(?![a-zà-ú'])/gi, '$1').trim(); const m = LAV_R.exec(s), n = m || LAV_NUDO.exec(s); if (!n) return [];
+  if (m && /(?<![a-zà-ú])(?:non|né|mai|neanche|nemmeno|ieri)(?![a-zà-ú])|(?:(?<![a-zà-ú])(?:che|quando|se|dopo|appena|cosa|quello|quanto|come|dove|cui|l[aoei]|ci|ne|mi|ce)|')\s*$/i.test(m[1])) return [];
+  let v = m ? m[2] : n[1], o = (m ? m[3] : n[2]).split(/\s+(?:ma|per[òo]|perch[eé]|quindi|cos[iì]|mentre|anche\s+se|al\s+posto|invece|tranne|(?:e\s+)?(?:(?:mi|ci|si)\s+)?(?:sono|è|era|va|devo|manca))(?![a-zà-ú])/i)[0]; const lista = /^\s*:/.test(o), out = []; o = o.replace(/^\s*:\s*/, '');
+  if (/(?<![a-zà-ú])ieri\s*$/i.test(o) && !/(?:di|da|iniziat\w|cominciat\w|lasciat\w)\s+ieri\s*$/i.test(o)) return [];
+  for (const [j, p] of o.split(new RegExp('\\s*,\\s*(?:e\\s+)?|\\s+(?:e|poi)\\s+(?=' + LAV_AVV + '(?:' + LAV_V + '|' + LAV_ART + '|' + LAV_PREP + '))', 'i')).entries()) {
+    let q = p.trim(), era; const w = new RegExp('^' + LAV_AVV + '(' + LAV_V + ')\\s*', 'i').exec(q); if (w) { v = w[1]; q = q.slice(w[0].length); } const lav = /^(?:lavor|continu|andat)/i.test(v), vero = new RegExp('^(?:' + LAV_ART + '|' + LAV_PREP + ')', 'i');
+    if (lav) do { era = q; q = q.replace(LAV_TESTA, ''); } while (q !== era); if (j && !w && !lista && !vero.test(q)) break;
+    const pr = new RegExp('^(?:' + LAV_PREP + (/^andat/i.test(v) ? '|(?:con|col)\\s+' : '') + ')', 'i').exec(q), nudaA = pr && /^(?:a|su)\s/i.test(pr[0]); if (lav && !lista && !pr && !vero.test(q)) break; if (pr && !lav && !w && !j) break;
+    if (pr) { q = q.slice(pr[0].length); if (/^(?:mi[aeo]|miei|nostr\w)\s/i.test(q)) q = ({ a: 'la ', e: 'le ', i: 'i ' }[/^\S*?(a|e|i)?\s/.exec(pr[0])[1]] || 'il ') + q; }
+    q = q.replace(/^di\s+(?=[a-zà-ú]+(?:are|ere|ire|rre)(?![a-zà-ú]))/i, ''); const ieri = LAV_IERI.test(q); q = q.replace(LAV_IERI, ' ').trim(); do { era = q; q = q.replace(LAV_CODA, ''); } while (q !== era);
+    const nuda = q.replace(new RegExp('^(?:' + LAV_ART + ')', 'i'), ''), senza = nuda.replace(LAV_TASK, '').replace(new RegExp('^(?:' + LAV_ART + ')', 'i'), ''); if (senza !== nuda) q = senza; else if (!/^(?:mi[aeo]|miei|nostr\w)\s/i.test(nuda)) q = nuda; q = q.replace(/[\s.,;:!?]+$/, '');
+    if (!q && !ieri) continue; if (q && ((LAV_NO.test(senza) && !(nudaA && /^gwork/i.test(senza))) || VAGO.test(q) || !parole(q).length || /^(?:di|da|in|con|per|a|che)\s/i.test(q))) { if (lista) continue; break; } out.push({ q: q, ieri: ieri, fin: /^(?:fatto|finito|term|compl|concl)/i.test(v) });
+  }
+  return out;
+}
+/* la task gia' scritta di cui parla: ieri, la pool, oggi in un'altra sessione, gli altri giorni. `q` vuoto = «la task di ieri» */
+function cercaLavoro(d, qui) {
+  const k1 = kPiu(qui.k, -1), g0 = (puntoDi(qui.k, qui.id) || {}).gws, T = tstore.tasks.filter(x => !x.evento && !(x.giorno === qui.k && gwsDi(x.gws).includes(g0))), nn = new Set((mancate[k1] || []).map(x => norma(x.nome))), di = x => x.giorno === k1 || (!x.giorno && nn.has(norma(x.nome))), ap = T.filter(x => !fattaT(x)), I = [ap.filter(di), T.filter(x => di(x) && fattaT(x))];
+  if (d.ieri) for (const l of I) { if (!d.q) { if (l.length === 1) return l[0]; continue; } const n = parole(d.q).length, c = l.map(x => [coperte(d.q, x.nome), x]).sort((a, b) => b[0] - a[0]), y = taskCome(l, d.q); if (y) return y; if (c.length && c[0][0] / n >= .6 && (!c[1] || c[1][0] < c[0][0])) return c[0][1]; }
+  if (!d.q) return null; for (const l of [I[0], ap.filter(x => !x.giorno), T.filter(x => x.giorno === qui.k), ap.filter(x => x.giorno > qui.k).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)), ap]) { const y = taskCome(l, d.q); if (y) return y; } return null;
+}
+/* l'ordine che la porta qui, fatta. Se e' in programma piu' avanti e non dice di averla finita, resta anche la' */
+function ordLavoro(d, y, v, qui) {
+  const l = routineFor(qui.k), i = l.findIndex(t => t.id === qui.id), g = /(?<![a-zà-ú])(?:g|gi|ji|gì|jay)[\s.\-]{0,2}w[a-z]*(?![a-zà-ú])/i.exec(v), nome = y ? y.nome : maiu(d.q.replace(/gwork/g, g ? g[0] : 'G Work')), poi = !!y && !fattaT(y) && (y.giorno > qui.k || (y.giorno === qui.k && gwsDi(y.gws).some(w => l.findIndex(t => t.gws === w) > i)));
+  return { modo: 'nuova', fatta: true, detta: true, nome: nome.slice(0, 200), c: '+' + norma(nome), sua: y ? y.id : null, anche: !!y && (fattaT(y) || (poi && !d.fin)), sp: null, frase: nome };
+}
 /* legge il rapporto: { resto: la parte che racconta, su: spuntate, togli, ord, no: non capite, tutte: le non fatte vanno la' } */
 function leggiOrdini(v, qui, salvato) {
   const R = { resto: v, su: new Set(), giu: new Set(), togli: [], ord: [], no: [], tutte: null }, i = routineFor(qui.k).findIndex(x => x.id === qui.id); if (i < 0) return R;
@@ -3530,10 +3565,10 @@ function leggiOrdini(v, qui, salvato) {
   const nomiQui = s => { const l = s.split(/\s*,\s*(?:e\s+)?|\s+e\s+/i).map(PULITO).filter(Boolean); return l.length > 1 && l.every(q => { const r = quale_(q); return r && coperte(q, r.nome) === parole(q).length; }) ? l : nomiDi(s); };
   const l0 = frasi_(v); for (let n = 0; n < l0.length; n += 2) {
     const fr = l0[n], sep = l0[n + 1] || ''; if (!fr.trim()) { resto += fr + sep; continue; } const vecchia = vecchie.has(norma(fr)); let kFr = null, dico = ''; const via = () => { toccato = true; }, prima = vecchia && { ord: R.ord.map(o => [o, Object.assign({}, o)]), no: R.no.slice(), togli: R.togli.slice(), tutte: R.tutte };
-    for (const p of pezziRap(fr)) {
+    const pezzi_ = pezziRap(fr); for (const p of pezzi_) {
       if (p.muto) { via(); continue; }
       if (p.tipo === 'dico') {
-        const tieni = []; ultimoP = null; restoP = false;
+        const tieni = []; ultimoP = null; restoP = false; if (tema && tema.fatta && /(?<!non\s+)(?<![a-zà-ú])(?:l'|l[aeio]\s+)\s*ho\s+(?:\S+\s+)?(?:finit|terminat|completat|conclus|chius)/i.test(p.grezzo) && !fattaT(findTask(tema.sua) || {})) tema.anche = false;
         for (const y of p.grezzo.split(/([,]|(?<![a-zà-ú])(?:e|poi|ma|per[òo]|mentre)(?![a-zà-ú]))/i)) {
           if (!y.trim() || /^(?:,|e|poi|ma|per[òo]|mentre)$/i.test(y.trim())) { tieni.push(y); continue; }
           const g = quale_(y), nega = /(?<![a-zà-ú])non(?![a-zà-ú])/i.test(y), quasi = AVVIATA_R.test(y), daF = /(?<![a-zà-ú])(?:va|vanno|andr[àa]|deve\s+essere)\s+[a-zà-ú]+(?:at|it|ut|tt|us)[oaie](?![a-zà-ú])/i.test(y), fatto = FATTA.test(y) && !nega && !daF, lho = !g && fatto && !quasi && /^\s*(?:invece\s+)?(?:l'|l[aei]\s+)\s*(?:ho|abbiamo)(?![a-zà-ú])/i.test(y); if (g) tema = riga(g); const c = tema && tema.c;
@@ -3550,6 +3585,13 @@ function leggiOrdini(v, qui, salvato) {
           if (solaCoda || nudo || (g && futuro && /(?<![a-zà-ú])(?:rimandat|spostat|rinviat|slittat|posticipat)[oaie](?![a-zà-ú])/i.test(y) && !/(?<![a-zà-ú])non\s+(?:l'|l[aei]\s+)?(?:ho|è|sono)\s+(?:stat\w\s+)?(?:rimandat|spostat|rinviat)/i.test(y))) { via(); diRiga(tema.r, { modo: 'sposta', sp: sD }); continue; }
           if (g && futuro && !fatto && !nega) { via(); R.no.push(y); continue; } tieni.push(y);
         }
+        /* «…e il preventivo lo rimando»: quel nome e' del verbo dopo. «Ieri ho lavorato a» non e' di questa sessione */
+        const n1 = pezzi_[pezzi_.indexOf(p) + 1], p0 = pezzi_[pezzi_.indexOf(p) - 1], suoT = ultimoP && ultimoP.g ? tema : null, lav = p0 && /(?<!(?<![a-zà-ú])d[ia]\s)(?<![a-zà-ú])ieri(?:\s+[a-zà-ú]+)?\W*$/i.test(p0.grezzo) ? '' : n1 && n1.pron ? p.grezzo.replace(/(?:,|\s(?:e|poi|ma|mentre))\s+(?:(?:poi|invece|anche)\s+)?(?:il|lo|la|l'|i|gli|le)[\s']\s*[^,]{2,60}$/i, '') : p.grezzo;
+        for (const d of lavoroDetto(lav)) {
+          if (d.q && (righe.some(r => parlaDi(r, d.q) || coperte(d.q, r.nome) === parole(d.q).length) || taskCome(righe, d.q) || routineFor(qui.k).some(t => !vuoleRap(t) && coperte(d.q, nomeTappa(t)) === parole(d.q).length))) continue;
+          const y = cercaLavoro(d, qui); if (!d.q && !y) { if (!vecchia) R.no.push(p.grezzo); continue; } const o = ordLavoro(d, y, v, qui); if (!R.ord.some(e => e.c === o.c)) metti(o);
+        }
+        if (suoT) tema = suoT;
         ultimoG = tieni; dico += tieni.join(''); continue;
       }
       const d = dettoDove(p.t, kFr), at = attributi(d.resto); let sp = d.sp; if (!sp.ore && ['metti', 'sposta', 'cont', 'devo'].includes(p.tipo) && !routineFor(sp.kk[0] || oggiK()).some(t => !vuoleRap(t) && parole(at.resto).length && coperte(nomeTappa(t), at.resto) && !taskCome(righe, PULITO(at.resto.replace((oreIn(at.resto) || { m: '' }).m, ' '))))) { const o = oreIn(at.resto); if (o) { sp.ore = o.a > o.da ? { da: o.da, a: o.a } : { da: o.da }; at.resto = at.resto.replace(o.m, ' '); } } if (sp.kk.length) kFr = p.tipo === 'devo' ? sp.kk[0] : null; else if (kFr && !sp.pool && (p.tipo === 'metti' || p.tipo === 'devo' || !vuotoSp(sp)) && !(p.pron && vuotoSp(sp))) sp.kk = [kFr];
@@ -3603,6 +3645,7 @@ function leggiOrdini(v, qui, salvato) {
         if (ILRESTO_R.test(grezza) && (sposta || !tema)) { R.tutte = detto ? sp : PROSS(); continue; }
         if (!tema) { if (!cont) R.no.push(p.grezzo); continue; }
         if (!detto && !solo && !sposta && !(cont && !p.inf)) { if (!cont && !tema.modo) R.no.push(p.grezzo); continue; }
+        if (tema.fatta) { tema.poi = unisci(tema.poi, detto ? sp : PROSS()); if (at.rank) tema.rank = at.rank; if (at.cl) tema.cl = at.cl; continue; }
         if (tema.modo && !tema.qui) { const o = tema, era = Object.assign({}, o); ultimo = () => Object.assign(o, era); if (detto || sposta) o.sp = unisci(o.sp, detto ? sp : PROSS(), anche && detto && !stessoSp(o.sp, sp, qui)); if (at.rank) o.rank = at.rank; if (at.cl) o.cl = at.cl; continue; }
         const rr = tema.r || righe.find(y => norma(y.nome) === tema.c); if (rr) ordina(tema, rr); else R.no.push(p.grezzo); continue;
       }
@@ -3662,6 +3705,11 @@ function ordiniClaude(D, L, qui, v) {
   for (const x of D.azioni || []) {
     const T = /^task_/.test(x.tipo), y = T && x.id ? tstore.tasks.find(z => z.id === x.id && !z.evento) : null, r = T && (y ? righe.find(z => norma(z.nome) === norma(y.nome) && y.giorno === qui.k) : x.nome && x.tipo !== 'task_nuova' ? taskCome(righe, x.nome) : null), at = { rank: /^[ABC]$/.test(x.importanza) ? x.importanza : '', cl: CLIENTI.some(c => c.id === x.cliente) ? x.cliente : null };
     if (x.tipo === 'domanda') { out.no.push(x.nome || x.testo); continue; } if (x.tipo === 'resoconto') continue;
+    /* lavoro fatto qui che non era in elenco: la task sua, o una nuova gia' fatta. «Prosegue» detto di una task di altrove: fatta qui, e anche la' */
+    const lavL = y ? L.ord.find(o => o.fatta && o.sua === y.id) : L.ord.find(o => o.fatta && (stessaT(o.nome, x.nome || '') || stessaT(x.nome || '', o.nome)));
+    if (!r && ((x.tipo === 'task_fatta' && (y || x.nome)) || (x.tipo === 'task_continua' && y) || (x.tipo === 'task_nuova' && lavL && (!x.giorno || (x.giorno === qui.k && (!x.punto || x.punto === qui.id)))))) {
+      const o = lavL || ordLavoro({ q: x.nome, fin: x.tipo === 'task_fatta' }, y || cercaLavoro({ q: x.nome }, qui), v, qui), p = x.tipo === 'task_continua' && !(x.giorno === qui.k && x.punto === qui.id) ? dove(x) : null; if (p) o.poi = p; if (!out.ord.some(e => e.c === o.c)) out.ord.push(Object.assign(o, at.rank && { rank: at.rank }, at.cl && { cl: at.cl })); continue;
+    }
     if (x.tipo === 'task_nuova') {
       const nome = maiu(String(x.nome || '').trim().slice(0, 200)); if (!nome) continue; const loc = L.ord.find(o => o.modo === 'nuova' && (stessaT(o.nome, nome) || stessaT(nome, o.nome) || coperte(o.nome, nome) / (parole(o.nome).length || 1) >= .6)), ris = taskCome(righe, nome), frase = v.split(/[.;\n]+/).filter(f => coperte(nome, f)).join(' ');
       if (ris && !(loc && loc.detta) && !NUOVA_R.test(frase)) { const c = norma(ris.nome), l2 = L.ord.find(o => o.c === c && o.qui); if (!su(c)) out.ord.push(Object.assign({ modo: l2 ? l2.modo : 'continua', nome: ris.nome, c: c, qui: true, spunta: l2 ? l2.spunta : true, sp: meglio(dove(x), l2) || PROSS() }, at)); continue; }
@@ -3677,7 +3725,7 @@ function ordiniClaude(D, L, qui, v) {
     let az = []; baseNo = true; try { az = [].concat(VoceIA.una(x, { tipo: 'centrale' })).filter(Boolean); } catch (e) { az = []; } finally { baseNo = false; } if (az.length) { const o = { modo: 'altro', c: 'altro ' + x.tipo + norma([x.id, x.nome, x.punto, x.giorno, x.testo].join(' ')), az: az, frase: x.nome || '' }; altri.push(o); out.ord.push(o); }
   }
   /* Claude ha risposto a meta': gli ordini chiari letti dalle regole si aggiungono */
-  for (const o of L.ord) { if (o.qui) { if (!su(o.c) && !out.togli.some(n => norma(n) === o.c)) out.ord.push(o); } else if (o.modo === 'nuova') { if (!o.devo && !out.ord.some(y => y.da === o || (y.modo === 'nuova' && coperte(y.nome, o.nome)))) out.ord.push(o); } else if (o.id) { if (!out.ord.some(y => y.id === o.id)) out.ord.push(o); } else if (!altri.length) out.ord.push(o); }
+  for (const o of L.ord) { if (o.qui) { if (!su(o.c) && !out.togli.some(n => norma(n) === o.c)) out.ord.push(o); } else if (o.fatta) { if (!out.ord.some(y => y === o || (o.sua && (y.sua === o.sua || y.id === o.sua)) || (y.modo === 'nuova' && (stessaT(y.nome, o.nome) || stessaT(o.nome, y.nome)))) && !out.fatte.some(n => stessaT(n, o.nome))) out.ord.push(o); } else if (o.modo === 'nuova') { if (!o.devo && !out.ord.some(y => y.da === o || (y.modo === 'nuova' && coperte(y.nome, o.nome)))) out.ord.push(o); } else if (o.id) { if (!out.ord.some(y => y.id === o.id)) out.ord.push(o); } else if (!altri.length) out.ord.push(o); }
   for (const n of L.togli) if (!out.togli.includes(n) && !su(norma(n)) && !out.fatte.some(f => norma(f) === norma(n))) out.togli.push(n); if (L.tutte && !out.ord.some(o => o.qui && (o.modo === 'sposta' || o.modo === 'leva'))) out.tutte = L.tutte; return out;
 }
 const minutiR = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -3688,7 +3736,7 @@ function apriRapporto(k, t, detto) {
   const prime = previste(k, i).map(y => norma(y.nome)), posto = r => { const n = prime.indexOf(r.c); return n < 0 ? 999 : n; }, mia = [{ k: k, g: t.gws }];      /* l'elenco non si muove mentre parlo */
   /* gli ordini detti: si leggono una volta per testo, non a ogni tocco */
   const leggi = (v, D) => { if (letto && letto.v === v && letto.D === D) return letto.R; const L = leggiOrdini(v, qui, salvato), R = D ? ordiniClaude(D, L, qui, v) : L; for (const o of R.ord) if (o.modo === 'altro') o.righe = altroRap(o, o.az); letto = { v: v, D: D, R: R }; return R; };
-  const doveO = o => { const p = scelte.get(o.c); if (p) return { dove: p }; return o.sp ? risolvi(o.sp, qui) : { dove: mia }; };
+  const doveO = o => { const p = scelte.get(o.c); if (p) return { dove: p }; if (o.poi) { const w = risolvi(o.poi, qui); return Object.assign({}, w, { pool: false, dove: mia.concat(w.dove) }); } return o.sp ? risolvi(o.sp, qui) : { dove: mia }; };
   /* come sara' la sessione dopo «Salva»: com'era, piu' quello che ho detto, e per ultimo quello che ho toccato a mano */
   const righe = () => {
     const v = x.value.trim(), nuovo = v && v !== salvato.trim(), D = det && det.t === v ? det : null; let o = nuovo ? leggi(v, D) : { togli: [], ord: [], no: [], resto: v }; if (solo) o = { fatte: o.fatte, su: o.su, giu: o.giu, togli: [], ord: [], no: [], resto: o.resto };      /* nelle routine il testo spunta le righe e basta: niente ordini, niente task */
@@ -3702,9 +3750,9 @@ function apriRapporto(k, t, detto) {
       if (ferme.has(y.c)) continue; const w = ['via', 'cambia', 'leva'].includes(y.modo) ? { dove: [] } : doveO(y);
       if (y.qui) { const r = l.find(e => e.c === y.c); if (!r || r.ferma || (y.modo === 'leva' && (r.fissa || r.ev))) continue; r.ord = y; r.w = w; r.togli = false; if (y.modo === 'leva') { r.leva = true; r.on = false; } else if (y.modo === 'sposta') r.on = false; else if (y.spunta) r.on = true; continue; }
       if (y.id) { const e = findTask(y.id); if (e) l.push({ nome: e.nome, c: y.c, id: y.id, ord: y, w: w, togli: y.modo === 'via' }); continue; }
-      const quiS = !w.no && !w.pool && w.dove.length === 1 && w.dove[0].k === k && w.dove[0].g === t.gws, gia = quiS && !y.nuovaD && l.find(e => e.c === norma(y.nome)); if (gia) { gia.togli = false; if (y.fatta) gia.on = true; continue; }
-      const p = y.nuovaD ? null : poolCon(y.nome) || (/^\S+(?:are|ere|ire)(?![a-zà-ú])/i.test(y.nome) ? null : taskCome(tstore.tasks.filter(e => !e.evento && !e.giorno && !fattaMenu(e)), y.nome)), c2 = w.dove.length && !y.nuovaD ? tstore.tasks.find(e => !e.evento && norma(e.nome) === norma(y.nome) && w.dove.every(d => e.giorno === d.k && gwsDi(e.gws).includes(d.g))) : null; if (c2 && salvato) continue;
-      l.push({ nome: p ? p.nome : y.nome, c: y.c, on: !!y.fatta, nuova: true, quiS: quiS, pool: p ? p.id : null, gia: !!c2, ord: y, w: w });
+      const quiS = y.fatta ? w.dove.some(d => d.k === k && d.g === t.gws) : !w.no && !w.pool && w.dove.length === 1 && w.dove[0].k === k && w.dove[0].g === t.gws, gia = quiS && !y.nuovaD && l.find(e => e.c === norma(y.nome)); if (gia) { gia.togli = false; if (y.fatta) gia.on = true; continue; }
+      const p = y.nuovaD ? null : y.sua ? findTask(y.sua) : poolCon(y.nome) || (/^\S+(?:are|ere|ire)(?![a-zà-ú])/i.test(y.nome) ? null : taskCome(tstore.tasks.filter(e => !e.evento && !e.giorno && !fattaMenu(e)), y.nome)), c2 = w.dove.length && !y.nuovaD ? tstore.tasks.find(e => !e.evento && norma(e.nome) === norma(y.nome) && w.dove.every(d => e.giorno === d.k && gwsDi(e.gws).includes(d.g))) : null; if (c2 && salvato) continue;
+      l.push({ nome: p ? p.nome : y.nome, c: y.c, on: !!y.fatta && quiS, nuova: true, quiS: quiS, pool: p ? p.id : null, gia: !!c2, ord: y, w: w });
     }
     for (const n of o.no) l.push({ nome: n[0] === '=' ? n.slice(1) : 'Non ho capito: «' + maiu(n.replace(/^[\s,]*(?:(?:e|poi|quindi)\s+)*/i, '').replace(/[\s,.;]+$/, '')) + '»', c: 'no ' + n, muta: true });
     for (const r of l) { if (r.muta || r.altro) continue; if (leva.has(r.c) && !r.togli) { r.leva = true; r.ord = null; r.on = false; } if (mano.has(r.c)) { r.on = mano.get(r.c); if (r.on) { r.togli = false; if (r.leva) { r.leva = false; r.ord = null; } } } if (ferme.has(r.c)) { r.togli = false; if (r.nuova || r.id) r.salta = true; } if (r.on) r.salt = false; if (r.togli) r.on = false; }
@@ -3714,7 +3762,7 @@ function apriRapporto(k, t, detto) {
   const suaT = r => childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c), restaIn = r => { const e = suaT(r), y = e && e.task; return !y || gwsDi(y.gws).some(g => g !== t.gws) || serieDi(y.id).some(q => q !== y && q.giorno && q.giorno >= oggiK()); };
   /* accanto al nome: «→» la stessa task va anche la', «+» una nuova; se il posto detto non c'e' lo dice */
   const viaId = r => { const y = findTask(r.id), g = gwsDi(y.gws), resta = (r.ord.g != null && g.some(q => q !== r.ord.g)) || serieDi(y.id).some(q => q !== y && q.giorno && q.giorno >= oggiK()); return resta ? 'via da ' + doveB((r.ord.g != null ? [r.ord.g] : g).map(q => ({ k: y.giorno, g: q }))) : '→ pool'; };
-  const scritta = r => { if (r.altro) return r.lab; if (r.togli) return 'si cancella'; if (r.ord && r.ord.modo === 'leva' && r.id) return viaId(r); if (r.leva) return restaIn(r) ? '' : '→ pool'; const o = r.ord, w = r.w; if (!o) return ''; const piu = [w.dove.length && !w.no && o.sp && o.sp.ore && dentroOre(o.sp.ore, w.dove[0]) ? oraT(o.sp.ore) : '', o.rank, o.cl && (CLIENTI.find(c => c.id === o.cl) || {}).nome].filter(Boolean).join(' · '); if (o.modo === 'cambia') return piu; return (r.nuova ? '+ ' : '→ ') + [doveB(w.dove), w.no || w.av || (r.gia ? 'c\'è già' : ''), piu].filter(Boolean).join(' · '); };
+  const scritta = r => { if (r.altro) return r.lab; if (r.togli) return 'si cancella'; if (r.ord && r.ord.modo === 'leva' && r.id) return viaId(r); if (r.leva) return restaIn(r) ? '' : '→ pool'; const o = r.ord, w = r.w; if (!o) return ''; const piu = [w.dove.length && !w.no && o.sp && o.sp.ore && dentroOre(o.sp.ore, w.dove[0]) ? oraT(o.sp.ore) : '', o.rank, o.cl && (CLIENTI.find(c => c.id === o.cl) || {}).nome].filter(Boolean).join(' · '); if (o.modo === 'cambia') return piu; return (r.nuova && !(o.fatta && (o.sua || o.poi)) ? '+ ' : '→ ') + [doveB(o.poi && w.dove.length > 1 && !scelte.has(o.c) ? w.dove.slice(1) : w.dove), w.no || w.av || (r.gia ? 'c\'è già' : ''), piu].filter(Boolean).join(' · '); };
   const dentroOre = (ore, d) => { const l = routineFor(d.k), j = l.findIndex(y => y.gws === d.g); return j >= 0 && ore.da >= l[j].da && ore.da < fineTappa(l, j); };
   /* un tocco su dove va: la griglia delle sessioni che c'e' gia', e se somiglia a una di qui si sceglie se e' la stessa o una nuova */
   const scegli = r => {
@@ -3747,7 +3795,7 @@ function apriRapporto(k, t, detto) {
   const scrivi = () => { let wk = false; const tutte = righe(); for (const r of tutte.filter(y => !y.altro).concat(tutte.filter(y => y.altro))) {
     if (r.ferma || r.muta) continue; if (r.altro) { r.altro.fai(); prCache = {}; if (r.altro.wk) wk = true; continue; }
     const o = r.ord, attr = y => { if (o.rank) y.rank = o.rank; if (o.cl) y.cliente = o.cl; if (o.desc) y.desc = [y.desc, o.desc].filter(Boolean).join('\n'); if (o.rep) mettiSp('report', y.id, true); const w = r.w.dove[0], ore = o.sp && o.sp.ore; if (ore && w && y.giorno === w.k && !gwsDi(y.gws).some(g => g !== w.g)) { if (dentroOre(ore, w)) PV.orari[y.id] = ore; else if (r.nuova && !r.pool) y.nome += ' ' + oraT(ore); } };
-    if (r.nuova) { if (r.gia) continue; let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: clNel(r.nome, o.frase || x.value), creata: new Date().toISOString(), giorno: null, gws: null }; tstore.tasks.push(y); } mettiDove(y, r.w.dove, false); prCache = {}; attr(y); if (r.on && r.quiS) setCheck(k, chiaveTask(y, t.gws), true); continue; }
+    if (r.nuova) { if (r.gia) continue; let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: clNel(r.nome, o.frase || x.value), creata: new Date().toISOString(), giorno: null, gws: null }; tstore.tasks.push(y); } mettiDove(y, r.w.dove, !!(o.anche && r.pool)); if (o.anche) y = serieDi(y.id).find(e => e.giorno === k) || y; prCache = {}; attr(y); if (r.on && r.quiS) setCheck(k, chiaveTask(y, t.gws), true); continue; }
     if (r.id) { const y = findTask(r.id); if (!y) continue; if (r.togli) { if (serieDi(y.id).length < 2) segnaCanc(y); togliSpunte(y); tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } else if (o.modo === 'leva') { const l1 = routineFor(y.giorno); for (const g of o.g != null ? [o.g] : gwsDi(y.gws).slice()) { const j = l1.findIndex(q => q.gws === g); if (j >= 0) viaDaSess(y.id, l1, j); } } else { if (o.modo !== 'cambia') mettiDove(y, r.w.dove, false); attr(y); } prCache = {}; continue; }
     const e = suaT(r); if (r.leva && e) { const y = e.task; viaDaSess(y.id, routineFor(k), i); if (o && findTask(y.id)) attr(y); prCache = {}; continue; } if (r.leva) continue; if (r.togli && e) { levaTask(k, t, e); continue; }
     const era = previste(k, i).find(y => norma(y.nome) === r.c); if (era && !!era.on !== !!r.on) { r.scrivi(r); prCache = {}; }
