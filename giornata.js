@@ -134,6 +134,15 @@ function azReport(k, pid, ore) {
   a.fai = () => { const x = findTask(t.id), q = puntoDi(kk, a.scelte ? a.sel : p.id); if (!x || !q) return; togliSpunte(x); x.giorno = kk; x.gws = [q.gws]; delete x.fatta; delete PV.ordine[x.id]; if (o && p) PV.orari[x.id] = o; else delete PV.orari[x.id]; };
   return a;
 }
+/* Un allenamento col solo orario di inizio resta un allenamento, e il primo resta il primo (Simone, 29 dicembre 2026). Lo dice il nome,
+   o l'essere un workout della Routine fissa col suo nome di sempre: la categoria da sola non basta. La durata non si inventa */
+const NOMEWK = /workout|wing ?chun|allenamento/i, INTORNO = /\b(?:pre|post|prima|dopo)[\s-]*(?:(?:il|del|dell|l)[\s'’]+)?(?:primo |secondo )?(?:workout|wing|allenamento)/i;
+function slotSoli(k, l, v) {
+  const cat = settimana().cats, wkFisso = b => !!b && !b.linea && (NOMEWK.test(b.t) || /workout|allen|sport/i.test((cat.find(c => c.id === b.cat) || {}).name || ''));
+  const solo = t => { const x = t.linea && !t.pasto && l.find(y => y.id === t.sid); if (!x || INTORNO.test(x.t)) return false; const b = baseP(k, idS(x)); return NOMEWK.test(x.t) || (wkFisso(b) && b.t === x.t); };
+  if (!v.some(solo)) return;
+  v.filter(t => t.slot != null || solo(t)).forEach((t, i) => { if (i < 2) t.slot = i; else delete t.slot; });
+}
 routineFor = function (k) {
   const w = settimana();
   if (prCache.w !== w) prCache = { w: w, g: {} };
@@ -145,7 +154,7 @@ routineFor = function (k) {
   l = l.concat((d.agg || []).map(x => Object.assign({ day: wd, cat: '', nota: '' }, x, { day: wd })));
   if (repRiga(k)) for (const x of l) if (x.tid === 'golden') x.nota = ['Report per i clienti', x.nota].filter(Boolean).join('\n');
   const v = tappeDaSettimana({ cats: w.cats, sess: l, settings: w.settings }, wd); for (const x of d.agg || []) if (x.imp) { const t = v.find(y => y.id === x.id); if (t) t.imp = true; }
-  return (prCache.g[k] = v);
+  slotSoli(k, l, v); return (prCache.g[k] = v);
 };
 /* Un giorno passato resta com'era, anche se poi cambia la Routine fissa (Simone, 28 dicembre 2026). La giornata di oggi, con le sue
    sessioni e i suoi orari, si segna ogni volta che cambia; passata la mezzanotte non si tocca piu'. PV.giornate[giorno] dice quale
@@ -4326,7 +4335,7 @@ function puntoDetto(t, k, ctx) {
   return null;
 }
 /* i punti gia' cominciati di quel giorno di cui si puo' fare il resoconto */
-function iniziati(k) { const d = new Date(), ora = k < oggiK() ? 1440 : d.getHours() * 60 + d.getMinutes(); return routineFor(k).filter(t => conRap(t) && !t.linea && t.da <= ora); }
+function iniziati(k) { const d = new Date(), ora = k < oggiK() ? 1440 : d.getHours() * 60 + d.getMinutes(); return routineFor(k).filter(t => conRap(t) && (!t.linea || t.slot != null) && t.da <= ora); }
 const eResoconto = t => RACCONTA.test(t) && !(new RegExp('^\\W*(?:(?:oggi|domani|' + GG.join('|') + ')[\\s,:]+)?(?:no|niente)\\b', 'i').test(t) && !/\b(?:ho|abbiamo|sono|fatt[oaie]|finit[oaie]|saltat[oaie])\b/i.test(t));
 /* un resoconto detto senza essere dentro un punto: se non si capisce di quale, lo si tocca */
 function azRacconto(t, ctx, centro) {
