@@ -3245,7 +3245,7 @@ function azWorkout(c, ctx) {
 /* il resoconto: solo le cose dette come fatte si barrano */
 /* ---- il resoconto: cosa ho fatto, cosa no, cosa ho fatto al posto di altro ---- */
 const QUOTA = .75;                     /* da qui in su il punto della checklist e' preso */
-const soglia = (tot, rou) => tot === 3 ? 2 / 3 : rou && tot === 2 ? .5 : QUOTA;      /* eccezione: 2 su 3 va bene uguale; nelle due routine e nelle sessioni anche 1 su 2 */
+const soglia = (tot, rou) => tot === 3 ? 2 / 3 : rou ? (tot === 2 ? .5 : .6) : QUOTA;      /* eccezione: 2 su 3 va bene uguale; nelle due routine e nelle sessioni dal 60% in su, e 1 su 2 (Simone, 29 dicembre 2026) */
 const FATTO = 'fatt[oaie]|finit[oaie]|completat[oaie]|chius[oaie]|mandat[oaie]|inviat[oaie]|sistemat[oaie]|preparat[oaie]|chiamat[oaie]|scritt[oaie]|registrat[oaie]|montat[oaie]|creat[oaie]|pubblicat[oaie]|rispost[oaie]|contattat[oaie]|consegnat[oaie]|aggiornat[oaie]|corrett[oaie]|lavorato|incontrat[oaie]|vist[oaie]|andat[oaie]';
 const HOFATTO = new RegExp('^(?:(?:e|poi|anche|pero|però|allora|oggi|stamattina|prima|dopo)\\s+)*(?:(?:ho|abbiamo|sono)\\s+)?(?:(?:anche|poi|invece|solo|già|gia)\\s+)*(' + FATTO + ')(?![a-zà-ú])\\s*(.*)$', 'i');
 const VAGO = /^(?:tutt[oaie]\b.*|niente|nulla|bene|male|meglio|poco|molto|tanto|qualcosa|cos[iì]|il resto|un po.*|fatica.*|tardi|presto|prima|dopo|quasi.*|quell[oaie]\b.*|quest[oaie]\b.*|in tempo.*|solo)$/i;
@@ -3813,7 +3813,7 @@ function riconta(k, quale, cambia) {
   /* si toglie solo la spunta che dipendeva da questo cambio */
   pr().forEach((si, i) => { if (soloRap(l[i]) && !(PV.rapporti[k] || {})[l[i].id]) return; if (si) segnaS(k, l[i].id, true); else if (prima[i]) segnaS(k, l[i].id, false); });
 }
-/* Golden Hour e G Work si chiudono come le due routine: il rapporto salvato, e fatto almeno il 75% delle task, o 1 su 2, o 2 su 3; senza task
+/* Golden Hour e G Work si chiudono come le due routine: il rapporto salvato, e fatto almeno il 60% delle task, o 1 su 2; senza task
    basta il testo (Simone, 29 dicembre 2026). Oggi si riguarda a ogni cambio: una task fatta, tolta, spostata o aggiunta la chiude o la riapre.
    I giorni prima non si rifanno mai: ieri cambia solo se tocco le sue task o il suo rapporto, e una chiusa con la regola di prima resta chiusa */
 const conMezza = t => diRou(t) || soloRap(t), contoP = (k, i) => contoRap(previste(k, i).map(r => Object.assign(r, { tg: true })), conMezza(routineFor(k)[i]));
