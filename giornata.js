@@ -10,7 +10,7 @@ const CHECK_VIS = false;
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwork-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwork-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'speciali', 'cancl', 'giornate', 'forme', 'impG', 'mieRev', 'rosseG', 'rosseL', 'rosseV']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'speciali', 'cancl', 'giornate', 'forme', 'baseG', 'impG', 'mieRev', 'rosseG', 'rosseL', 'rosseV']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -138,7 +138,7 @@ function azReport(k, pid, ore) {
    o l'essere un workout della Routine fissa col suo nome di sempre: la categoria da sola non basta. La durata non si inventa */
 const NOMEWK = /workout|wing ?chun|allenamento/i, INTORNO = /\b(?:pre|post|prima|dopo)[\s-]*(?:(?:il|del|dell|l)[\s'’]+)?(?:primo |secondo )?(?:workout|wing|allenamento)/i;
 function slotSoli(k, l, v) {
-  const cat = settimana().cats, wkFisso = b => !!b && !b.linea && (NOMEWK.test(b.t) || /workout|allen|sport/i.test((cat.find(c => c.id === b.cat) || {}).name || ''));
+  const cat = (baseIeri(k) || { c: settimana().cats }).c, wkFisso = b => !!b && !b.linea && (NOMEWK.test(b.t) || /workout|allen|sport/i.test((cat.find(c => c.id === b.cat) || {}).name || ''));
   const solo = t => { const x = t.linea && !t.pasto && l.find(y => y.id === t.sid); if (!x || INTORNO.test(x.t)) return false; const b = baseP(k, idS(x)); return NOMEWK.test(x.t) || (wkFisso(b) && b.t === x.t); };
   if (!v.some(solo)) return;
   v.filter(t => t.slot != null || solo(t)).forEach((t, i) => { if (i < 2) t.slot = i; else delete t.slot; });
@@ -147,23 +147,46 @@ routineFor = function (k) {
   const w = settimana();
   if (prCache.w !== w) prCache = { w: w, g: {} };
   if (prCache.g[k]) return prCache.g[k];
-  const com = k < oggiK() && (PV.forme || {})[(PV.giornate || {})[k]]; if (com) return (prCache.g[k] = JSON.parse(JSON.stringify(com)));
+  const bi = baseIeri(k), com = !bi && k < oggiK() && (PV.forme || {})[(PV.giornate || {})[k]]; if (com) return (prCache.g[k] = JSON.parse(JSON.stringify(com)));
   const wd = new Date(k + 'T00:00:00').getDay(), d = PV.date[k] || {};
-  let l = (haWC(k) ? seconda(wd) : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && !(k < PV.dal[x.tid || x.id]))   /* PV.dal: un punto nuovo non tocca i giorni prima */
+  let l = (bi ? bi.s : haWC(k) ? seconda(wd) : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && (bi || !(k < PV.dal[x.tid || x.id])))   /* PV.dal: un punto nuovo non tocca i giorni prima */
     .map(x => Object.assign({}, x, (d.cam || {})[x.tid || x.id]));
   l = l.concat((d.agg || []).map(x => Object.assign({ day: wd, cat: '', nota: '' }, x, { day: wd })));
   if (repRiga(k)) for (const x of l) if (x.tid === 'golden') x.nota = ['Report per i clienti', x.nota].filter(Boolean).join('\n');
-  const v = tappeDaSettimana({ cats: w.cats, sess: l, settings: w.settings }, wd); for (const x of d.agg || []) if (x.imp) { const t = v.find(y => y.id === x.id); if (t) t.imp = true; }
+  const v = tappeDaSettimana({ cats: bi ? bi.c : w.cats, sess: l, settings: w.settings }, wd); for (const x of d.agg || []) if (x.imp) { const t = v.find(y => y.id === x.id); if (t) t.imp = true; }
   slotSoli(k, l, v); return (prCache.g[k] = v);
 };
 /* Un giorno passato resta com'era, anche se poi cambia la Routine fissa (Simone, 28 dicembre 2026). La giornata di oggi, con le sue
    sessioni e i suoi orari, si segna ogni volta che cambia; passata la mezzanotte non si tocca piu'. PV.giornate[giorno] dice quale
    forma ha, PV.forme le tiene una volta sola: i giorni uguali non occupano altro posto. Dove manca si calcola come prima. Come per
    le task saltate, aspetta di aver letto i dati dell'altro apparecchio */
+/* Ieri, e solo ieri, si cambia dalla matita come oggi, e lo Storico segue (Simone, 29 dicembre 2026). PV.baseG[giorno] = { s: i punti della
+   Routine fissa com'erano quel giorno, c: le categorie }, solo per oggi e ieri: ieri si legge da li' coi suoi cambi (PV.date), cosi' la Routine
+   fissa di adesso non lo tocca. Dal giorno dopo resta la sua forma in PV.forme */
+const baseIeri = k => (k === kPiu(oggiK(), -1) && (PV.baseG || {})[k]) || null;
+function segnaBasi() {
+  const o = oggiK(), i = kPiu(o, -1), qui = k => JSON.parse(JSON.stringify({ s: viveB(k), c: settimana().cats })); let si = false;
+  for (const k in PV.baseG) if (k !== o && k !== i) { delete PV.baseG[k]; si = true; }
+  const b = qui(o); if (JSON.stringify(b) !== JSON.stringify(PV.baseG[o])) { PV.baseG[o] = b; si = true; }
+  if (PV.baseG[i]) return si;
+  /* manca solo il primo giorno di questa novita': se la base di adesso non da' piu' la forma di ieri, fa da base la forma. Se non torna uguale, ieri non si cambia */
+  const f = PV.forme[PV.giornate[i]], era = PV.date[i], uguale = () => { prCache = {}; const v = !f || JSON.stringify(routineFor(i)) === JSON.stringify(f); prCache = {}; return v; }; PV.baseG[i] = qui(i); if (uguale()) return true;
+  const cat = t => ((settimana().sess.concat(PV.gioWC).find(x => idS(x) === t.id) || {}).cat || (settimana().cats.find(x => x.color === t.col) || {}).id || ''), crudo = t => ({ id: t.sid || t.id, tid: t.id, day: wdDi(i), da: t.da, a: t.a, t: nomeTappa(t), linea: !!t.linea, g: t.gws ?? null, cat: cat(t), nota: t.nota || '', pasto: t.pasto || 'none' });
+  PV.baseG[i] = { s: f.filter(t => !t.imp).map(crudo), c: b.c }; PV.date[i] = { agg: f.filter(t => t.imp).map(t => Object.assign(crudo(t), { id: t.id, imp: true })) }; if (uguale()) return true;
+  delete PV.baseG[i]; if (era) PV.date[i] = era; else delete PV.date[i]; return si;
+}
+/* una task fatta ieri: quella della pool, o una nuova, va in quella sessione gia' spuntata, e ieri non la ricorda piu' come non fatta. m = la riga
+   «non fatta». Se intanto l'ho messa in un altro giorno, la' resta e qui ne va una copia legata */
+function fattaQui(k, t, nome, m) {
+  const g = t.gws, lib = y => !y.evento && !y.giorno && !y.fatta, z = m && m.id && findTask(m.id); let x = z && (lib(z) || z.giorno === k) ? z : tstore.tasks.find(y => lib(y) && norma(y.nome) === norma(nome));
+  if (!x) { x = { id: newId(), nome: maiu(nome), desc: (z && z.desc) || '', rank: (z || m || {}).rank || 'A', cliente: (z && z.cliente) || null, gws: null, creata: new Date().toISOString() }; tstore.tasks.push(x); if (z) PV.serie[x.id] = PV.serie[z.id] = PV.serie[z.id] || 's' + newId(); }
+  x.gws = (x.giorno === k ? gwsDi(x.gws).filter(q => q !== g) : []).concat(g).sort((p, q) => p - q); x.giorno = k; delete x.fatta; setCheck(k, chiaveTask(x, g), true); viaMancata(k, m || (mancate[k] || []).find(y => gwsDi(y.gws).includes(g) && (y.id === x.id || norma(y.nome) === norma(nome))), g); return x;
+}
+function viaMancata(k, m, g) { if (!m) return; m.gws = gwsDi(m.gws).filter(q => q !== g); mancate[k] = (mancate[k] || []).filter(y => gwsDi(y.gws).length); if (!mancate[k].length) delete mancate[k]; salvaArch(); }
 function segnaGiornata() {
-  if (window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave) return; let si = false;
+  if (window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave) return; let si = segnaBasi();
   for (let n = 0; n < 7; n++) {
-    const k = kPiu(oggiK(), -n); if (n && PV.forme[PV.giornate[k]]) continue; const f = JSON.stringify(routineFor(k)); let h = 5381; for (let i = 0; i < f.length; i++) h = (h * 33 ^ f.charCodeAt(i)) >>> 0;
+    const k = kPiu(oggiK(), -n); if (n && PV.forme[PV.giornate[k]] && !baseIeri(k)) continue; const f = JSON.stringify(routineFor(k)); let h = 5381; for (let i = 0; i < f.length; i++) h = (h * 33 ^ f.charCodeAt(i)) >>> 0;
     const id = h.toString(36) + f.length.toString(36); if (PV.giornate[k] === id && PV.forme[id]) continue; PV.giornate[k] = id; PV.forme[id] = JSON.parse(f); si = true;
   }
   /* il file di Google tiene solo da ieri in avanti: gli impegni di quel giorno si ricordano qui, e li rimette caricaEventi */
@@ -608,7 +631,7 @@ render = function () {
   { const a = adesso(); if (a !== apertoAdesso) { apertoAdesso = a; if (!tuttoChiuso) delete aperti[t0 + a]; } }   /* comincia un punto nuovo: si apre */
   const k = viewKey, l = routineFor(k), g = childrenOf(k), c = dayChecks(k), ro = !isEditable(k) && !canSchedule(k), list = $('list');
   const wd = new Date(k + 'T00:00:00').getDay();
-  if (PV.ver[wd]) $('vgio').appendChild(tastoWC(k));
+  if (PV.ver[wd] && k >= oggiK()) $('vgio').appendChild(tastoWC(k));
   if (modL && !puoEd(k)) modL = null;
   /* mentre scrive, la riga sotto le dita non si ridisegna */
   const fermo = modL && modL.k === k && (modL.zitto || scriveIn(list)); if (fermo) modL.dopo = modL.dopo || !modL.zitto;
@@ -1369,7 +1392,7 @@ function cancellaStorico() {
   /* le cose fatte per un cliente restano fatte, anche se la loro task se ne va dall'archivio */
   for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.f = quandoCosa(x) || x.f; x.ok = true; }      /* x.f = quando: l'archivio non lo dira' piu' */
   tstore.tasks = tstore.tasks.filter(x => !via.has(x.id)); for (const id of via) { delete PV.orari[id]; delete PV.ordine[id]; }
-  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom, PV.giornate, PV.impG, PV.rosseG, PV.rosseL, PV.rosseV, PV.perche || {}]) for (const k in d) if (k < o) delete d[k];
+  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom, PV.giornate, PV.baseG, PV.impG, PV.rosseG, PV.rosseL, PV.rosseV, PV.perche || {}]) for (const k in d) if (k < o) delete d[k];
   for (const d of [PV.esiti, PV.evst]) for (const id in d) if (!ev.has(id)) delete d[id];
   for (const id in PV.cancl) if (PV.cancl[id].q < o) delete PV.cancl[id]; for (const s in PV.speciali) for (const id of via) delete PV.speciali[s][id];
   PV.stVia = { k: o, ids: [...via] };
@@ -1402,6 +1425,8 @@ togliSpunte = x => { fattaIeri(x, gwsDi(x.gws)); togliV_(x); };
   /* proseguita e poi saltata: la sessione in cui l'ho fatta resta fatta nello storico, saltata e' solo l'altra */
   if (!(window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave)) for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno < oggiK()) { const g = gwsDi(x.gws), si = g.filter(n => dayChecks(x.giorno)[chiaveTask(x, n)]); if (si.length && si.length < g.length) { (archivio[x.giorno] = archivio[x.giorno] || []).push(Object.assign({ id: x.id, nome: x.nome, rank: x.rank, gws: si }, x.cliente ? { cliente: x.cliente } : {})); x.gws = g.filter(n => !si.includes(n)); } }
   _tidy();
+  /* la riga «non fatta» di ieri si ricorda di che task e', anche se poi le cambio nome */
+  { let si = false; for (const m of mancate[kPiu(oggiK(), -1)] || []) if (!m.id) { const x = tstore.tasks.find(y => !y.evento && !y.giorno && !y.fatta && y.nome === m.nome); if (x) { m.id = x.id; si = true; } } if (si) writeStore(MANCATE_KEY, mancate); }
   /* piu' giorni della stessa task: nella pool torna una volta sola, e non torna se e' ancora in programma */
   { const gr = {}, via = new Set(); for (const x of tstore.tasks) if (!x.evento && PV.serie[x.id]) (gr[PV.serie[x.id]] = gr[PV.serie[x.id]] || []).push(x); for (const g in gr) { const p = gr[g].filter(x => !x.giorno && !x.fatta), viva = gr[g].some(x => x.giorno && x.giorno >= oggiK() && !taskFatta(x, dayChecks(x.giorno))); p.slice(viva ? 0 : 1).forEach(x => via.add(x)); } if (via.size) { tstore.tasks = tstore.tasks.filter(x => !via.has(x)); touch(); } }
   const l = v ? Object.keys(mancate).filter(k => k < v.k) : []; if (l.length) { for (const k of l) delete mancate[k]; writeStore(MANCATE_KEY, mancate); }
@@ -1716,7 +1741,7 @@ function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     g.appendChild(sel('Cliente', [['', 'Nessun cliente']].concat(CLIENTI.filter(y => attivo(y) || y.mia || y.id === x.cliente).map(y => [y.id, y.nome])), x.cliente || '', v => { x.cliente = v || null; salva(); }));
     const gg = [k].concat(giorniAv().filter(y => y !== k)).filter(y => y === k || canSchedule(y));
     g.appendChild(sel('Sessione', [['', 'Pool, senza data']].concat(gg.map(y => ({ g: y === oggiK() ? 'Oggi' : lungo(y), v: sessioniDi(y).map(z => [y + '|' + z.g, z.nome]) }))), k + '|' + t.gws, v => {
-      const f = foto(), [kk, gn] = v.split('|'); if (kk !== k) fattaIeri(x, [t.gws]); setCheck(k, e.id, false); delete PV.ordine[x.id];
+      const f = foto(), [kk, gn] = v.split('|'); if (kk !== k) fattaIeri(x, [t.gws]); const era = kk === k && k < oggiK() && dayChecks(k)[e.id]; setCheck(k, e.id, false); if (era) setCheck(k, chiaveTask(x, +gn), true); delete PV.ordine[x.id];
       if (!v) { x.giorno = null; x.gws = null; } else if (kk === k) x.gws = gwsDi(x.gws).filter(y => y !== t.gws && y !== +gn).concat(+gn); else { x.giorno = kk; x.gws = [+gn]; }
       a.ap = null; salva(); annullabile(v ? 'Spostata' : 'Rimessa nella pool', f);
     }));
@@ -1761,7 +1786,7 @@ function disSotto() {
   const mie = figli.filter(e => e.task);
   for (const e of figli) {
     const d = el('div', 'sr'); box.appendChild(d);
-    if (e.mancata) { d.appendChild(el('span', 'scas')); d.appendChild(el('span', 'sn', e.mancata.nome)); d.appendChild(el('span', 'sm', 'non fatta')); continue; }
+    if (e.mancata) { d.appendChild(puoEd(k) && lavoro(t) ? bt('scas', '✓', () => { const f = foto(); fattaQui(k, t, e.mancata.nome, e.mancata); salvaTutto(); annullabile('Fatta ieri', f); }, null, 'Fatta: ' + e.mancata.nome) : el('span', 'scas')); d.appendChild(el('span', 'sn', e.mancata.nome)); d.appendChild(el('span', 'sm', 'non fatta')); continue; }
     if (!e.task) { const se = statoEv(e.evId); d.appendChild(el('span', 'scas' + (se && se.s === 'ok' ? ' si' : ''), '✓')); const n = bt('sn', e.title, () => { if (k <= oggiK()) foglioEsito({ ev: e.evId, nome: e.title, k: k }); }); d.appendChild(n); if (se && se.s === 'no') d.classList.add('salt'); d.appendChild(el('span', 'sm', se && se.s === 'no' ? 'saltato' : txtB(e.txt))); continue; }
     const x = e.task, o = PV.orari[x.id], ap = a.ap === x.id; d.appendChild(cas(e.id, x.nome));
     const apri = () => { a.ap = ap ? null : x.id; tutto(); };
@@ -1774,9 +1799,9 @@ function disSotto() {
     nm.addEventListener('change', () => { const v = nm.value.trim(); if (!v) { nm.value = x.nome; return; } x.nome = v; salva(true); }); d.appendChild(nm); d.appendChild(bt('tk', '▴', apri, null, 'Chiudi'));
     box.appendChild(comandi(k, t, l, i, e, a, mie, salva, false));
   }
-  if (puo) {
-    const d = el('div', 'sr nuova'), n = el('input', 'sn'); n.placeholder = 'Nuova sotto-task'; n.maxLength = 200; n.setAttribute('aria-label', 'Nuova sotto-task');
-    const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
+  if (puo || (lavoro(t) && puoEd(k))) {
+    const d = el('div', 'sr nuova'), n = el('input', 'sn'); n.placeholder = puo ? 'Nuova sotto-task' : 'Aggiungi, già fatta'; n.maxLength = 200; n.setAttribute('aria-label', 'Nuova sotto-task');
+    const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); if (!puo) fattaQui(k, t, v); else tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
   }
   c.appendChild(box); if (conRap(t) && !lavoro(t) && k <= oggiK()) c.appendChild(resoconto(k, t));
@@ -1788,9 +1813,10 @@ function disSotto() {
    solo per le date scelte: quel giorno, quella settimana, o quel giorno per N settimane. Da qui la base non si tocca
    mai: quella si cambia solo nell'editor. Le task sono sempre di quel giorno. */
 const vale = { k: '', v: 'g', n: 2 };      /* riparte sempre da «solo quel giorno» */
-const quale = k => vale.k === k ? vale.v : 'g';
+const quale = k => vale.k === k && k >= oggiK() ? vale.v : 'g';
 /* le date che un cambio tocca: 'g' quel giorno, 'w' quella settimana (da oggi alla domenica), 'n' quel giorno per N settimane */
 function quando(k, v) {
+  if (k < oggiK()) return [k];      /* ieri: solo quel giorno */
   if (v === 'n') return Array.from({ length: vale.n }, (_, i) => kPiu(k, 7 * i)); if (v !== 'w') return [k];
   const lun = kPiu(k, -((wdDi(k) + 6) % 7)); return [0, 1, 2, 3, 4, 5, 6].map(i => kPiu(lun, i)).filter(d => d === k || d >= oggiK());
 }
@@ -1820,13 +1846,15 @@ function incastra(k, t, da, a) {
 const NOMES = /(?<![a-zà-ú])(?:g\s*-?\s*work|golden\s*hours?)(?![a-zà-ú])/i;
 /* un punto aggiunto che nella routine c'e' gia' (Cena, Wing Chun) non e' un impegno nuovo (Simone, 27 dicembre 2026): se quel giorno ce l'ha
    si sposta il suo, se no prende colore e righe da quello degli altri giorni. Cosi' non finisce nella griglia della settimana */
-const baseDi = k => (haWC(k) ? PV.gioWC : settimana().sess).filter(x => x.day === wdDi(k)), notoB = t => { const n = norma(t); return settimana().sess.concat(PV.gioWC).find(x => norma(x.t) === n); };
+const baseDi = k => baseIeri(k) ? baseIeri(k).s : (haWC(k) ? PV.gioWC : settimana().sess).filter(x => x.day === wdDi(k)), notoB = t => { const n = norma(t); return settimana().sess.concat(PV.gioWC).find(x => norma(x.t) === n); };
+/* un punto aggiunto di ieri che non ho toccato resta com'era: non lo cambia la Routine fissa di adesso */
+const fermoIeri = (k, x) => k < oggiK() && (PV.forme[PV.giornate[k]] || []).some(t => t.id === x.id && t.da === x.da && nomeTappa(t) === String(x.t).trim() && !!t.linea === !!x.linea);
 function puntiNoti() {
   let si = false;
-  for (const k in PV.date) if (k >= oggiK()) {
+  for (const k in PV.date) if (puoEd(k)) {
     const d = PV.date[k];
     for (const x of (d.agg || []).slice()) {
-      if (x.linea || x.suo) continue; const v = baseDi(k).filter(y => !y.linea && norma(y.t) === norma(x.t)), id = v.length === 1 && idS(v[0]);
+      if (x.linea || x.suo || fermoIeri(k, x)) continue; const v = baseDi(k).filter(y => !y.linea && norma(y.t) === norma(x.t)), id = v.length === 1 && idS(v[0]);
       if (id && !d.agg.some(y => y !== x && norma(y.t) === norma(x.t))) {
         d.agg = d.agg.filter(y => y !== x); if (!d.agg.length) delete d.agg; if (d.via) { d.via = d.via.filter(y => y !== id); if (!d.via.length) delete d.via; }
         const z = { da: x.da, a: x.a, linea: false }; if (v[0].da === x.da && v[0].a === x.a) { if (d.cam) { delete d.cam[id]; if (!Object.keys(d.cam).length) delete d.cam; } } else (d.cam = d.cam || {})[id] = z;
@@ -1843,7 +1871,7 @@ function puntiNoti() {
    Contano anche le sessioni coperte da un impegno: tolto l'impegno tornano col loro. La Routine fissa non si tocca: il numero diverso sta
    nel cambio di quel giorno (cam.g) ---- */
 /* i punti di quel giorno come sono scritti: { id, b: quello della Routine fissa, ag: quello aggiunto, r: com'e' adesso } */
-const viveB = k => baseDi(k).filter(x => !(k < PV.dal[idS(x)]));
+const viveB = k => baseDi(k).filter(x => baseIeri(k) || !(k < PV.dal[idS(x)]));
 const grezzi = k => { const d = PV.date[k] || {}; return viveB(k).filter(x => !(d.via || []).includes(idS(x))).map(x => ({ id: idS(x), b: x, r: Object.assign({}, x, (d.cam || {})[idS(x)]) })).concat((d.agg || []).map(x => ({ id: x.id, ag: x, r: Object.assign({}, x) }))); };
 const conG = r => !r.linea && Number.isInteger(r.g), copDi = k => Object.entries(PV.cop || {}).filter(([, o]) => o.k === k), copertoR = (k, m) => (m.agg ? Object.assign({}, m.agg) : Object.assign({}, baseDi(k).find(x => idS(x) === m.id), m.cam));
 const nascosti = (k, meno) => copDi(k).filter(([id]) => id !== meno).flatMap(([, o]) => o.l.filter(m => m.via).map(m => copertoR(k, m))).filter(conG).map(r => r.g);
@@ -1858,15 +1886,15 @@ function numeriUnici(k) {
 }
 function sessioniAgg() {
   let si = puntiNoti(); const base = settimana().sess.concat(PV.gioWC).filter(x => x.g != null), n0 = t => norma(t).replace(/^\d+\s+/, '');
-  for (const k in PV.date) if (k >= oggiK()) for (const x of PV.date[k].agg || []) {
-    if (x.linea) continue; const b = base.find(y => norma(y.t) === norma(x.t)); if (x.imp && (b || NOMES.test(x.t))) { delete x.imp; prCache = {}; si = true; } if (x.g != null) continue;
+  for (const k in PV.date) if (puoEd(k)) for (const x of PV.date[k].agg || []) {
+    if (x.linea || fermoIeri(k, x)) continue; const b = base.find(y => norma(y.t) === norma(x.t)); if (x.imp && (b || NOMES.test(x.t))) { delete x.imp; prCache = {}; si = true; } if (x.g != null) continue;
     if (!b && !NOMES.test(x.t)) {      /* un impegno: un numero suo, dall'alto, cosi' non si scontra con le sessioni */
       if (!(x.a > x.da) || x.np || notoB(x.t) || nomeRou(x.t)) continue; const occ = new Set(routineFor(k).filter(lavoro).map(t => t.gws).concat(base.map(y => y.g), nascosti(k))); let g = 23; while (g > 3 && occ.has(g)) g--; if (g < 4) continue; x.g = g; x.imp = true; prCache = {}; si = true; continue;
     }
     const usati = new Set(routineFor(k).filter(lavoro).map(t => t.gws).concat(nascosti(k))); let g = b ? b.g : null; if (g == null || usati.has(g)) for (g = 4; usati.has(g) || (!b && base.some(y => y.g === g)); g++) if (g > 22) break; if (g > 23) continue;
     x.g = g; if (b && !x.cat) x.cat = b.cat || ''; prCache = {}; si = true;
   }
-  for (const k in PV.date) if (k >= oggiK() && numeriUnici(k)) si = true;
+  for (const k in PV.date) if (puoEd(k) && numeriUnici(k)) si = true;
   return si;
 }
 /* «mercoledì dalle 17:30 come lunedì»: da quell'ora in poi il giorno diventa uguale all'altro, con le stesse sessioni. `nomi` = quelli da
@@ -1891,13 +1919,13 @@ function comeGiorno(k, da, dal, nomi) {
 function scopri() {
   sessioniAgg();
   for (const id in PV.cop || {}) {
-    const o = PV.cop[id]; if (o.k < oggiK()) { delete PV.cop[id]; continue; } const d = diData(o.k); if ((d.agg || []).some(x => x.id === id)) continue; delete PV.cop[id]; const nuovi = new Map(), vecchi = new Map(o.l.map(m => [m, m.via ? copertoR(o.k, m).g : null]));
+    const o = PV.cop[id]; if (o.k < kPiu(oggiK(), -1)) { delete PV.cop[id]; continue; } const d = diData(o.k); if ((d.agg || []).some(x => x.id === id)) continue; delete PV.cop[id]; const nuovi = new Map(), vecchi = new Map(o.l.map(m => [m, m.via ? copertoR(o.k, m).g : null]));
     for (const m of o.l) {
       if (m.via) { const g = vecchi.get(m); if (g != null && numeriDi(o.k, m.id).has(g)) { const n = libero(o.k, numeriDi(o.k)); nuovi.set(g, n); if (m.agg) m.agg.g = n; else (d.cam = d.cam || {})[m.id] = Object.assign({}, (d.cam || {})[m.id], { g: n }); } if (m.agg) { if (!(d.agg || []).some(x => x.id === m.id)) (d.agg = d.agg || []).push(m.agg); } else { d.via = (d.via || []).filter(x => x !== m.id); if (!d.via.length) delete d.via; } continue; }
       const z = m.agg ? (d.agg || []).find(x => x.id === m.id) : (d.cam || {})[m.id]; if (!z || z.da !== m.poi.da || z.a !== m.poi.a) continue;
       if (m.agg) Object.assign(z, { da: m.agg.da, a: m.agg.a, linea: m.agg.linea }); else if (m.cam || 'g' in z) d.cam[m.id] = Object.assign({}, m.cam, 'g' in z ? { g: z.g } : {}); else { delete d.cam[m.id]; if (!Object.keys(d.cam).length) delete d.cam; }
     }
-    prCache = {}; for (const y of o.tk) { const x = findTask(y.id); const g = gwsDi(y.gws).map(q => nuovi.get(q) ?? q); if (x && !x.giorno && !x.fatta) { x.giorno = o.k; x.gws = g; } else if (x && x.giorno && y.piu) for (const q of g) portaIn(x.id, selDi(x.id, { k: o.k, g: q })); }
+    prCache = {}; if (o.k >= oggiK()) for (const y of o.tk) { const x = findTask(y.id); const g = gwsDi(y.gws).map(q => nuovi.get(q) ?? q); if (x && !x.giorno && !x.fatta) { x.giorno = o.k; x.gws = g; } else if (x && x.giorno && y.piu) for (const q of g) portaIn(x.id, selDi(x.id, { k: o.k, g: q })); }
     if (!Object.keys(d).length) delete PV.date[o.k];
   }
 }
@@ -2015,7 +2043,9 @@ function scambiaGiorni(A, B, da, al) {
   const nomeDi = {}; for (const k of [A, B]) nomeDi[k] = new Map(S[k].rl.map(t => [t.id, nomeTappa(t)])); return { a: A, b: B, da: da, punti: punti, task: mosse, nomi: nomeDi, nuovo: { [A]: S[A].nuovo, [B]: S[B].nuovo }, ecc: [] };
 }
 /* le task di una sessione tolta tornano nella pool, non spariscono */
-function inPool() { for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno >= oggiK() && x.gws != null && !gwsDi(x.gws).some(g => routineFor(x.giorno).some(t => t.gws === g))) { togliSpunte(x); x.giorno = null; x.gws = null; } }
+function inPool() { for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno >= oggiK() && x.gws != null && !gwsDi(x.gws).some(g => routineFor(x.giorno).some(t => t.gws === g))) { togliSpunte(x); x.giorno = null; x.gws = null; }
+  /* di ieri solo quelle della sessione che ho appena tolto */
+  const i = kPiu(oggiK(), -1), era = baseIeri(i) && PV.forme[PV.giornate[i]]; if (era) for (const x of tstore.tasks) if (!x.evento && x.giorno === i && gwsDi(x.gws).some(g => era.some(t => t.gws === g)) && !gwsDi(x.gws).some(g => routineFor(i).some(t => t.gws === g))) { togliV_(x); x.giorno = null; x.gws = null; } }
 /* salva; con «zitto» non ridisegna l'editor, cosi' non si perde il tocco dopo una scritta */
 function salvaEd(zitto) {
   scopri(); prCache = {}; settimanaCambiata(); inPool(); segnaPer(); touch(); saveLocal(); salvaPV(); if (!zitto) return tutto(); if (modL) modL.zitto = true; render(); if (modL) modL.zitto = false; paintDrawer();
@@ -2029,8 +2059,8 @@ function estendi(k) {
   salvaEd(); annullabile(nomeP(k, id) + ': ' + gg.filter(d => puntoDi(d, id)).length + ' giorni', f); return true;
 }
 function valePer(k) {
-  const box = el('div'), z = el('div', 'vale'), io = quale(k), n = [['g', k === oggiK() ? 'Solo oggi' : 'Solo ' + corto(k)]]; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Il cambio vale');
-  if (quando(k, 'w').length > 1) n.push(['w', kPiu(k, -((wdDi(k) + 6) % 7)) <= oggiK() ? 'Questa settimana' : 'Quella settimana']); n.push(['n', 'Più ' + piuGiorni(k)]);
+  const box = el('div'), z = el('div', 'vale'), io = quale(k), n = [['g', k === oggiK() ? 'Solo oggi' : k < oggiK() ? 'Solo ieri' : 'Solo ' + corto(k)]]; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Il cambio vale');
+  if (quando(k, 'w').length > 1) n.push(['w', kPiu(k, -((wdDi(k) + 6) % 7)) <= oggiK() ? 'Questa settimana' : 'Quella settimana']); if (k >= oggiK()) n.push(['n', 'Più ' + piuGiorni(k)]);
   for (const [v, t] of n) { const b = bt(io === v ? 'on' : '', t, () => { Object.assign(vale, { k: k, v: v }); if (!estendi(k)) tutto(); }); b.setAttribute('aria-pressed', io === v); z.appendChild(b); } box.appendChild(z);
   if (io === 'n') {
     const r = el('div', 'volte'), piu = q => () => { vale.n = Math.max(2, Math.min(26, vale.n + q)); if (!estendi(k)) tutto(); }; r.appendChild(bt('tk', '−', piu(-1), null, 'Una settimana in meno')); r.appendChild(el('b', null, vale.n + ' settimane')); r.appendChild(bt('tk', '+', piu(1), null, 'Una settimana in più'));
@@ -2093,9 +2123,10 @@ function blocco(k, i, st, rad) {
   h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + dettoP(k, q), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
   if (cambiato(k, t.id)) { const o = baseP(k, t.id), q = bt('ripb ripi', '↺', () => { const f = foto(); rimettiP(k, t.id, v()); salvaEd(); annullabile(nomeTappa(o) + ': come nella Routine fissa', f); }, null, 'Ripristina ' + n); q.title = 'Ripristina: ' + nomeTappa(o) + ', ' + oreP(o.da, o.linea ? o.da : o.a); h.querySelector('.en').after(q); }
   if (descr(k, t)) b.appendChild(rigaDescr(k, t, r => { cambiaRighe(k, t.id, () => r, v()); salvaEd(true); }));
-  const voci = (lavoro(t) ? [] : righeP(k, t.id)).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
+  const voci = (lavoro(t) ? [] : righeP(k, t.id)).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata || k < oggiK()).map(e => (e.mancata ? { m: e.mancata } : e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
   for (const o of voci) {
     const d = el('div', 'er'); d._o = o; z.appendChild(d);
+    if (o.m) { d.appendChild(el('span', 'man')); d.appendChild(el('span', 'en', o.m.nome)); d.appendChild(el('span', 'sm', 'non fatta')); d.appendChild(bt('tk', '×', () => { const f = foto(); viaMancata(k, o.m, t.gws); salvaEd(); annullabile('Tolta', f); }, null, 'Togli dalla sessione: ' + o.m.nome)); continue; }
     if (o.ev && PV.eventi.some(y => y.id === o.ev.evId)) { rigaEv(d, o.ev.evId, k); continue; }
     if (o.ev) { d.appendChild(el('span', 'man')); d.appendChild(el('span', 'en', o.ev.title)); d.appendChild(el('span', 'sm', txtB(o.ev.txt))); continue; }
     d.appendChild(maniglia(d, rad, y => {
@@ -2106,7 +2137,7 @@ function blocco(k, i, st, rad) {
       const t2 = c.parentElement._t, f = foto(), prima = []; for (let p = c.firstChild; p && p !== qui; p = p.nextSibling) if (p !== d && p._o) prima.push(p._o); const vv = v();
       if (o.x) {
         const y = [...c.querySelectorAll('.er')].filter(q => q !== d && q._o && q._o.x).map(q => q._o.x.id); y.splice(prima.filter(q => q.x).length, 0, o.x.id);
-        if (t2.id !== t.id) { setCheck(k, o.key, false); o.x.gws = gwsDi(o.x.gws).filter(g => g !== t.gws && g !== t2.gws).concat(t2.gws); } y.forEach((q, m) => { PV.ordine[q] = m; });
+        if (t2.id !== t.id) { const era = k < oggiK() && dayChecks(k)[o.key]; setCheck(k, o.key, false); o.x.gws = gwsDi(o.x.gws).filter(g => g !== t.gws && g !== t2.gws).concat(t2.gws); if (era) setCheck(k, chiaveTask(o.x, t2.gws), true); } y.forEach((q, m) => { PV.ordine[q] = m; });
       } else {
         const pr = prima.filter(q => q.r).map(q => q.r).pop(), metti = r => { r = r.filter(q => q !== o.r); r.splice(pr == null ? 0 : (r.indexOf(pr) + 1 || r.length), 0, o.r); return r; };
         if (t2.id !== t.id) cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), vv); cambiaRighe(k, t2.id, metti, vv);
@@ -2121,10 +2152,10 @@ function blocco(k, i, st, rad) {
     d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { if (!viaDaSess(o.x.id, l, i)) return; } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile(o.x ? 'Tolta dalla sessione' : 'Tolta', f); }, null, (o.x ? 'Togli dalla sessione: ' + o.x.nome : 'Togli ' + o.r)));
     if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
   }
-  if (!allena(t) && !(lavoro(t) && !canSchedule(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
+  if (!allena(t) && !(lavoro(t) && !canSchedule(k) && !puoEd(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
     /* in una sessione e' una task, una per ogni giorno scelto; altrove una riga della routine */
-    const d = el('div', 'er agg'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Aggiungi in ' + n);
-    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); doppie = []; if (lavoro(t)) { for (const g of conPunto(k, t.id, v())) if (!giaC(x, g, puntoDi(g, t.id) || t)) tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'A', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); } else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); if (doppie.length) avvisa(doppie[0]); q.blur(); salvaEd(); const m = [...document.querySelectorAll((stb ? '.stb' : '#list') + ' .eb')].find(y => y._t.id === t.id), m1 = m && m.querySelector('.agg input'); if (m1) m1.focus(); };
+    const d = el('div', 'er agg'), q = el('input', 'en'); q.placeholder = k < oggiK() && lavoro(t) ? 'Aggiungi, già fatta' : 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Aggiungi in ' + n);
+    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); doppie = []; if (lavoro(t)) { for (const g of conPunto(k, t.id, v())) if (!giaC(x, g, puntoDi(g, t.id) || t)) g < oggiK() ? fattaQui(g, t, x) : tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'A', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); } else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); if (doppie.length) avvisa(doppie[0]); q.blur(); salvaEd(); const m = [...document.querySelectorAll((stb ? '.stb' : '#list') + ' .eb')].find(y => y._t.id === t.id), m1 = m && m.querySelector('.agg input'); if (m1) m1.focus(); };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); d.appendChild(el('span', 'man')); d.appendChild(q); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); z.appendChild(d);
   }
   b.appendChild(z); return b;
@@ -2350,7 +2381,7 @@ PAGINE.fissa = () => cornice('fissa', 'Routine fissa');
 window.apriRoutine = fuoco => { rtFuoco = fuoco || { day: view.getDay(), sid: null }; const v = vedeDopo; if (pagina) chiudiPagina(); vedeDopo = v; vai('fissa'); };
 window.RoutineWeek.chiudi = () => { if (pagina && pagina.n === 'fissa') { chiudiPagina(); rtFuoco = null; render(); } };
 const dateAscolta = new Set(), spezzaId = q => { const i = q.indexOf('|'); return [q.slice(0, i), q.slice(i + 1)]; }, oreP = (da, a) => (a > da ? oraB(da) + '–' + oraB(a) : oraB(da));
-const puoEd = k => k >= oggiK();
+const puoEd = k => k >= oggiK() || !!baseIeri(k);
 /* un punto passa a un altro giorno, con le sue task se e' una sessione */
 function portaPunto(k, id, kk, da, a) {
   const l = routineFor(k), t = l.find(x => x.id === id), d = diData(kk), la = routineFor(kk), nu = la.some(x => x.id === id) ? newId() : id; let g = t.gws; if (g != null && la.some(x => x.gws === g)) { const giu = t.imp; g = giu ? 23 : 0; while (la.some(x => x.gws === g)) g += giu ? -1 : 1; }
@@ -2371,10 +2402,10 @@ window.RoutineDate = {
       return { k: k, num: +k.slice(8), mese: fGc.format(new Date(k + 'T00:00:00')).split(' ')[2], oggi: k === oggiK(), puo: puoEd(k), ver: v, mano: aMano(k) > 0, sess: l.map((t, i) => ({ id: t.id, da: t.da, a: t.linea ? t.da : fineTappa(l, i), t: visto(k, t), linea: !!t.linea, col: t.col || 0,
         cose: inOrdine(ch[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { t: e.task.nome, fatta: !!c[e.id] } : { t: txtB(e.txt.split('–')[0]) + ' ' + e.title, ev: true })) })) }; }) }),
   giorno: k => { ED.k = k; ED.id = null; disCampo(); }, settimana: n => { ED.lun = kPiu(ED.lun, 7 * n); ED.k = kPiu(ED.k, 7 * n); if (ED.lun <= oggiK() && oggiK() < kPiu(ED.lun, 7) && ED.k < oggiK()) ED.k = oggiK(); disCampo(); },
-  versione: (k, si) => { const f = foto(); window.RoutineWeek.scegli(k, si); annullabile(maiu(lungo(k)) + ': ' + (si ? PV.ver[wdDi(k)].nome : 'base'), f); },
+  versione: (k, si) => { if (k < oggiK()) return tutto(); const f = foto(); window.RoutineWeek.scegli(k, si); annullabile(maiu(lungo(k)) + ': ' + (si ? PV.ver[wdDi(k)].nome : 'base'), f); },
   base: k => { const f = foto(); for (const n of ['cam', 'via', 'agg']) delete diData(k)[n]; dopoEd('Tornata alla base', f); },
-  sposta: (q, kk, da, a) => { const [k, id] = spezzaId(q), t = puntoDi(k, id); if (!t || !puoEd(k) || !puoEd(kk)) return tutto(); const f = foto(), n = visto(k, t); if (kk === k) cambiaUno(k, id, { da: da, a: a, linea: !!t.linea }); else portaPunto(k, id, kk, da, a);
-    ED.k = kk; dopoEd((kk === k ? '' : quandoP(kk) + ' ') + oreP(da, a) + ', ' + n, f, kk === k && { k: k, id: id, da: da, a: a, n: n }); },
+  sposta: (q, kk, da, a) => { const [k, id] = spezzaId(q), t = puntoDi(k, id); if (!t || !puoEd(k) || !puoEd(kk) || (kk !== k && (k < oggiK() || kk < oggiK()))) return tutto(); const f = foto(), n = visto(k, t); if (kk === k) cambiaUno(k, id, { da: da, a: a, linea: !!t.linea }); else portaPunto(k, id, kk, da, a);
+    ED.k = kk; dopoEd((kk === k ? '' : quandoP(kk) + ' ') + oreP(da, a) + ', ' + n, f, kk === k && k >= oggiK() && { k: k, id: id, da: da, a: a, n: n }); },
   crea: (k, da, a) => { if (!puoEd(k)) return; const f = foto(), id = newId(); ED.k = k; diData(k).agg = (diData(k).agg || []).concat({ id: id, da: da, a: a, t: a > da ? 'Nuovo punto' : 'Nuova linea', g: null, linea: !(a > da), nota: '' }); dopoEd('Aggiunto, ' + oreP(da, a), f); scriviNome(k, id); },
   /* il + in alto: nel primo posto libero di quel giorno, poi si trascina dove serve */
   nuovo: (k, cosa) => { if (!puoEd(k)) k = oggiK(); const ora = new Date(), l = routineFor(k), dal = k === oggiK() ? Math.min(22, ora.getHours() + 1) * 60 : 480, pieno = m => l.some((t, i) => !t.linea && t.da < m + 60 && fineTappa(l, i) > m), liberi = Array.from({ length: 95 }, (_, i) => i * 15).filter(m => m >= dal && m <= 1380 && !pieno(m)), h = liberi.length ? liberi[0] : dal; if (cosa !== 'ev') return window.RoutineDate.crea(k, h, cosa === 'linea' ? h : h + 60);
@@ -2387,7 +2418,7 @@ window.RoutineDate = {
 function scriviNome(k, id, nome) { apriSotto(k, id, true); if (stb) stb.ore = performance.now(); const v = [...document.querySelectorAll('#stbv input.en')].find(x => !nome || x.value === nome); if (v) { v.focus(); v.select(); } }
 /* lo stesso cambio su altri giorni: si tocca e vale subito, Annulla riporta tutto com'era prima dello spostamento */
 function apriAltri(o, f) {
-  const lun = lunediDi(o.k), gg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lun, n)).filter(k => puoEd(k) && puntoDi(k, o.id)), su = new Set([o.k]), t0 = puntoDi(o.k, o.id), dopoF = foto(); let volte = 1;
+  const lun = lunediDi(o.k), gg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lun, n)).filter(k => k >= oggiK() && puntoDi(k, o.id)), su = new Set([o.k]), t0 = puntoDi(o.k, o.id), dopoF = foto(); let volte = 1;
   const applica_ = () => { statoDa(dopoF); const date = [...su].flatMap(k => Array.from({ length: volte }, (_, n) => kPiu(k, 7 * n))).filter(k => k !== o.k);
     for (const k of date) if (puntoDi(k, o.id)) cambiaUno(k, o.id, { da: o.da, a: o.a, linea: !!t0.linea }); salvaEd(); };
   const dis = () => {
@@ -3299,7 +3330,7 @@ function previste(k, i) {
       if (g.length) x.gws = g; else if (x.cliente) { x.giorno = null; x.gws = null; } else tstore.tasks = tstore.tasks.filter(y => y !== x);
     } }); }
     else if (e.mancata) { const x = e.mancata; out.push({ nome: x.nome, on: false, scrivi: a => {
-      if (!a.on && !a.via) return;
+      if (!a.on && !a.via) return; if (a.on && puoEd(k)) return fattaQui(k, t, x.nome, x);
       mancate[k] = (mancate[k] || []).filter(y => y !== x); const q = tstore.tasks.find(y => !y.evento && !y.giorno && y.nome === x.nome);
       if (a.on) (archivio[k] = archivio[k] || []).push(Object.assign({ nome: x.nome, rank: x.rank, gws: [t.gws] }, q ? { id: q.id } : {}, q && q.cliente ? { cliente: q.cliente } : {}));
       if (q && (a.on || !q.cliente)) tstore.tasks = tstore.tasks.filter(y => y !== q);
