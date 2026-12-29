@@ -224,7 +224,8 @@ body.settimana #dateBtn{pointer-events:none}body.settimana #dateBtn>*{display:no
 .gq.p1{background:color-mix(in srgb,var(--accent) 11%,var(--bg))}
 .gq.manca{border-color:transparent}
 .gq .gh{display:block;padding:0;font-size:min(10.5px,2.6vw);font-weight:500;white-space:nowrap;letter-spacing:-.02em;overflow:visible;color:var(--muted)}.gr.fitta .gq .gh{padding:0;font-size:min(10px,2.4vw)}.gr.oggi .gg,.gr.oggi .gg b{color:var(--accent)}.gr.passato .gg b{color:var(--muted)}.gap>.gio.riq{margin:0;border:0;padding:4px 12px 0}.gr.on .gg{color:var(--text)}.gr.on .gg b{text-decoration:underline;text-underline-offset:4px}
-.gev{margin:0 0 4px 66px;font-size:13px;color:var(--text)}.gev b{color:var(--blu);font-variant-numeric:tabular-nums}
+/* un evento del calendario, visto da fuori: la stessa icona della checklist, accanto al numero. Col giorno aperto si legge sotto */
+.gcal{display:inline-block;width:11px;height:11px;margin:-2px 0 -2px 3px;vertical-align:-1px;background:var(--azzurro,var(--blu));-webkit-mask:var(--ical) center/contain no-repeat;mask:var(--ical) center/contain no-repeat}.gcal.solo{margin-left:0}.gr.on .gcal{display:none}
 .gap{margin:2px 0 10px;border:1px solid var(--line);border-radius:6px}.gap .sess{margin:0}.gap .se:last-of-type{border:0}
 /* review */
 .cale .cg b{text-transform:capitalize}
