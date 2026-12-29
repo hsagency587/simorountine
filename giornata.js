@@ -222,7 +222,7 @@ const eAperto = (k, id) => (k + id in aperti ? aperti[k + id] : k === oggiK() &&
 /* spuntare a mano una sessione o una routine vuol dire «ho fatto tutto»: si barra tutto quello che ha dentro, senza resoconto.
    Togliendo la spunta torna com'era prima. Un appuntamento segnato saltato resta saltato */
 function spuntaPunto(k, t, on) {
-  if (soloRap(t)) return;      /* Golden Hour e G Work si segnano solo salvando il rapporto */
+  if (soloRap(t)) return;      /* Golden Hour e G Work si chiudono solo col rapporto e la quota (chiusaQ) */
   const l = routineFor(k), i = l.findIndex(x => x.id === t.id); setCheck(k, t.id, on); if (i < 0 || (allena(t) && !t.imp) || !isEditable(k)) return;
   const d = PV.auto[k] = PV.auto[k] || {};
   if (on) {
@@ -236,10 +236,10 @@ function spuntaPunto(k, t, on) {
 $('sesFatto').addEventListener('click', e => { const t = sesId && puntoDi(viewKey, sesId); if (!t || !isEditable(viewKey)) return; e.stopImmediatePropagation(); if (vuoleRap(t)) { const d = $('sessione'); if (d && d.open) d.close(); return apriRapporto(viewKey, t); } spuntaPunto(viewKey, t, !dayChecks(viewKey)[t.id]); tutto(); }, true);
 function casella(k, t, ro) {
   const on = !!dayChecks(k)[t.id];
-  /* una sessione non ha la casella: ha l'icona del rapporto, che prende la spunta quando il rapporto e' salvato */
+  /* una sessione non ha la casella: ha l'icona del rapporto, che prende la spunta quando il rapporto e' salvato. Barrata lo e' solo con la quota */
   if (vuoleRap(t)) {
-    const r = bt('cas crap' + (on ? ' si' : ''), '', ev => { ev.stopPropagation(); apriRapporto(k, t); }, 're', 'Rapporto di ' + visto(k, t) + (on ? ', salvato' : '')); r.disabled = !!ro || k > oggiK() || !isEditable(k);
-    if (on) r.appendChild(el('i', null, '✓')); return r;
+    const rs = on || !!(PV.rapporti[k] || {})[t.id], r = bt('cas crap' + (rs ? ' si' : ''), '', ev => { ev.stopPropagation(); apriRapporto(k, t); }, 're', 'Rapporto di ' + visto(k, t) + (rs ? ', salvato' : '')); r.disabled = !!ro || k > oggiK() || !isEditable(k);
+    if (rs) r.appendChild(el('i', null, '✓')); return r;
   }
   const b = el('button', 'cas'); b.type = 'button';
   b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', visto(k, t));
@@ -595,7 +595,7 @@ render = function () {
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
   if (renderedDay && t0 !== renderedDay && pagina) setTimeout(tutto);      /* e' passata la mezzanotte: anche la pagina aperta, la settimana per prima */
-  renderedDay = t0; guardaReport(); tidyTasks(); mettiReport(); segnaGiornata();
+  renderedDay = t0; guardaReport(); tidyTasks(); mettiReport(); quotaOggi(); segnaGiornata();
   { const a = adesso(); if (a !== apertoAdesso) { apertoAdesso = a; if (!tuttoChiuso) delete aperti[t0 + a]; } }   /* comincia un punto nuovo: si apre */
   const k = viewKey, l = routineFor(k), g = childrenOf(k), c = dayChecks(k), ro = !isEditable(k) && !canSchedule(k), list = $('list');
   const wd = new Date(k + 'T00:00:00').getDay();
@@ -3245,7 +3245,7 @@ function azWorkout(c, ctx) {
 /* il resoconto: solo le cose dette come fatte si barrano */
 /* ---- il resoconto: cosa ho fatto, cosa no, cosa ho fatto al posto di altro ---- */
 const QUOTA = .75;                     /* da qui in su il punto della checklist e' preso */
-const soglia = (tot, rou) => tot === 3 ? 2 / 3 : rou && tot === 2 ? .5 : QUOTA;      /* eccezione: 2 su 3 va bene uguale; nelle due routine anche 1 su 2 */
+const soglia = (tot, rou) => tot === 3 ? 2 / 3 : rou && tot === 2 ? .5 : QUOTA;      /* eccezione: 2 su 3 va bene uguale; nelle due routine e nelle sessioni anche 1 su 2 */
 const FATTO = 'fatt[oaie]|finit[oaie]|completat[oaie]|chius[oaie]|mandat[oaie]|inviat[oaie]|sistemat[oaie]|preparat[oaie]|chiamat[oaie]|scritt[oaie]|registrat[oaie]|montat[oaie]|creat[oaie]|pubblicat[oaie]|rispost[oaie]|contattat[oaie]|consegnat[oaie]|aggiornat[oaie]|corrett[oaie]|lavorato|incontrat[oaie]|vist[oaie]|andat[oaie]';
 const HOFATTO = new RegExp('^(?:(?:e|poi|anche|pero|però|allora|oggi|stamattina|prima|dopo)\\s+)*(?:(?:ho|abbiamo|sono)\\s+)?(?:(?:anche|poi|invece|solo|già|gia)\\s+)*(' + FATTO + ')(?![a-zà-ú])\\s*(.*)$', 'i');
 const VAGO = /^(?:tutt[oaie]\b.*|niente|nulla|bene|male|meglio|poco|molto|tanto|qualcosa|cos[iì]|il resto|un po.*|fatica.*|tardi|presto|prima|dopo|quasi.*|quell[oaie]\b.*|quest[oaie]\b.*|in tempo.*|solo)$/i;
@@ -3337,7 +3337,7 @@ function azSensazioni(testo, k, t) {
 }
 /* ---- il rapporto di una sessione (Golden Hour, G Work): una pagina piccola, le parole restano quelle dette ---- */
 let rapSalva = false;
-{ const _sc = setCheck; setCheck = (k, id, on) => { if (!rapSalva && !/[@:]/.test(id)) { const t = puntoDi(k, id); if (t && soloRap(t)) return; } _sc(k, id, on); }; }      /* la spunta di una sessione la mette solo «Salva» */
+{ const _sc = setCheck; setCheck = (k, id, on) => { if (!rapSalva && !/[@:]/.test(id)) { const t = puntoDi(k, id); if (t && soloRap(t)) return; } _sc(k, id, on); }; }      /* la spunta di una sessione la mettono solo «Salva» e la quota */
 const BOZZE_R = 'gwork-bozze-rapporto', dlgRap = (() => { const d = el('dialog', 'chiusura rapp'); d.id = 'rapporto'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
 const bozzeR = () => { try { return JSON.parse(localStorage.getItem(BOZZE_R)) || {}; } catch (e) { return {}; } }, bozzaR = (q, v) => { const b = bozzeR(); if (v == null) delete b[q]; else b[q] = v; localStorage.setItem(BOZZE_R, JSON.stringify(b)); };
 /* ---- il rapporto esegue quello che gli dico (Simone, 28 dicembre 2026) ----
@@ -3738,7 +3738,7 @@ function apriRapporto(k, t, detto) {
   const ok = bt('btn btn-ok', 'Salva', async () => {
     /* se Claude non ha ancora risposto lo aspetto poco: poi bastano le regole dell'app */
     if (timer && claudeSi()) chiedi(); if (chiede) { attesa = true; ok.textContent = 'Salvo…'; dis(); await Promise.race([chiede, new Promise(r => setTimeout(r, 5000))]); giro++; attesa = null; ok.textContent = 'Salva'; if (!dlgRap.open) return; }
-    const f = foto(), v = x.value; let wk = false; rapSalva = true; try { const mosse = solo && tocca(); wk = scrivi(); mettiRap(k, id, v.trim() ? v : ''); if (!solo) setCheck(k, id, !!v.trim()); else { prCache = {}; const si = contoRap(previste(k, i).map(r => Object.assign(r, { tg: true })), true).preso; if (si) setCheck(k, id, true); else if (mosse) { setCheck(k, id, false); if (PV.auto[k]) delete PV.auto[k][id]; } } } catch (e) { console.error(e); rimetti(f); st.textContent = 'Qualcosa non ha funzionato: non ho cambiato niente'; return; } finally { rapSalva = false; } if (PV.auto[k] && !solo) delete PV.auto[k][id];
+    const f = foto(), v = x.value; let wk = false; rapSalva = true; try { const mosse = solo && tocca(), vecchia = soloRap(t) && !!dayChecks(k)[id] && !chiusaQ(k, i); wk = scrivi(); mettiRap(k, id, v.trim() ? v : ''); if (!solo) { prCache = {}; setCheck(k, id, !!v.trim() && (!soloRap(t) || chiusaQ(k, i) || (vecchia && k < oggiK()))); } else { prCache = {}; const si = contoP(k, i).preso; if (si) setCheck(k, id, true); else if (mosse) { setCheck(k, id, false); if (PV.auto[k]) delete PV.auto[k][id]; } } } catch (e) { console.error(e); rimetti(f); st.textContent = 'Qualcosa non ha funzionato: non ho cambiato niente'; return; } finally { rapSalva = false; } if (PV.auto[k] && !solo) delete PV.auto[k][id];
     bozzaR(q, null); salvaTutto(wk); dlgRap.close(); tutto(); annullabile(v.trim() ? 'Rapporto salvato' : salvato ? 'Rapporto tolto' : leva.size ? 'Tolta dalla sessione' : 'Salvato', f);
   });
   x.addEventListener('input', () => { bozzaR(q, x.value); ascolta(); dis(); });
@@ -3800,7 +3800,7 @@ function leggiRap(testo, ctx, det) {
   const tg = righe.concat(nuove).sort((a, b) => (a.via ? 2 : a.on ? 0 : 1) - (b.via ? 2 : b.on ? 0 : 1)).map(r => Object.assign(r, { txt: r.nome, tg: true, fai: () => {
     if (r.via && !r.nuova) { const z = PV.tolte[k] = PV.tolte[k] || {}; (z[ctx.id] = z[ctx.id] || []).push(r.nome); } r.scrivi(r); } }));
   const out = [{ txt: 'Salvo il resoconto di ' + nomeTappa(t), fai: () => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; r[ctx.id] = [r[ctx.id], testo.trim()].filter(Boolean).join('\n'); } }].concat(tg);
-  if (tg.length) { out.rap = { k: k, id: ctx.id }; if (dubbio && !det) out.attesa = true; out.push({ muta: true, fai: () => { if (contoRap(tg, diRou(t)).preso) setCheck(k, ctx.id, true); } }); }
+  if (tg.length) { out.rap = { k: k, id: ctx.id }; if (dubbio && !det) out.attesa = true; out.push({ muta: true, fai: () => { if (contoRap(tg, conMezza(t)).preso) setCheck(k, ctx.id, true); } }); }
   return out;
 }
 /* quante ne ho fatte: quelle tolte non contano, quelle nuove si' */
@@ -3808,15 +3808,25 @@ function contoRap(l, rou) { const v = l.filter(r => r.tg && !r.via), f = v.filte
 /* dopo l'esito di un appuntamento si rifa' il conto della sua sessione */
 function ricontaEv(k, ev, cambia) { riconta(k, (ch, t) => lavoro(t) && ch.some(e => e.evId === ev), cambia); }
 function riconta(k, quale, cambia) {
-  const l = routineFor(k), pr = () => childrenOf(k).map((ch, i) => quale(ch, l[i]) && contoRap(previste(k, i).map(r => Object.assign(r, { tg: true })), diRou(l[i])).preso);
+  const l = routineFor(k), pr = () => childrenOf(k).map((ch, i) => quale(ch, l[i]) && contoP(k, i).preso);
   prCache = {}; const prima = pr(); cambia(); prCache = {};
   /* si toglie solo la spunta che dipendeva da questo cambio */
-  pr().forEach((si, i) => { if (si) setCheck(k, l[i].id, true); else if (prima[i]) setCheck(k, l[i].id, false); });
+  pr().forEach((si, i) => { if (soloRap(l[i]) && !(PV.rapporti[k] || {})[l[i].id]) return; if (si) segnaS(k, l[i].id, true); else if (prima[i]) segnaS(k, l[i].id, false); });
+}
+/* Golden Hour e G Work si chiudono come le due routine: il rapporto salvato, e fatto almeno il 75% delle task, o 1 su 2, o 2 su 3; senza task
+   basta il testo (Simone, 29 dicembre 2026). Oggi si riguarda a ogni cambio: una task fatta, tolta, spostata o aggiunta la chiude o la riapre.
+   I giorni prima non si rifanno mai: ieri cambia solo se tocco le sue task o il suo rapporto, e una chiusa con la regola di prima resta chiusa */
+const conMezza = t => diRou(t) || soloRap(t), contoP = (k, i) => contoRap(previste(k, i).map(r => Object.assign(r, { tg: true })), conMezza(routineFor(k)[i]));
+const chiusaQ = (k, i) => { const y = contoP(k, i); return !y.tot || y.preso; };
+function segnaS(k, id, on) { const p = rapSalva; rapSalva = true; try { setCheck(k, id, on); } finally { rapSalva = p; } }
+function quotaOggi() {
+  if (window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave) return; const k = oggiK();
+  routineFor(k).forEach((t, i) => { if (!soloRap(t) || !(PV.rapporti[k] || {})[t.id]) return; const si = chiusaQ(k, i); if (si !== !!dayChecks(k)[t.id]) segnaS(k, t.id, si); });
 }
 /* il resoconto capito, gia' applicato: solo scritte, senza caselle, barra o colori (Simone: «lo preferivo come era prima»).
    Un tocco cambia la riga: si riparte da com'era e si rifa' tutto con le scelte nuove */
 function foglioRapporto(g, box) {
-  const az = g.rap.az, { k, id } = az.rap, h = el('div', 'rie-p'), ul = el('ul', 'vaz rsem'), y = contoRap(az, diRou(puntoDi(k, id))), rifai = () => { if (g.attesa) return apriGiro(g);
+  const az = g.rap.az, { k, id } = az.rap, h = el('div', 'rie-p'), ul = el('ul', 'vaz rsem'), y = contoRap(az, conMezza(puntoDi(k, id))), rifai = () => { if (g.attesa) return apriGiro(g);
     const sc = az.filter(a => a.tg).map(a => [a.on, a.via, a.salt, a.min]); statoDa(g.f); const nu = g.rap.crea(); nu.filter(a => a.tg).forEach((a, i) => { [a.on, a.via, a.salt, a.min] = sc[i]; }); for (const a of nu) { a.fai(); prCache = {}; } g.rap.az = nu; salvaTutto(); apriGiro(g); };
   h.appendChild(el('b', null, 'Resoconto di ' + nomeP(k, id))); box.appendChild(h); box.appendChild(ul); ul.dataset.conto = y.fatte + ' su ' + y.tot; ul.classList.toggle('preso', y.preso);
   for (const a of az) if (a.tg) {
@@ -4717,7 +4727,8 @@ function differenze(g) {
   /* spunte, resoconti, esiti */
   for (const k of chiaviDi(v.c, checks)) for (const q of chiaviDi(v.c[k], checks[k])) {
     const on = !!(checks[k] || {})[q]; if (!!(v.c[k] || {})[q] === on || viste.has(q.split('@')[0])) continue; const l = routineFor(k), ch = childrenOf(k); let p = null, nome = '', riga = '', id = '', suo = false;
-    const t = l.find(x => x.id === q); if (t) { p = t.id; nome = nomeTappa(t); suo = true; } else l.forEach((x, i) => { const r = righeN(x).find(y => chiaveNota(x.id, y) === q), e = ch[i].find(y => y.id === q); if (r) { p = x.id; nome = riga = r; } else if (e && e.task) { p = x.id; nome = e.task.nome; id = e.task.id; } });
+    const t = l.find(x => x.id === q); if (t && soloRap(t)) continue;      /* la chiusura di una sessione viene dalla quota: non e' un cambio detto */
+    if (t) { p = t.id; nome = nomeTappa(t); suo = true; } else l.forEach((x, i) => { const r = righeN(x).find(y => chiaveNota(x.id, y) === q), e = ch[i].find(y => y.id === q); if (r) { p = x.id; nome = riga = r; } else if (e && e.task) { p = x.id; nome = e.task.nome; id = e.task.id; } });
     if (nome) di({ tipo: 'spunta', segno: on ? 'ok' : 'no', suo: suo, k: k, p: p, id: id, riga: riga, nome: nome, via: () => (suo ? setCheck(k, q, !on) : riconta(k, (c, x) => x.id === p, () => setCheck(k, q, !on))) });
   }
   for (const k of chiaviDi(v.p.rapporti, PV.rapporti)) for (const p of chiaviDi(v.p.rapporti[k], PV.rapporti[k])) if (!uguali((v.p.rapporti[k] || {})[p], (PV.rapporti[k] || {})[p]))
