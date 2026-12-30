@@ -1822,13 +1822,50 @@ function nuovoPunto(k, t, da, a, v) {
    punti che ci stanno sotto si tolgono, quelli coperti in parte si accorciano, quello che lo contiene tutto resta. PV.cop si ricorda
    com'erano: cancellando l'impegno tornano al loro posto */
 function incastra(k, t, da, a) {
-  const l = routineFor(k), d = diData(k), id = newId(), M = [], tk = [];
+  const id = newId(), r = copre(k, da, a), d = diData(k);
+  (d.agg = d.agg || []).push({ id: id, da: da, a: a, t: t, g: null, linea: false, nota: '' }); if (r.l.length) (PV.cop = PV.cop || {})[id] = Object.assign({ k: k }, r); prCache = {};
+}
+/* fa posto dalle «da» alle «a»; con `solo` guarda solo quei punti. Torna com'erano, e le task delle sessioni tolte */
+function copre(k, da, a, solo) {
+  const l = routineFor(k), d = diData(k), M = [], tk = [];
   l.forEach((x, i) => {
+    if (solo && !solo.has(x.id)) return;
     const e = x.linea ? x.da : fineTappa(l, i); let c = null; if (x.linea ? x.da >= da && x.da < a : x.da >= da && e <= a) c = 'via'; else if (x.linea || e <= da || x.da >= a || (x.da < da && e > a)) return; else c = x.da < da ? { da: x.da, a: da, linea: false } : { da: a, a: e, linea: false };
     if (c !== 'via' && c.a - c.da < 10) c = 'via'; const ag = (d.agg || []).find(y => y.id === x.id), m = { id: x.id, agg: ag ? copiaDi(ag) : null, cam: copiaDi((d.cam || {})[x.id] || null), via: c === 'via' };
-    if (c === 'via') { if (x.gws != null) for (const y of tstore.tasks) if (!y.evento && y.giorno === k && gwsDi(y.gws).includes(x.gws)) tk.push({ id: y.id, gws: copiaDi(y.gws) }); if (ag) d.agg = d.agg.filter(y => y !== ag); else (d.via = d.via || []).push(x.id); } else { cambiaUno(k, x.id, c); m.poi = c; } M.push(m);
+    if (c === 'via') { if (l.some(y => y !== x && norma(y.t) === norma(x.t))) m.due = 1; if (x.gws != null) for (const y of tstore.tasks) if (!y.evento && y.giorno === k && gwsDi(y.gws).includes(x.gws)) tk.push({ id: y.id, gws: copiaDi(y.gws) }); if (ag) d.agg = d.agg.filter(y => y !== ag); else (d.via = d.via || []).push(x.id); } else { scriviUno(k, x.id, c); m.poi = c; } M.push(m);
   });
-  (d.agg = d.agg || []).push({ id: id, da: da, a: a, t: t, g: null, linea: false, nota: '' }); if (M.length) (PV.cop = PV.cop || {})[id] = { k: k, l: M, tk: tk }; prCache = {};
+  return { l: M, tk: tk };
+}
+/* un impegno che cambia orario libera il posto di prima e prende quello nuovo, solo in quel giorno (Simone, 30 dicembre 2026: «non mi ha rimesso
+   la sessione prima»). Si rimette la giornata com'era sotto gli impegni, dall'ultimo al primo, poi si rifa' posto. Le sessioni che tornano
+   sono vuote: le task le mette lui. Quello ripetuto in piu' giorni non ha mai fatto posto: cambia solo l'orario */
+const impegnoUnico = (k, id) => { const x = ((PV.date[k] || {}).agg || []).find(y => y.id === id), o = (PV.cop || {})[id]; return !!x && (o ? o.k === k : !!x.imp && !Object.keys(PV.date).some(q => q !== k && (PV.date[q].agg || []).some(y => y.id === id))); };
+/* con la matita inizio e fine si cambiano uno alla volta: una sessione coperta solo a meta' strada riprende le sue task. Si ricordano finche' resta
+   aperta quella matita, o quell'editor del punto; chi era gia' coperto prima torna vuoto */
+const mezzaVia = new WeakMap();
+function spostaImpegno(k, id, c) {
+  const qui = modL || stb, M = qui ? mezzaVia.get(qui) || mezzaVia.set(qui, new Map()).get(qui) : new Map(), sp = dayChecks(k), prima = routineFor(k).filter(lavoro).map(t => [k + '|' + t.id, tstore.tasks.filter(x => !x.evento && x.giorno === k && gwsDi(x.gws).includes(t.gws)).map(x => ({ id: x.id, gws: copiaDi(gwsDi(x.gws)), su: !!sp[chiaveTask(x, t.gws)] }))]);
+  for (const [q] of prima) M.delete(q);      /* si vede gia', per esempio dopo un Annulla: niente da ridare */
+  const x0 = diData(k).agg.find(x => x.id === id), ore = { da: 'da' in c ? c.da : x0.da, a: 'a' in c ? c.a : x0.a }, tutti = copDi(k).map(([i]) => i), era = {}, tornati = new Map();
+  PV.cop = PV.cop || {}; for (const i of tutti.slice().reverse()) era[i] = ridai(i, tornati); prCache = {};
+  scriviUno(k, id, Object.assign({}, c, ore)); const toccati = new Set(tornati.keys());
+  for (const i of tutti.filter(q => q !== id).concat(id)) {
+    const d = diData(k), x = (d.agg || []).find(y => y.id === i), e = era[i] || { o: { tk: [] }, nuovi: new Map() }, num = v => gwsDi(v).map(q => e.nuovi.get(q) ?? q); let r = { l: [], tk: [] };
+    if (x && !x.linea && x.a > x.da) { d.agg = d.agg.filter(y => y !== x); prCache = {}; r = copre(k, x.da, x.a, i === id ? null : toccati); (d.agg = d.agg || []).push(x); prCache = {}; }
+    /* tolto l'impegno tornano anche le task di prima: la lista si allunga, e per la stessa task vale l'ultimo posto */
+    const tk = (e.o.tk || []).map(y => Object.assign({}, y, { gws: num(y.gws) }, y.qui ? { qui: num(y.qui) } : {})); for (const y of r.tk) { const v = tk.find(z => z.id === y.id); if (v) v.gws = y.gws; else tk.push(y); }
+    if (r.l.length || tk.length || i === id) PV.cop[i] = { k: k, l: r.l, tk: tk };
+  }
+  const vivi = new Set(routineFor(k).map(t => t.id)), tk = PV.cop[id].tk, resa = new Set();
+  for (const t of routineFor(k)) { const q = k + '|' + t.id, l = M.get(q); if (!l) continue; M.delete(q); resa.add(t.id); for (const o of l) {
+    const x = findTask(o.id); if (!x || (x.giorno && (x.giorno !== k || !gwsDi(x.gws).every(g => o.gws.includes(g))))) continue;      /* intanto l'ha messa altrove */
+    x.gws = [...new Set((x.giorno ? gwsDi(x.gws) : []).concat(t.gws))].sort((a, b) => a - b); x.giorno = k; if (o.su) setCheck(k, chiaveTask(x, t.gws), true);
+  } }
+  for (const [q, l] of prima) if (!vivi.has(q.slice(k.length + 1))) M.set(q, l);
+  for (const [i, t] of tornati) if (t.via && t.g != null && t.g === t.n && vivi.has(i) && !resa.has(i)) for (const y of tstore.tasks) if (!y.evento && y.giorno === k && gwsDi(y.gws).includes(t.g)) {
+    let v = tk.find(z => z.id === y.id); if (!v) tk.push(v = { id: y.id, gws: copiaDi(y.gws) }); v.qui = [...new Set((v.qui || []).concat(t.g))]; y.gws = gwsDi(y.gws).filter(g => g !== t.g); if (!y.gws.length) { togliSpunte(y); y.giorno = null; y.gws = null; }
+  }
+  if (!PV.cop[id].l.length && !tk.length) delete PV.cop[id]; prCache = {};
 }
 /* un punto aggiunto col nome di una sessione e' una sessione vera, con le task (Simone, 27 dicembre 2026). Il numero e' quello che ha negli
    altri giorni; se quel giorno e' gia' preso, il primo libero */
@@ -1892,8 +1929,8 @@ const primoCambio = k => { const d = PV.date[k] || {}, ids = new Set(Object.keys
 function comeGiorno(k, da, dal, nomi) {
   const src = routineFor(da), l = routineFor(k), wd = wdDi(k), nella = id => (haWC(k) ? PV.gioWC : settimana().sess).some(x => x.day === wd && idS(x) === id), d = diData(k), presi = src.map((t, i) => ({ t: t, fine: fineTappa(src, i) })).filter(o => o.t.da >= dal);
   /* un impegno che se ne va qui non deve far tornare quello che copriva: la giornata da quell'ora e' quella dell'altro giorno */
-  const tolti = copDi(k).filter(([id]) => l.some(t => t.id === id && t.da >= dal) && (d.agg || []).some(x => x.id === id)); for (const [id] of tolti) delete PV.cop[id];
-  l.forEach((t, i) => { const e = t.linea ? t.da : fineTappa(l, i); if (t.da >= dal) { if ((d.agg || []).some(x => x.id === t.id)) d.agg = d.agg.filter(x => x.id !== t.id); else if (!(d.via || []).includes(t.id)) (d.via = d.via || []).push(t.id); } else if (e > dal) cambiaUno(k, t.id, { da: t.da, a: dal, linea: false }); });
+  const tolti = copDi(k).filter(([id]) => l.some(t => t.id === id && t.da >= dal) && (d.agg || []).some(x => x.id === id)); for (const [id, o] of tolti) { delete PV.cop[id]; for (const m of o.l) if (m.via) delete PV.cop[m.id]; }
+  l.forEach((t, i) => { const e = t.linea ? t.da : fineTappa(l, i); if (t.da >= dal) { if ((d.agg || []).some(x => x.id === t.id)) d.agg = d.agg.filter(x => x.id !== t.id); else if (!(d.via || []).includes(t.id)) (d.via = d.via || []).push(t.id); } else if (e > dal) scriviUno(k, t.id, { da: t.da, a: dal, linea: false }); });
   prCache = {}; const ora = new Set(routineFor(k).map(t => t.id)), presiN = numeriDi(k), nG = g => { if (g == null) return null; if (presiN.has(g)) g = libero(k, new Set([...presiN, ...presi.map(o => o.t.gws)])); presiN.add(g); return g; };
   for (const { t, fine } of presi) {
     const nu = Object.entries(nomi || {}).find(([v]) => norma(v) === norma(nomeTappa(t)) || norma(v) === norma(visto(da, t))), nome = nu ? nu[1] : nomeTappa(t), campi = { da: t.da, a: t.linea ? t.da : fine, linea: !!t.linea };
@@ -1904,17 +1941,34 @@ function comeGiorno(k, da, dal, nomi) {
   /* le task delle sessioni coperte tornano nella sessione con lo stesso nome, se adesso c'e' */
   for (const [, o] of tolti) for (const y of o.tk) { const x = findTask(y.id), g = o.l.filter(m => m.via).map(m => copertoR(k, m)).filter(r => conG(r) && gwsDi(y.gws).includes(r.g)).flatMap(r => routineFor(k).filter(t => lavoro(t) && norma(nomeTappa(t)) === norma(r.t)).map(t => t.gws)); if (x && !x.giorno && !x.fatta && g.length) { x.giorno = k; x.gws = [...new Set(g)].sort((a, b) => a - b); } }
 }
+/* i punti che l'impegno `id` aveva coperto tornano com'erano; non quelli che intanto ho cambiato o rimesso io. `tornati` = quali */
+function ridai(id, tornati) {
+  const o = PV.cop[id], k = o.k, d = diData(k), nuovi = new Map(), vecchi = new Map(o.l.map(m => [m, m.via ? copertoR(k, m).g : null])), T = tornati || new Map(); delete PV.cop[id];
+  for (const m of o.l) {
+    if (m.via) {
+      if (m.agg ? (d.agg || []).some(x => x.id === m.id) : !(d.via || []).includes(m.id)) continue;
+      const g = vecchi.get(m), nome = norma(copertoR(k, m).t || ''); if (!m.due && !(m.agg && m.agg.suo) && (d.agg || []).some(x => !x.suo && !T.has(x.id) && norma(x.t) === nome)) continue; let n = g;
+      if (g != null && numeriDi(k, m.id).has(g)) { n = libero(k, numeriDi(k)); nuovi.set(g, n); if (m.agg) m.agg.g = n; else (d.cam = d.cam || {})[m.id] = Object.assign({}, (d.cam || {})[m.id], { g: n }); }
+      if (m.agg) (d.agg = d.agg || []).push(m.agg); else { d.via = d.via.filter(x => x !== m.id); if (!d.via.length) delete d.via; } T.set(m.id, { via: true, g: g, n: n }); continue;
+    }
+    const z = m.agg ? (d.agg || []).find(x => x.id === m.id) : (d.cam || {})[m.id]; if (!z || z.da !== m.poi.da || z.a !== m.poi.a) continue; if (!T.has(m.id)) T.set(m.id, {});
+    if (m.agg) { Object.assign(z, { da: m.agg.da, a: m.agg.a, linea: m.agg.linea }); continue; }
+    /* solo l'orario: il nome o le note cambiate intanto restano */
+    for (const q of ['da', 'a', 'linea']) if (m.cam && q in m.cam) z[q] = m.cam[q]; else delete z[q]; if (!Object.keys(z).length) { delete d.cam[m.id]; if (!Object.keys(d.cam).length) delete d.cam; }
+  }
+  return { o: o, nuovi: nuovi };
+}
 /* tolto l'impegno, da qualunque parte, quello che aveva coperto torna com'era; non se intanto l'ho cambiato io */
 function scopri() {
   sessioniAgg();
   for (const id in PV.cop || {}) {
-    const o = PV.cop[id]; if (o.k < kPiu(oggiK(), -1)) { delete PV.cop[id]; continue; } const d = diData(o.k); if ((d.agg || []).some(x => x.id === id)) continue; delete PV.cop[id]; const nuovi = new Map(), vecchi = new Map(o.l.map(m => [m, m.via ? copertoR(o.k, m).g : null]));
-    for (const m of o.l) {
-      if (m.via) { const g = vecchi.get(m); if (g != null && numeriDi(o.k, m.id).has(g)) { const n = libero(o.k, numeriDi(o.k)); nuovi.set(g, n); if (m.agg) m.agg.g = n; else (d.cam = d.cam || {})[m.id] = Object.assign({}, (d.cam || {})[m.id], { g: n }); } if (m.agg) { if (!(d.agg || []).some(x => x.id === m.id)) (d.agg = d.agg || []).push(m.agg); } else { d.via = (d.via || []).filter(x => x !== m.id); if (!d.via.length) delete d.via; } continue; }
-      const z = m.agg ? (d.agg || []).find(x => x.id === m.id) : (d.cam || {})[m.id]; if (!z || z.da !== m.poi.da || z.a !== m.poi.a) continue;
-      if (m.agg) Object.assign(z, { da: m.agg.da, a: m.agg.a, linea: m.agg.linea }); else if (m.cam || 'g' in z) d.cam[m.id] = Object.assign({}, m.cam, 'g' in z ? { g: z.g } : {}); else { delete d.cam[m.id]; if (!Object.keys(d.cam).length) delete d.cam; }
+    const o = PV.cop[id]; if (!o) continue; if (o.k < kPiu(oggiK(), -1)) { delete PV.cop[id]; continue; } const d = diData(o.k); if ((d.agg || []).some(x => x.id === id)) continue;
+    if (copDi(o.k).some(([, q]) => q.l.some(m => m.via && m.id === id))) continue;      /* l'impegno c'e' ancora, sotto un altro */
+    const { nuovi } = ridai(id); prCache = {}; const num = v => gwsDi(v).map(q => nuovi.get(q) ?? q);
+    if (o.k >= oggiK()) for (const y of o.tk) {
+      const x = findTask(y.id), g = num(y.gws); if (!x) continue; if (!x.giorno && !x.fatta) { x.giorno = o.k; x.gws = [...new Set(g.concat(num(y.qui)))].sort((p, q) => p - q); }
+      else if (x.giorno && y.piu) for (const q of g) portaIn(x.id, selDi(x.id, { k: o.k, g: q })); else if (x.giorno === o.k && y.qui && x.gws != null) x.gws = [...new Set(gwsDi(x.gws).concat(num(y.qui)))].sort((p, q) => p - q);
     }
-    prCache = {}; if (o.k >= oggiK()) for (const y of o.tk) { const x = findTask(y.id); const g = gwsDi(y.gws).map(q => nuovi.get(q) ?? q); if (x && !x.giorno && !x.fatta) { x.giorno = o.k; x.gws = g; } else if (x && x.giorno && y.piu) for (const q of g) portaIn(x.id, selDi(x.id, { k: o.k, g: q })); }
     if (!Object.keys(d).length) delete PV.date[o.k];
   }
 }
@@ -1952,7 +2006,7 @@ function scambiaGiorni(A, B, da, al) {
     const s = S[altro(k)], qui = S[k], d = diData(k), basi = viveB(k), presi = new Set(qui.resta.map(x => x.id).concat(qui.cs.flatMap(([, c]) => c.l.map(m => m.id)))), tutti = s.va.map(x => ({ x: x, r: x.r })).concat(s.cope.map(x => ({ x: x, r: x.r, cop: true }))), usati = new Set(qui.resta.filter(x => conG(x.r)).map(x => x.r.g).concat(qui.cs.flatMap(([, c]) => c.l.filter(m => m.via).map(m => copertoR(k, m))).filter(conG).map(r => r.g)));
     /* il confine: chi arriva non va sopra a chi resta dopo, chi e' rimasto a cavallo dell'inizio lascia il posto */
     const dopo = Math.min(1440, ...qui.resta.filter(x => x.r.da >= al).map(x => x.r.da)); for (const y of tutti) if (!y.cop && !y.r.linea && y.r.da < dopo && y.r.a > dopo) y.r = Object.assign({}, y.r, { a: dopo });
-    const primo = Math.min(1440, ...s.va.filter(x => !x.r.linea).map(x => x.r.da)); for (const x of qui.resta) if (!x.r.linea && x.r.da < da && x.r.a > primo) cambiaUno(k, x.id, { da: x.r.da, a: primo, linea: false });
+    const primo = Math.min(1440, ...s.va.filter(x => !x.r.linea).map(x => x.r.da)); for (const x of qui.resta) if (!x.r.linea && x.r.da < da && x.r.a > primo) scriviUno(k, x.id, { da: x.r.da, a: primo, linea: false });
     /* lo stesso punto della Routine fissa di quel giorno, se c'e': prima quello uguale, poi quello col suo nome, poi quello col suo id */
     for (const va of [(b, y) => idS(b) === y.x.id && norma(b.t) === norma(y.r.t), (b, y) => norma(b.t) === norma(y.r.t) && !!b.linea === !!y.r.linea, (b, y) => idS(b) === y.x.id]) for (const y of tutti) {
       if (y.b) continue; const c = basi.filter(b => !presi.has(idS(b)) && va(b, y)).sort((p, q) => Math.abs(p.da - y.r.da) - Math.abs(q.da - y.r.da))[0]; if (c) { y.b = c; presi.add(idS(c)); }
@@ -3021,7 +3075,12 @@ function togliPunto(k, id, v) {
   if (BASE(v)) return togliBase(k, id, v);
   for (const g of conPunto(k, id, v)) { const d = diData(g); if ((d.agg || []).some(x => x.id === id)) d.agg = d.agg.filter(x => x.id !== id); else (d.via = d.via || []).push(id); }
 }
+/* da qui passa ogni cambio di un punto in un giorno: se e' l'orario di un impegno, il resto della giornata si rimette a posto */
 function cambiaUno(k, id, c) {
+  if (k >= oggiK() && ('da' in c || 'a' in c) && impegnoUnico(k, id)) { const x = PV.date[k].agg.find(y => y.id === id); if (('da' in c && c.da !== x.da) || ('a' in c && c.a !== x.a)) return spostaImpegno(k, id, c); }
+  scriviUno(k, id, c);
+}
+function scriviUno(k, id, c) {
   const d = diData(k), a = (d.agg || []).find(x => x.id === id); if (a) Object.assign(a, c); else { d.cam = d.cam || {}; d.cam[id] = Object.assign(d.cam[id] || {}, c); }
 }
 /* le righe cambiate in un giorno si riportano sugli altri senza perdere quelle che ha solo quel giorno */
@@ -4846,7 +4905,7 @@ function differenze(g) {
   const v = JSON.parse(g.f), out = []; v.p = normaPV(v.p); const di = o => { out.push(o); return o; }, aMano = chi => mano.has(chi) && mano.get(chi).n > (v.n || 0);   /* scritto a mano dopo: non e' di questo giro */
   const T0 = new Map(v.t.tasks.filter(x => !x.evento).map(x => [x.id, x])), T1 = new Map(tstore.tasks.filter(x => !x.evento).map(x => [x.id, x])), viste = new Set(), cl0 = JSON.parse(g.cl);
   const ver = chiaviDi(v.p.giovedi, PV.giovedi).filter(k => !!v.p.giovedi[k] !== !!PV.giovedi[k]), viaCl = cl0.filter(c => !CLIENTI.some(x => x.id === c.id));
-  const era = conStato(v, () => new Map([...T0.values()].map(x => [x.id, { luogo: x.giorno ? luogo(x.giorno, puntoTask(x)) : 'pool', p: puntoTask(x) }])));
+  const era = conStato(v, () => new Map([...T0.values()].map(x => [x.id, { luogo: x.giorno ? luogo(x.giorno, puntoTask(x)) : 'pool', p: puntoTask(x), g: x.giorno ? gwsDi(x.gws).filter(q => routineFor(x.giorno).some(t => t.gws === q)) : [] }])));      /* g: senza le sessioni che un impegno copriva gia' */
   const spunteDi = x => (x.giorno ? gwsDi(x.gws).map(q => chiaveTask(x, q)).filter(q => (v.c[x.giorno] || {})[q]) : []);
   const torna = x => { const y = findTask(x.id); if (y) { togliV_(y); tstore.tasks = tstore.tasks.map(z => (z.id === x.id ? copiaDi(x) : z)); } else tstore.tasks.push(copiaDi(x)); mettiO(PV.orari, x.id, v.p.orari[x.id]); mettiO(PV.ordine, x.id, v.p.ordine[x.id]); if (PV.speciali.report) mettiO(PV.speciali.report, x.id, (v.p.speciali.report || {})[x.id]); for (const q of spunteDi(x)) setCheck(x.giorno, q, true); const pt = x.giorno && era.get(x.id).p, z = pt && (PV.tolte[x.giorno] || {})[pt], n0 = pt ? ((v.p.tolte[x.giorno] || {})[pt] || []).length : 0;
     if (z && z.length > n0 && z.lastIndexOf(x.nome) >= n0) { z.splice(z.lastIndexOf(x.nome), 1); if (!z.length) delete PV.tolte[x.giorno][pt]; if (!Object.keys(PV.tolte[x.giorno]).length) delete PV.tolte[x.giorno]; } };
@@ -4858,7 +4917,7 @@ function differenze(g) {
     const y = T0.get(x.id), o = PV.orari[x.id], base = { tipo: 'task', id: x.id, k: x.giorno || null, p: puntoTask(x), nome: x.nome, rank: x.rank, ora: x.giorno && o ? oraT(o) : '', cli: clienteCorto(x.cliente), on: fattaMenu(x) || (!!x.giorno && gwsDi(x.gws).some(q => dayChecks(x.giorno)[chiaveTask(x, q)])) }, pg = nuoveCose.get(x.id);
     if (!y) { viste.add(x.id); di(Object.assign(base, { segno: '+', nota: [pg && 'programma', (PV.speciali.report || {})[x.id] && 'Weekly report'].filter(Boolean).join(' · '), via: () => { if (pg) pg(); const z = findTask(x.id); if (!z) return; togliV_(z); tstore.tasks = tstore.tasks.filter(q => q !== z); delete PV.orari[x.id]; delete PV.ordine[x.id]; } })); continue; }
     const wr0 = !!(v.p.speciali.report || {})[x.id], wr1 = !!(PV.speciali.report || {})[x.id];
-    const mossa = (x.giorno || '') !== (y.giorno || '') || (!uguali(gwsDi(x.gws), gwsDi(y.gws)) && !ver.includes(x.giorno)), cl = (x.cliente || '') !== (y.cliente || '') && !viaCl.some(c => c.id === y.cliente);
+    const mossa = (x.giorno || '') !== (y.giorno || '') || (!uguali(gwsDi(x.gws), gwsDi(y.gws)) && !uguali(gwsDi(x.gws), era.get(y.id).g) && !ver.includes(x.giorno)), cl = (x.cliente || '') !== (y.cliente || '') && !viaCl.some(c => c.id === y.cliente);
     const c = [x.nome !== y.nome && 'era «' + y.nome + '»', x.rank !== y.rank && 'era ' + y.rank, cl && (y.cliente ? 'era di ' + (cl0.find(q => q.id === y.cliente) || { nome: '' }).nome : ''), (x.desc || '') !== (y.desc || '') && 'descrizione cambiata', mossa && (y.giorno ? 'era in ' + era.get(y.id).luogo : 'dalla pool'), !uguali(o, v.p.orari[x.id]) && v.p.orari[x.id] && !mossa && 'era alle ' + oraT(v.p.orari[x.id]), !x.giorno && !y.giorno && !!x.fatta !== !!y.fatta && (x.fatta ? 'fatta' : 'da rifare'), wr0 !== wr1 && (wr1 ? 'nel Weekly report' : 'tolta dal Weekly report')].filter(q => typeof q === 'string');
     if (!c.length && uguali(o, v.p.orari[x.id]) && !cl) continue; viste.add(x.id); di(Object.assign(base, { segno: '~', mossa: mossa, meno: mossa && x.giorno === y.giorno && gwsDi(x.gws).every(q => gwsDi(y.gws).includes(q)), nota: c.filter(Boolean).join(' · '), via: () => torna(y) }));
   }
@@ -4892,8 +4951,8 @@ function differenze(g) {
     const a = P0.get(k), b = leggi(k), d0 = v.p.date[k] || {}, rimettiP = (id, campi) => { const d = diData(k), x0 = (d0.agg || []).find(x => x.id === id), x1 = (d.agg || []).find(x => x.id === id); if (x0 && !x1) (d.agg = d.agg || []).push(copiaDi(x0)); else if (x1) for (const n of campi) mettiO(x1, n, x0 && x0[n]); else { d.cam = d.cam || {}; const c = d.cam[id] = d.cam[id] || {}; for (const n of campi) mettiO(c, n, ((d0.cam || {})[id] || {})[n]); } };
     for (const x of a) if (!dBase.has(x.id) && !b.some(y => y.id === x.id)) di({ tipo: 'punto', segno: '-', k: k, p: x.id, nome: x.nome, prima: x.ora, da: x.o[0], via: () => { const d = diData(k); if ((d0.agg || []).some(y => y.id === x.id)) rimettiP(x.id, []); else d.via = (d.via || []).filter(y => y !== x.id); prCache = {}; for (const y of T0.values()) { const z = findTask(y.id); if (z && !z.giorno && y.giorno === k && era.get(y.id).p === x.id) torna(y); } pulisci(k); } });
     for (const y of b) {
-      if (dBase.has(y.id)) continue; const x = a.find(q => q.id === y.id); if (!x) { di({ tipo: 'punto', segno: '+', k: k, p: y.id, nome: y.nome, ora: y.ora, via: () => { const d = diData(k); d.agg = (d.agg || []).filter(q => q.id !== y.id); pulisci(k); } }); continue; }
-      if (x.nome !== y.nome || !uguali(x.o, y.o)) di({ tipo: 'punto', segno: '~', k: k, p: y.id, nome: y.nome, nota: x.nome !== y.nome ? 'era «' + x.nome + '»' : '', prima: uguali(x.o, y.o) ? '' : x.ora, ora: y.ora, via: () => { rimettiP(y.id, ['t', 'da', 'a', 'linea']); pulisci(k); } });
+      if (dBase.has(y.id)) continue; const x = a.find(q => q.id === y.id); if (!x) { di({ tipo: 'punto', segno: '+', k: k, p: y.id, nome: y.nome, ora: y.ora, via: () => { togliPunto(k, y.id, 'g'); pulisci(k); } }); continue; }
+      if (x.nome !== y.nome || !uguali(x.o, y.o)) di({ tipo: 'punto', segno: '~', k: k, p: y.id, nome: y.nome, nota: x.nome !== y.nome ? 'era «' + x.nome + '»' : '', prima: uguali(x.o, y.o) ? '' : x.ora, ora: y.ora, via: () => { const z0 = (d0.agg || []).find(q => q.id === y.id); if (z0 && impegnoUnico(k, y.id)) { cambiaUno(k, y.id, { da: z0.da, a: z0.a, linea: !!z0.linea }); prCache = {}; for (const q of T0.values()) { const z = findTask(q.id); if (z && !z.giorno && q.giorno === k && puntoDi(k, era.get(q.id).p)) torna(q); } } rimettiP(y.id, ['t', 'da', 'a', 'linea']); pulisci(k); } });
       const via = x.righe.filter(r => !y.righe.includes(r)), nu = y.righe.filter(r => !x.righe.includes(r)), sc = via.length === nu.length, scrivi = fn => { cambiaUno(k, y.id, { nota: fn(righeP(k, y.id)).join('\n') }); prCache = {}; if (uguali(righeP(k, y.id), x.righe)) rimettiP(y.id, ['nota']); pulisci(k); };
       nu.forEach((r, i) => di({ tipo: 'riga', segno: sc ? '~' : '+', k: k, p: y.id, nome: r, nota: sc ? 'era «' + via[i] + '»' : '', via: () => scrivi(l => (sc ? l.map(q => (q === r ? via[i] : q)) : l.filter(q => q !== r))) }));
       if (!sc) for (const r of via) di({ tipo: 'riga', segno: '-', k: k, p: y.id, nome: r, via: () => scrivi(l => { const q = l.slice(); q.splice(Math.min(x.righe.indexOf(r), q.length), 0, r); return q; }) });
